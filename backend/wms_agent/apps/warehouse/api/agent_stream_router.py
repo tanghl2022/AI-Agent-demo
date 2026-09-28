@@ -4,7 +4,8 @@ import uuid
 from contextlib import suppress
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
-from .dependencies import get_agent_service
+from .dependencies import get_agent_service, get_request_context
+from wms_agent.apps.warehouse.models.request_context import RequestContext
 from .dto.agent_stream_request import AgentStreamRequest
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.apps.warehouse.agent.events.event_context import set_event_publisher, reset_event_publisher
@@ -18,7 +19,8 @@ router = APIRouter(prefix="/api/agent", tags=["Warehouse Agent"])
 
 @router.post("/chat/stream")
 @router.post("/chat/unified-stream", deprecated=True)
-async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service)):
+async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
+                      request_context: RequestContext | None = Depends(get_request_context)):
     request_id = str(uuid.uuid4())
     publisher = AgentEventPublisher(request_id, body.conversation_id)
 
@@ -28,7 +30,7 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
             await publisher.publish(AgentEventType.AGENT_START, node="agent_main", status="RUNNING",
                                     data={"message": body.message})
             result = await service.chat(conversation_id=body.conversation_id, message=body.message,
-                                        request_id=request_id)
+                                        request_id=request_id, request_context=request_context)
             await publisher.publish(AgentEventType.DONE, node="agent_main", status=result.get("status"),
                 workflow_instance_id=result.get("workflow_instance_id"),
                 data={"answer": result.get("answer", ""), "intent": result.get("intent")})

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
-from .dependencies import get_agent_service
+from .dependencies import get_agent_service, get_request_context
+from wms_agent.apps.warehouse.models.request_context import RequestContext
 from .dto.chat import ChatRequest, ChatResponse
 from wms_agent.apps.warehouse.agent.service import AgentService
 
@@ -7,9 +8,11 @@ router = APIRouter(prefix="/api/agent", tags=["Warehouse Agent"])
 
 
 @router.post("/chat", response_model=ChatResponse)
-async def chat(body: ChatRequest, service: AgentService = Depends(get_agent_service)) -> ChatResponse:
+async def chat(body: ChatRequest, service: AgentService = Depends(get_agent_service),
+               request_context: RequestContext | None = Depends(get_request_context)) -> ChatResponse:
     try:
-        result = await service.chat(conversation_id=body.conversation_id, message=body.message)
+        result = await service.chat(conversation_id=body.conversation_id, message=body.message,
+                                    request_context=request_context)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return ChatResponse(conversationId=body.conversation_id,

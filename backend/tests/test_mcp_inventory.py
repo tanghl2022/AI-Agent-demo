@@ -101,6 +101,13 @@ class AnalysisModel:
         return next(self.responses)
 
 
+def trusted_analysis_context(conversation_id="c1"):
+    # 旧协议回归也必须满足 T1 的可信上下文前置条件。
+    from wms_agent.apps.warehouse.models.request_context import RequestContext
+    return RequestContext(requestId="r1", conversationId=conversation_id,
+                          userId="u1", tenantId="t1", warehouseId="w1")
+
+
 async def test_analysis_uses_question_evidence_and_paired_events():
     from wms_agent.apps.warehouse.subagents.inventory_analysis.agent import InventoryAnalysisSubAgent
     from wms_agent.apps.warehouse.agent.nodes.agent.inventory_analysis import InventoryAnalysisNode
@@ -118,7 +125,8 @@ async def test_analysis_uses_question_evidence_and_paired_events():
     try:
         async with wms_tools(upstream_ok) as tools:
             node = InventoryAnalysisNode(subagent=InventoryAnalysisSubAgent(chat_model=model, tools=tools))
-            result = await node({"user_message": "分析M001为什么不能出库，并查询库位"})
+            result = await node({"user_message": "分析M001为什么不能出库，并查询库位",
+                "material_code": "M001", "request_context": trusted_analysis_context().model_dump(by_alias=True)})
     finally:
         reset_event_publisher(token)
     assert result["status"] == "SUCCESS"
@@ -143,7 +151,8 @@ async def test_analysis_without_successful_query_does_not_repeat_model_claims():
     model = AnalysisModel([AIMessage(content="总库存999，已经冻结")])
     async with wms_tools(upstream_ok) as tools:
         node = InventoryAnalysisNode(subagent=InventoryAnalysisSubAgent(chat_model=model, tools=tools))
-        result = await node({"user_message": "分析M001库存"})
+        result = await node({"user_message": "分析M001库存", "material_code": "M001",
+                             "request_context": trusted_analysis_context().model_dump(by_alias=True)})
     assert result["status"] == "INSUFFICIENT_EVIDENCE"
     assert "999" not in result["answer"]
 
@@ -180,6 +189,8 @@ async def test_stream_api_runs_main_graph_through_mcp_and_preserves_freeze_flow(
             yield SimpleNamespace(warehouse=warehouse)
 
         app = create_app(Settings(), runtime_factory=runtime_factory)
+        from wms_agent.apps.warehouse.api.dependencies import get_request_context
+        app.dependency_overrides[get_request_context] = lambda: trusted_analysis_context("mcp-stream")
         async with app.router.lifespan_context(app):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://agent") as client:
                 response = await client.post("/api/agent/chat/stream", json={

@@ -1,5 +1,7 @@
 import logging
 from typing import Any
+from .parameter_validation import _do_validate
+from wms_agent.apps.warehouse.models.request_context import RequestContext
 
 from wms_agent.apps.warehouse.subagents.inventory_analysis.agent import (
     InventoryAnalysisSubAgent,
@@ -34,6 +36,10 @@ class InventoryAnalysisNode:
         state: dict[str, Any],
     ) -> dict[str, Any]:
 
+        validation = _do_validate({**state, "intent": "INVENTORY_ANALYSIS"})
+        if validation["status"] != "RUNNING":
+            return validation
+
         question = state.get(
             "user_message",
             ""
@@ -41,9 +47,16 @@ class InventoryAnalysisNode:
 
         logger.info(
             "[InventoryAnalysisNode] "
-            "开始库存分析 question=%s",
-            question,
+            "开始库存分析",
         )
+
+        analysis_request = {
+            "analysisType": "AVAILABLE_STOCK_LOW",
+            "materialCode": validation["material_code"],
+            "userMessage": question,
+            "requestContext": RequestContext.model_validate(state["request_context"]).model_dump(
+                mode="json", by_alias=True),
+        }
 
         result = await self._subagent.analyze(
             question
@@ -55,6 +68,7 @@ class InventoryAnalysisNode:
         )
 
         return {
+            "analysis_request": analysis_request,
             "answer": result.answer,
             "status": result.status,
             "analysis_evidence": result.evidence,

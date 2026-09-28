@@ -26,6 +26,10 @@ class AgentState(TypedDict, total=False):
 
     user_message: str
 
+    request_context: dict | None
+    analysis_request: dict | None
+    analysis_result: dict | None
+
     previous_user_message: str | None
 
     # ========================================================

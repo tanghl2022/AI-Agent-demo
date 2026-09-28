@@ -1,5 +1,6 @@
 import uuid
 from typing import Any
+from wms_agent.apps.warehouse.models.request_context import RequestContext
 
 
 class AgentService:
@@ -18,6 +19,7 @@ class AgentService:
         message: str,
         *,
         request_id: str | None = None,
+        request_context: RequestContext | None = None,
     ) -> dict:
 
         if not conversation_id.strip():
@@ -34,7 +36,17 @@ class AgentService:
             uuid.uuid4()
         )
 
+        if request_context is not None and request_context.conversation_id != conversation_id:
+            raise ValueError("请求上下文不属于当前会话")
+
         initial_state = {
+            # 可信身份与分析结果只能属于当前请求，不能继承旧检查点。
+            "request_context": (
+                {**request_context.model_dump(mode="json", by_alias=True), "requestId": request_id}
+                if request_context is not None else None
+            ),
+            "analysis_request": None,
+            "analysis_result": None,
             "analysis_evidence": [],
             "conversation_id":
                 conversation_id,

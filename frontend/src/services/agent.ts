@@ -1,12 +1,18 @@
 import type { AgentEvent } from '../types/agent'
 import { SseParser } from '../utils/sseParser'
 
+let credential = ''
+export function setCredential(value: string) { credential = value.trim() }
+export function apiHeaders(): Record<string, string> {
+  return { 'Content-Type': 'application/json', ...(credential ? { Authorization: 'Bearer ' + credential } : {}) }
+}
+
 export interface ChatStreamRequest { message: string; conversationId: string }
 
 export async function streamAgentChat(request: ChatStreamRequest, onEvent: (event: AgentEvent) => void): Promise<void> {
   const response = await fetch('/api/agent/chat/stream', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: apiHeaders(),
     body: JSON.stringify(request)
   })
   if (!response.ok || !response.body) throw new Error(`Agent 请求失败: ${response.status}`)

@@ -61,6 +61,8 @@ def route_agent_request(
     #
     # 这时必须拦截，
     # 绝对不能继续进入库存冻结 Workflow。
+    if status == "CANCELLED":
+        return "cancel"
     if status == "CLARIFICATION_REQUIRED":
         return ROUTE_CLARIFICATION
 

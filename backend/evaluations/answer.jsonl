@@ -1,0 +1,55 @@
+{"text": "MAT001有多少库存被冻结了", "fields": ["frozen_qty"]}
+{"text": "MAT001被预占了多少", "fields": ["reserved_qty"]}
+{"text": "MAT001现在还有多少可用库存", "fields": ["available_qty"]}
+{"text": "MAT001冻结和预占分别是多少", "fields": ["frozen_qty", "reserved_qty"]}
+{"text": "MAT001还有多少可以用", "fields": ["available_qty"]}
+{"text": "MAT001总共有多少库存", "fields": ["total_qty"]}
+{"text": "MAT001能用多少", "fields": ["available_qty"]}
+{"text": "MAT001有多少库存被预占了", "fields": ["reserved_qty"]}
+{"text": "MAT001被冻结了多少", "fields": ["frozen_qty"]}
+{"text": "帮我查一下MAT001冻结了多少", "fields": ["frozen_qty"]}
+{"text": "查询MAT001的库存", "fields": ["total_qty", "reserved_qty", "frozen_qty", "available_qty"]}
+{"text": "查询MAT001的总库存", "fields": ["total_qty"]}
+{"text": "查询MAT001的可用库存", "fields": ["available_qty"]}
+{"text": "查询MAT001的冻结库存", "fields": ["frozen_qty"]}
+{"text": "查询MAT001的预占库存", "fields": ["reserved_qty"]}
+{"text": "查询MAT001的冻结数量", "fields": ["frozen_qty"]}
+{"text": "查询MAT001的预占数量", "fields": ["reserved_qty"]}
+{"text": "查询MAT001的可用量", "fields": ["available_qty"]}
+{"text": "查询MAT001的库存总量", "fields": ["total_qty"]}
+{"text": "查询MAT001的冻结与可用", "fields": ["frozen_qty", "available_qty"]}
+{"text": "查询MAT001的预占、冻结", "fields": ["reserved_qty", "frozen_qty"]}
+{"text": "查询MAT001的总库存和可用库存", "fields": ["total_qty", "available_qty"]}
+{"text": "查询MAT001的冻结和冻结", "fields": ["frozen_qty"]}
+{"text": "查询MAT001的可用、预占和冻结", "fields": ["available_qty", "reserved_qty", "frozen_qty"]}
+{"text": "查询MAT001的预占以及总量", "fields": ["reserved_qty", "total_qty"]}
+{"text": "查询A-02的库存", "fields": ["total_qty", "reserved_qty", "frozen_qty", "available_qty"]}
+{"text": "查询A-02的总库存", "fields": ["total_qty"]}
+{"text": "查询A-02的可用库存", "fields": ["available_qty"]}
+{"text": "查询A-02的冻结库存", "fields": ["frozen_qty"]}
+{"text": "查询A-02的预占库存", "fields": ["reserved_qty"]}
+{"text": "查询A-02的冻结数量", "fields": ["frozen_qty"]}
+{"text": "查询A-02的预占数量", "fields": ["reserved_qty"]}
+{"text": "查询A-02的可用量", "fields": ["available_qty"]}
+{"text": "查询A-02的库存总量", "fields": ["total_qty"]}
+{"text": "查询A-02的冻结与可用", "fields": ["frozen_qty", "available_qty"]}
+{"text": "查询A-02的预占、冻结", "fields": ["reserved_qty", "frozen_qty"]}
+{"text": "查询A-02的总库存和可用库存", "fields": ["total_qty", "available_qty"]}
+{"text": "查询A-02的冻结和冻结", "fields": ["frozen_qty"]}
+{"text": "查询A-02的可用、预占和冻结", "fields": ["available_qty", "reserved_qty", "frozen_qty"]}
+{"text": "查询A-02的预占以及总量", "fields": ["reserved_qty", "total_qty"]}
+{"text": "查询ZERO的库存", "fields": ["total_qty", "reserved_qty", "frozen_qty", "available_qty"]}
+{"text": "查询ZERO的总库存", "fields": ["total_qty"]}
+{"text": "查询ZERO的可用库存", "fields": ["available_qty"]}
+{"text": "查询ZERO的冻结库存", "fields": ["frozen_qty"]}
+{"text": "查询ZERO的预占库存", "fields": ["reserved_qty"]}
+{"text": "查询ZERO的冻结数量", "fields": ["frozen_qty"]}
+{"text": "查询ZERO的预占数量", "fields": ["reserved_qty"]}
+{"text": "查询ZERO的可用量", "fields": ["available_qty"]}
+{"text": "查询ZERO的库存总量", "fields": ["total_qty"]}
+{"text": "查询ZERO的冻结与可用", "fields": ["frozen_qty", "available_qty"]}
+{"text": "查询ZERO的预占、冻结", "fields": ["reserved_qty", "frozen_qty"]}
+{"text": "查询ZERO的总库存和可用库存", "fields": ["total_qty", "available_qty"]}
+{"text": "查询ZERO的冻结和冻结", "fields": ["frozen_qty"]}
+{"text": "查询ZERO的可用、预占和冻结", "fields": ["available_qty", "reserved_qty", "frozen_qty"]}
+{"text": "查询ZERO的预占以及总量", "fields": ["reserved_qty", "total_qty"]}

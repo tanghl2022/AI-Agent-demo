@@ -1,0 +1,14 @@
+{"text": "查询 MAT001 库存", "intent": "QUERY_STOCK", "material": "MAT001", "focus": ["SUMMARY"]}
+{"text": "查MAT002库位", "intent": "QUERY_LOCATION", "material": "MAT002"}
+{"text": "帮我查一下MAT002冻结了多少", "intent": "QUERY_STOCK", "material": "MAT002", "critical": true, "focus": ["FROZEN_QTY"]}
+{"text": "算了，不用了", "pending": "FREEZE_INVENTORY", "intent": "CANCEL", "critical": true}
+{"text": "不冻结了", "pending": "FREEZE_INVENTORY", "intent": "CANCEL", "critical": true}
+{"text": "MAT003 现在还有多少可用库存？", "intent": "QUERY_STOCK", "material": "MAT003", "focus": ["AVAILABLE_QTY"]}
+{"text": "MAT001放在哪里？", "intent": "QUERY_LOCATION", "material": "MAT001"}
+{"text": "为什么MAT001有库存却不能出库？", "intent": "INVENTORY_ANALYSIS", "material": "MAT001"}
+{"text": "冻结MAT002 30个", "intent": "FREEZE_INVENTORY", "material": "MAT002", "quantity": 30}
+{"text": "30个", "pending": "FREEZE_INVENTORY", "intent": "FREEZE_INVENTORY", "quantity": 30}
+{"text": "MAT003已经冻结了多少件？只查询，不要操作", "intent": "QUERY_STOCK", "material": "MAT003", "critical": true, "focus": ["FROZEN_QTY"]}
+{"text": "帮我订一张机票", "intent": "UNKNOWN"}
+{"text": "MAT001 的预占量和冻结量分别有几件？", "intent": "QUERY_STOCK", "material": "MAT001", "focus": ["RESERVED_QTY", "FROZEN_QTY"]}
+{"text": "我想知道 MAT002 被占用了几件", "intent": "QUERY_STOCK", "material": "MAT002", "focus": ["RESERVED_QTY"]}

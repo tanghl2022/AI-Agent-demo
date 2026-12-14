@@ -32,7 +32,7 @@ class LocationQueryItem:
 
     location_code: str
 
-    quantity: int
+    quantity: int | None
 
 
 @dataclass(frozen=True, slots=True)

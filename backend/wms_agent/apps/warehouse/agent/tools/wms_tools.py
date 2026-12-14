@@ -44,7 +44,7 @@ async def _safe_query(
     except WmsClientError as error:
         return {
             "success": False,
-            "error": str(error),
+            "error": {"code": error.code, "message": str(error)},
         }
 
 

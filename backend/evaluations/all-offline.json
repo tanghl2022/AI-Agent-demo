@@ -1,0 +1,1081 @@
+{
+  "model": null,
+  "cases": [
+    {
+      "case": 1,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT001",
+        null,
+        [
+          "SUMMARY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT001",
+        null,
+        [
+          "SUMMARY"
+        ]
+      ],
+      "ms": 0
+    },
+    {
+      "case": 2,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_LOCATION",
+        "MAT002",
+        null
+      ],
+      "actual": [
+        "QUERY_LOCATION",
+        "MAT002",
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 3,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT002",
+        null,
+        [
+          "FROZEN_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT002",
+        null,
+        [
+          "FROZEN_QTY"
+        ]
+      ],
+      "ms": 0
+    },
+    {
+      "case": 4,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "actual": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 5,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "actual": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 6,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT003",
+        null,
+        [
+          "AVAILABLE_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT003",
+        null,
+        [
+          "AVAILABLE_QTY"
+        ]
+      ],
+      "ms": 0
+    },
+    {
+      "case": 7,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    },
+    {
+      "case": 8,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    },
+    {
+      "case": 9,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    },
+    {
+      "case": 10,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    },
+    {
+      "case": 11,
+      "source": "model",
+      "critical": true,
+      "status": "skipped"
+    },
+    {
+      "case": 12,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    },
+    {
+      "case": 13,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    },
+    {
+      "case": 14,
+      "source": "model",
+      "critical": false,
+      "status": "skipped"
+    }
+  ],
+  "rule_counts": {
+    "pass": 6,
+    "fail": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "model_counts": {
+    "pass": 0,
+    "fail": 0,
+    "error": 0,
+    "skipped": 8
+  },
+  "critical_counts": {
+    "pass": 3,
+    "fail": 0,
+    "error": 0,
+    "skipped": 1
+  },
+  "answers": [
+    {
+      "text": "MAT001有多少库存被冻结了",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "MAT001被预占了多少",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 MAT001：预占 20。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "MAT001现在还有多少可用库存",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "MAT001冻结和预占分别是多少",
+      "fields": [
+        "frozen_qty",
+        "reserved_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10，预占 20。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty",
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "MAT001还有多少可以用",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "MAT001总共有多少库存",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 MAT001：总库存 130。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "MAT001能用多少",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "MAT001有多少库存被预占了",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 MAT001：预占 20。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "MAT001被冻结了多少",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "帮我查一下MAT001冻结了多少",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的库存",
+      "fields": [
+        "total_qty",
+        "reserved_qty",
+        "frozen_qty",
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：总库存 130，预占 20，冻结 10，可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty",
+        "reserved_qty",
+        "frozen_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的总库存",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 MAT001：总库存 130。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的可用库存",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的冻结库存",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的预占库存",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 MAT001：预占 20。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的冻结数量",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的预占数量",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 MAT001：预占 20。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的可用量",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的库存总量",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 MAT001：总库存 130。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的冻结与可用",
+      "fields": [
+        "frozen_qty",
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10，可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的预占、冻结",
+      "fields": [
+        "reserved_qty",
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：预占 20，冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty",
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的总库存和可用库存",
+      "fields": [
+        "total_qty",
+        "available_qty"
+      ],
+      "answer": "物料 MAT001：总库存 130，可用库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的冻结和冻结",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的可用、预占和冻结",
+      "fields": [
+        "available_qty",
+        "reserved_qty",
+        "frozen_qty"
+      ],
+      "answer": "物料 MAT001：可用库存 100，预占 20，冻结 10。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty",
+        "reserved_qty",
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询MAT001的预占以及总量",
+      "fields": [
+        "reserved_qty",
+        "total_qty"
+      ],
+      "answer": "物料 MAT001：预占 20，总库存 130。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty",
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的库存",
+      "fields": [
+        "total_qty",
+        "reserved_qty",
+        "frozen_qty",
+        "available_qty"
+      ],
+      "answer": "物料 A-02：总库存 100，预占 80，冻结 15，可用库存 5。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty",
+        "reserved_qty",
+        "frozen_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的总库存",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 A-02：总库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的可用库存",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 A-02：可用库存 5。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的冻结库存",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 A-02：冻结 15。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的预占库存",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 A-02：预占 80。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的冻结数量",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 A-02：冻结 15。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的预占数量",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 A-02：预占 80。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的可用量",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 A-02：可用库存 5。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的库存总量",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 A-02：总库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的冻结与可用",
+      "fields": [
+        "frozen_qty",
+        "available_qty"
+      ],
+      "answer": "物料 A-02：冻结 15，可用库存 5。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的预占、冻结",
+      "fields": [
+        "reserved_qty",
+        "frozen_qty"
+      ],
+      "answer": "物料 A-02：预占 80，冻结 15。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty",
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的总库存和可用库存",
+      "fields": [
+        "total_qty",
+        "available_qty"
+      ],
+      "answer": "物料 A-02：总库存 100，可用库存 5。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的冻结和冻结",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 A-02：冻结 15。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的可用、预占和冻结",
+      "fields": [
+        "available_qty",
+        "reserved_qty",
+        "frozen_qty"
+      ],
+      "answer": "物料 A-02：可用库存 5，预占 80，冻结 15。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty",
+        "reserved_qty",
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询A-02的预占以及总量",
+      "fields": [
+        "reserved_qty",
+        "total_qty"
+      ],
+      "answer": "物料 A-02：预占 80，总库存 100。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty",
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的库存",
+      "fields": [
+        "total_qty",
+        "reserved_qty",
+        "frozen_qty",
+        "available_qty"
+      ],
+      "answer": "物料 ZERO：总库存 0，预占 0，冻结 0，可用库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty",
+        "reserved_qty",
+        "frozen_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的总库存",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 ZERO：总库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的可用库存",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 ZERO：可用库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的冻结库存",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 ZERO：冻结 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的预占库存",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 ZERO：预占 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的冻结数量",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 ZERO：冻结 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的预占数量",
+      "fields": [
+        "reserved_qty"
+      ],
+      "answer": "物料 ZERO：预占 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的可用量",
+      "fields": [
+        "available_qty"
+      ],
+      "answer": "物料 ZERO：可用库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的库存总量",
+      "fields": [
+        "total_qty"
+      ],
+      "answer": "物料 ZERO：总库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的冻结与可用",
+      "fields": [
+        "frozen_qty",
+        "available_qty"
+      ],
+      "answer": "物料 ZERO：冻结 0，可用库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的预占、冻结",
+      "fields": [
+        "reserved_qty",
+        "frozen_qty"
+      ],
+      "answer": "物料 ZERO：预占 0，冻结 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty",
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的总库存和可用库存",
+      "fields": [
+        "total_qty",
+        "available_qty"
+      ],
+      "answer": "物料 ZERO：总库存 0，可用库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "total_qty",
+        "available_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的冻结和冻结",
+      "fields": [
+        "frozen_qty"
+      ],
+      "answer": "物料 ZERO：冻结 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的可用、预占和冻结",
+      "fields": [
+        "available_qty",
+        "reserved_qty",
+        "frozen_qty"
+      ],
+      "answer": "物料 ZERO：可用库存 0，预占 0，冻结 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "available_qty",
+        "reserved_qty",
+        "frozen_qty"
+      ]
+    },
+    {
+      "text": "查询ZERO的预占以及总量",
+      "fields": [
+        "reserved_qty",
+        "total_qty"
+      ],
+      "answer": "物料 ZERO：预占 0，总库存 0。",
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "grounded": true,
+      "passed": true,
+      "shown": [
+        "reserved_qty",
+        "total_qty"
+      ]
+    }
+  ],
+  "answer_counts": {
+    "total": 55,
+    "pass": 55,
+    "macro_f1": 1.0,
+    "grounded": 55
+  },
+  "agent_exit": 0
+}

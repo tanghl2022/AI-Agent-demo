@@ -195,6 +195,8 @@ export interface IntentStartEventData {
  * intent_result 的 data。
  */
 export interface IntentResultEventData {
+  queryFocus?: string[]
+  source?: string
 
   /**
    * 识别出的业务意图。

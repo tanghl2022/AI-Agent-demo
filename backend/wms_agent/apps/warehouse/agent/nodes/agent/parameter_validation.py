@@ -71,6 +71,13 @@ def _do_validate(
     # QUERY_STOCK
     # ========================================
 
+    if intent == "CANCEL":
+        message = "已取消本轮参数补充。" if state.get("pending_intent") else "当前没有待补充的请求。"
+        return {"status": "CANCELLED", "answer": message + "已提交的审批和业务操作不受影响。",
+                "pending_intent": None, "missing_parameters": [], "material_code": None,
+                "quantity": None, "location_code": None, "turn_material_code": None,
+                "turn_quantity": None, "turn_location_code": None}
+
     if intent == "QUERY_STOCK":
 
         if not material_code:

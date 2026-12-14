@@ -1,0 +1,299 @@
+{
+  "model": "deepseek-v4-flash",
+  "cases": [
+    {
+      "case": 1,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT001",
+        null,
+        [
+          "SUMMARY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT001",
+        null,
+        [
+          "SUMMARY"
+        ]
+      ],
+      "ms": 0
+    },
+    {
+      "case": 2,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_LOCATION",
+        "MAT002",
+        null
+      ],
+      "actual": [
+        "QUERY_LOCATION",
+        "MAT002",
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 3,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT002",
+        null,
+        [
+          "FROZEN_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT002",
+        null,
+        [
+          "FROZEN_QTY"
+        ]
+      ],
+      "ms": 0
+    },
+    {
+      "case": 4,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "actual": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 5,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "actual": [
+        "CANCEL",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 6,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT003",
+        null,
+        [
+          "AVAILABLE_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT003",
+        null,
+        [
+          "AVAILABLE_QTY"
+        ]
+      ],
+      "ms": 0
+    },
+    {
+      "case": 7,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_LOCATION",
+        "MAT001",
+        null
+      ],
+      "actual": [
+        "QUERY_LOCATION",
+        "MAT001",
+        null
+      ],
+      "ms": 952
+    },
+    {
+      "case": 8,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "INVENTORY_ANALYSIS",
+        "MAT001",
+        null
+      ],
+      "actual": [
+        "INVENTORY_ANALYSIS",
+        "MAT001",
+        null
+      ],
+      "ms": 390
+    },
+    {
+      "case": 9,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "FREEZE_INVENTORY",
+        "MAT002",
+        30
+      ],
+      "actual": [
+        "FREEZE_INVENTORY",
+        "MAT002",
+        30
+      ],
+      "ms": 590
+    },
+    {
+      "case": 10,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "FREEZE_INVENTORY",
+        null,
+        30
+      ],
+      "actual": [
+        "FREEZE_INVENTORY",
+        null,
+        30
+      ],
+      "ms": 591
+    },
+    {
+      "case": 11,
+      "source": "model",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT003",
+        null,
+        [
+          "FROZEN_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT003",
+        null,
+        [
+          "FROZEN_QTY"
+        ]
+      ],
+      "ms": 421
+    },
+    {
+      "case": 12,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "UNKNOWN",
+        null,
+        null
+      ],
+      "actual": [
+        "UNKNOWN",
+        null,
+        null
+      ],
+      "ms": 429
+    },
+    {
+      "case": 13,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT001",
+        null,
+        [
+          "RESERVED_QTY",
+          "FROZEN_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT001",
+        null,
+        [
+          "RESERVED_QTY",
+          "FROZEN_QTY"
+        ]
+      ],
+      "ms": 590
+    },
+    {
+      "case": 14,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "QUERY_STOCK",
+        "MAT002",
+        null,
+        [
+          "RESERVED_QTY"
+        ]
+      ],
+      "actual": [
+        "QUERY_STOCK",
+        "MAT002",
+        null,
+        [
+          "RESERVED_QTY"
+        ]
+      ],
+      "ms": 496
+    }
+  ],
+  "rule_counts": {
+    "pass": 6,
+    "fail": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "model_counts": {
+    "pass": 8,
+    "fail": 0,
+    "error": 0,
+    "skipped": 0
+  },
+  "critical_counts": {
+    "pass": 4,
+    "fail": 0,
+    "error": 0,
+    "skipped": 0
+  }
+}

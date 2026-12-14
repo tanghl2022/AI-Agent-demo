@@ -8,7 +8,8 @@ from wms_agent.apps.warehouse.agent.events.event_context import get_event_publis
 from wms_agent.apps.warehouse.agent.events.event_types import AgentEventType
 
 
-async def execute_tool(tool, name: str, arguments: dict, *, timeout: float) -> dict:
+async def execute_tool(tool, name: str, arguments: dict, *, timeout: float,
+                       expected_material: str | None = None) -> dict:
     publisher = get_event_publisher()
     call_id = str(uuid.uuid4())
     started = time.perf_counter()
@@ -33,6 +34,11 @@ async def execute_tool(tool, name: str, arguments: dict, *, timeout: float) -> d
             else:
                 result = {"success": True, "data": raw.get("data", raw),
                           "meta": raw.get("meta") or {"source": "wms-api", "queried_at": datetime.now(timezone.utc).isoformat()}}
+                if expected_material:
+                    data = result["data"]
+                    if not isinstance(data, dict) or data.get("material_code", data.get("materialCode")) != expected_material:
+                        result = {"success": False, "error": {"code": "MATERIAL_MISMATCH",
+                                  "message": "返回物料与调查目标不一致"}}
     except TimeoutError:
         result = {"success": False, "error": {"code": "TOOL_TIMEOUT", "message": "工具查询超时"}}
     except ValidationError:

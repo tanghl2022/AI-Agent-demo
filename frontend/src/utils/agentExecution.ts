@@ -784,6 +784,15 @@ function buildIntentDescription(
   let text =
       `识别结果：${data.intent}`
 
+  const labels: Record<string, string> = {
+    TOTAL_QTY: '总库存', RESERVED_QTY: '预占', FROZEN_QTY: '冻结',
+    AVAILABLE_QTY: '可用', SUMMARY: '库存概览'
+  }
+  if (data.source) text += data.source === 'rule' ? '（规则）' : '（模型）'
+  if (data.queryFocus?.length) {
+    text += '，关注：' + data.queryFocus.map(key => labels[key] ?? key).join('、')
+  }
+
   if (data.materialCode) {
     text += `，物料：${data.materialCode}`
   }

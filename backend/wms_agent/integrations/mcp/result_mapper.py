@@ -27,6 +27,8 @@ class LocationsData(BaseModel):
 
 
 ERROR_MESSAGES = {
+    "BAD_REQUEST": "查询请求不符合要求",
+    "INVENTORY_NOT_FOUND": "未查询到该物料的库存记录，请检查物料编码。",
     "UNAUTHORIZED": "WMS 身份验证失败", "FORBIDDEN": "无权查询此库存数据",
     "NOT_FOUND": "WMS 接口或物料不存在，请核实", "RATE_LIMITED": "WMS 查询被限流",
     "UPSTREAM_ERROR": "WMS 服务查询失败", "UPSTREAM_UNAVAILABLE": "无法连接 WMS 服务",

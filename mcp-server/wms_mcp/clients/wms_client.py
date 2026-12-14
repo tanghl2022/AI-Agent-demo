@@ -32,10 +32,10 @@ class WmsClient:
     def __init__(self, http_client: httpx.AsyncClient):
         self.http_client = http_client
 
-    async def query(self, material_code: str, *, locations: bool = False) -> dict:
+    async def query(self, material_code: str, *, locations: bool = False, headers=None) -> dict:
         prefix = "api/wms/inventory/location/" if locations else "api/wms/inventory/"
         try:
-            response = await self.http_client.get(prefix + quote(material_code, safe=""))
+            response = await self.http_client.get(prefix + quote(material_code, safe=""), **({"headers": headers} if headers else {}))
             response.raise_for_status()
             data = response.json()
             if locations and isinstance(data, dict) and isinstance(data.get("locations"), list):
@@ -48,7 +48,18 @@ class WmsClient:
         except httpx.TimeoutException as exc:
             raise QueryError("UPSTREAM_TIMEOUT", "WMS 查询超时") from exc
         except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (400, 404):
+                try:
+                    body = exc.response.json()
+                except ValueError:
+                    body = None
+                if isinstance(body, dict) and (body.get("code") == "INVENTORY_NOT_FOUND" or
+                        body.get("message") == f"物料库存不存在，materialCode={material_code}"):
+                    raise QueryError("INVENTORY_NOT_FOUND", "未查询到该物料的库存记录") from exc
             code, message = {
+                408: ("UPSTREAM_TIMEOUT", "WMS 查询超时"),
+                504: ("UPSTREAM_TIMEOUT", "WMS 查询超时"),
+                400: ("BAD_REQUEST", "查询请求不符合要求"),
                 401: ("UNAUTHORIZED", "WMS 身份验证失败"),
                 403: ("FORBIDDEN", "无权查询此库存数据"),
                 404: ("NOT_FOUND", "WMS 接口或物料不存在，请核实"),

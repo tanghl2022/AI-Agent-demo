@@ -10,12 +10,16 @@ from mcp.client.streamable_http import streamable_http_client
 from .config import McpSettings
 from .result_mapper import failure, map_result
 
-ALLOWED_TOOLS = ("wms_query_stock", "wms_query_locations")
+from .registry import Executor, REGISTRY
+
+ALLOWED_TOOLS = tuple(k for k, v in REGISTRY.items() if v.group == "inventory")
 
 
 @asynccontextmanager
 async def session(settings: McpSettings):
     headers = {"Authorization": f"Bearer {settings.token}"} if settings.token else {}
+    from wms_agent.telemetry import trace_id
+    headers["X-Trace-Id"] = trace_id()
     async with httpx.AsyncClient(headers=headers, timeout=settings.timeout, trust_env=False) as http:
         async with streamable_http_client(settings.url, http_client=http) as (read, write, _):
             async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=settings.timeout)) as client:
@@ -24,6 +28,9 @@ async def session(settings: McpSettings):
 
 
 def make_tool(remote, settings: McpSettings) -> StructuredTool:
+    if remote.name not in ALLOWED_TOOLS:
+        raise ValueError("未注册的库存工具")
+    executor = Executor(remote.name, settings.timeout)
     validator = Draft202012Validator(remote.inputSchema)
 
     async def call(**arguments) -> dict:
@@ -32,10 +39,11 @@ def make_tool(remote, settings: McpSettings) -> StructuredTool:
             code = arguments.get("material_code")
             if not isinstance(code, str) or not code.strip() or len(code) > 128 or set(arguments) != {"material_code"}:
                 return failure("INVALID_ARGUMENTS", "请提供有效的物料编码")
-            async with asyncio.timeout(settings.timeout):
+            async def invoke():
                 async with session(settings) as client:
                     result = await client.call_tool(remote.name, arguments)
                     return map_result(result, remote.name, code)
+            return await executor.read(invoke)
         except ValidationError:
             return failure("INVALID_ARGUMENTS", "工具参数不符合查询要求")
         except TimeoutError:
@@ -46,7 +54,8 @@ def make_tool(remote, settings: McpSettings) -> StructuredTool:
             return failure("MCP_UNAVAILABLE", "MCP 服务不可用或协议调用失败")
 
     return StructuredTool.from_function(name=remote.name, description=remote.description or remote.name,
-        args_schema=remote.inputSchema, coroutine=call, metadata={"transport": "mcp", "server": "wms"})
+        args_schema=remote.inputSchema, coroutine=call, metadata={"transport": "mcp", "server": "wms", "version": executor.policy.version,
+                                             "risk": executor.policy.risk, "permission": executor.policy.permission})
 
 
 async def discover_wms_tools(settings: McpSettings) -> list[StructuredTool]:
@@ -59,6 +68,9 @@ async def discover_wms_tools(settings: McpSettings) -> list[StructuredTool]:
                     page = await client.list_tools(cursor=cursor)
                     for tool in page.tools:
                         if tool.name in ALLOWED_TOOLS:
+                            annotations = tool.annotations
+                            if not annotations or annotations.readOnlyHint is not True or annotations.destructiveHint is not False:
+                                raise ValueError("工具缺少明确只读声明")
                             if tool.name in discovered:
                                 raise ValueError("工具名重复")
                             discovered[tool.name] = tool

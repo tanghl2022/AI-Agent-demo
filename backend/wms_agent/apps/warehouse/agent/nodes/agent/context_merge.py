@@ -42,7 +42,7 @@ def merge_agent_context(
         pending_intent
         and (
             turn_intent == pending_intent
-            or turn_intent == "UNKNOWN"
+            or (turn_intent == "UNKNOWN" and pending_intent != "FREEZE_INVENTORY")
         )
     ):
         intent = pending_intent
@@ -134,7 +134,17 @@ def merge_agent_context(
 
         location_code = None
 
+    focus = []
+    if intent == "QUERY_STOCK":
+        focus = state.get("turn_query_focus") or []
+        # A code-only reply completes the pending question, even if the model defaults to SUMMARY.
+        reply = state.get("user_message", "").strip()
+        if same_business_context and (not focus or reply == turn_material_code):
+            focus = state.get("query_focus") or focus
+        focus = focus or ["SUMMARY"]
+
     return {
+        "query_focus": focus,
         "intent":
             intent,
 

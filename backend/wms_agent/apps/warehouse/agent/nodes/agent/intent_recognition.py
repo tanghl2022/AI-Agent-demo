@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from wms_agent.apps.warehouse.agent.events.event_context import get_event_publisher
@@ -45,6 +46,9 @@ INVENTORY_ANALYSIS
 “分析、为什么、原因、异常、判断、综合分析”
 或者问题明显需要多个数据进行推理时，
 才使用 INVENTORY_ANALYSIS。
+CANCEL
+用户明确放弃当前补参，不包括查询已冻结数量。
+
 UNKNOWN
 无法识别。
 
@@ -88,8 +92,54 @@ material_code仍然应该返回null，
 material_code = MAT002
 quantity = 30
 
-7. confidence必须在0到1之间。
+7. QUERY_STOCK 需要提取 query_focus，按用户提问顺序返回列表。
+只问总数 TOTAL_QTY，可用或还能使用 AVAILABLE_QTY，预占或占用 RESERVED_QTY，
+被冻结数量 FROZEN_QTY。例如“冻结和预占分别多少”返回 ["FROZEN_QTY","RESERVED_QTY"]。
+询问冻结数量是只读查询，不能当作冻结命令。泛查库存返回 ["SUMMARY"]。
+只补充物料编码时以及其他意图返回 []。询问异常原因仍选 INVENTORY_ANALYSIS。
+
+8. confidence必须在0到1之间。
 """.strip()
+
+
+_METRICS = {
+    "总库存": "TOTAL_QTY", "库存总量": "TOTAL_QTY", "总量": "TOTAL_QTY",
+    "冻结": "FROZEN_QTY", "冻结库存": "FROZEN_QTY", "冻结数量": "FROZEN_QTY",
+    "预占": "RESERVED_QTY", "预占库存": "RESERVED_QTY", "预占数量": "RESERVED_QTY",
+    "可用": "AVAILABLE_QTY", "可用库存": "AVAILABLE_QTY", "可用量": "AVAILABLE_QTY",
+}
+_SPECIAL = {
+    "有多少库存被冻结了": "FROZEN_QTY", "被冻结了多少": "FROZEN_QTY",
+    "被预占了多少": "RESERVED_QTY", "有多少库存被预占了": "RESERVED_QTY",
+    "现在还有多少可用库存": "AVAILABLE_QTY", "还有多少可以用": "AVAILABLE_QTY",
+    "能用多少": "AVAILABLE_QTY", "总共有多少库存": "TOTAL_QTY",
+}
+
+
+def rule_intent(text: str) -> IntentResult | None:
+    """Only complete commands can bypass structured model classification."""
+    text = text.strip().rstrip("。！!？?")
+    if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
+        return IntentResult(intent="CANCEL", confidence=1)
+    match = re.fullmatch(r"((?:帮我)?(?:查一下|查询|查))?\s*([A-Za-z0-9_-]{1,64})\s*的?(.+)", text)
+    if not match:
+        return None
+    prefix, code, question = match.groups()
+    question = question.strip()
+    if question == "库位" and prefix:
+        return IntentResult(intent="QUERY_LOCATION", material_code=code, confidence=1)
+    if question in ("库存", "整体库存情况", "库存情况"):
+        focus = ["SUMMARY"]
+    elif question in _SPECIAL:
+        focus = [_SPECIAL[question]]
+    else:
+        parts = re.split(r"\s*(?:和|、|与|以及)\s*", re.sub(r"(?:分别是|分别|是|有|了)?多少(?:件|个)?$", "", question))
+        if not all(part in _METRICS for part in parts):
+            return None
+        if not prefix and "多少" not in question:
+            return None
+        focus = list(dict.fromkeys(_METRICS[part] for part in parts))
+    return IntentResult(intent="QUERY_STOCK", material_code=code, confidence=1, query_focus=focus)
 
 
 def create_intent_recognition_node(
@@ -166,7 +216,8 @@ def create_intent_recognition_node(
     {missing_parameters}
     """.strip()
 
-        result: IntentResult = (
+        direct = rule_intent(user_message)
+        result: IntentResult = direct or (
             await structured_model.ainvoke(
                 [
                     (
@@ -187,6 +238,9 @@ def create_intent_recognition_node(
 
         # ========================================
         # 2. 意图识别完成
+        focus = []
+        if result.intent.value == "QUERY_STOCK":
+            focus = list(dict.fromkeys(item.value for item in result.query_focus))
         # ========================================
 
         if publisher:
@@ -195,6 +249,8 @@ def create_intent_recognition_node(
                 node="intent_recognition",
                 status="SUCCESS",
                 data={
+                    "queryFocus": focus,
+                    "source": "rule" if direct else "model",
                     "intent":
                         result.intent.value,
 
@@ -213,6 +269,7 @@ def create_intent_recognition_node(
             )
 
         return {
+            "turn_query_focus": focus,
             "turn_intent":
                 result.intent.value,
 

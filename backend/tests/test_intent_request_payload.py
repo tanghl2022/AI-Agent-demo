@@ -33,9 +33,10 @@ async def test_deepseek_intent_request_disables_thinking():
             reasoning_effort="high",
         )
         node = create_intent_recognition_node(model)
-        result = await node({"user_message": "查询 MAT001 库存"})
+        result = await node({"user_message": "请告诉我物料 MAT001 目前还剩几件能用？"})
 
     payload = requests[0]
+    assert "query_focus" in payload["tools"][0]["function"]["parameters"]["properties"]
     assert payload["thinking"] == {"type": "disabled"}
     assert "reasoning_effort" not in payload
     assert "response_format" not in payload

@@ -8,6 +8,7 @@
 
       <div>
         <h1>WMS Agent Console</h1>
+        <p v-if="isLab">本机只读演示 · 模拟库存 · 不可审批或下单</p>
 
         <p>
           LangGraph + SSE + Tool Calling + Workflow + Checkpoint
@@ -42,6 +43,7 @@
       </div>
 
     </header>
+    <ApprovalPanel v-if="!isLab" @identity-change="newConversation" :disabled="loading" />
 
 
     <!-- ======================================================
@@ -291,6 +293,7 @@ import {
   ref
 } from 'vue'
 
+import ApprovalPanel from './components/ApprovalPanel.vue'
 import AgentTimeline from './components/AgentTimeline.vue'
 
 import {
@@ -332,6 +335,7 @@ const messages = ref<ChatMessage[]>([])
 /**
  * 输入框。
  */
+const isLab = document.querySelector('meta[name=wms-lab]') !== null
 const input = ref('')
 
 

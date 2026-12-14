@@ -12,6 +12,7 @@ class ServerSettings:
     wms_token: str = field(default="", repr=False)
     host: str = "127.0.0.1"
     port: int = 8001
+    access_token: str = field(default="", repr=False)
 
 
 def load_settings() -> ServerSettings:
@@ -22,4 +23,5 @@ def load_settings() -> ServerSettings:
         wms_token=os.getenv("WMS_SERVICE_TOKEN", ""),
         host=os.getenv("MCP_HOST", "127.0.0.1"),
         port=int(os.getenv("MCP_PORT", "8001")),
+        access_token=os.getenv("MCP_ACCESS_TOKEN", ""),
     )

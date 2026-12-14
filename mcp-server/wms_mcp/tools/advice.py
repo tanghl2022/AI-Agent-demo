@@ -1,0 +1,38 @@
+"""Opt-in service-to-service advice tools. Never accept upstream URLs from callers."""
+from secrets import compare_digest
+from wms_mcp.trace import headers
+from mcp.server.fastmcp import FastMCP, Context
+from mcp.types import ToolAnnotations
+from typing import Annotated, Any
+from pydantic import Field
+import httpx
+
+Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+
+
+def register_advice(server: FastMCP, access_token: str):
+    read = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
+
+    async def query(ctx, kind, code):
+        auth = ctx.request_context.request.headers.get("authorization", "")
+        if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
+            return {"success": False, "error": "FORBIDDEN"}
+        try:
+            client = ctx.request_context.lifespan_context.http_client
+            response = await client.get(f"api/wms/advice/{kind}/{code}", headers=headers(ctx))
+            if response.status_code == 404:
+                return {"success": False, "error": "NOT_FOUND"}
+            response.raise_for_status()
+            return {"success": True, "data": response.json()}
+        except (httpx.HTTPError, ValueError):
+            return {"success": False, "error": "UPSTREAM_ERROR"}
+
+    @server.tool(annotations=read)
+    async def wms_sop(code: Code, ctx: Context) -> dict[str, Any]:
+        """按主题查最新已发布制度。"""
+        return await query(ctx, "sop", code)
+
+    @server.tool(annotations=read)
+    async def wms_replenishment(code: Code, ctx: Context) -> dict[str, Any]:
+        """查询 Java WMS 当日七天补货建议，不生成订单。"""
+        return await query(ctx, "replenishment", code)

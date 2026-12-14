@@ -1,7 +1,7 @@
-from urllib.parse import quote
+from .read_response import read_inventory, quantity
 import httpx
 from wms_agent.apps.warehouse.models.query import LocationQueryItem, LocationQueryResult
-from wms_agent.apps.warehouse.ports.errors import WmsClientError
+from wms_agent.apps.warehouse.ports.errors import query_error
 
 
 class WmsLocationClient:
@@ -11,17 +11,21 @@ class WmsLocationClient:
         self.http_client = http_client
 
     async def query_locations(self, material_code: str) -> LocationQueryResult:
+        data = await read_inventory(self.http_client, material_code, locations=True)
+        locations = []
         try:
-            response = await self.http_client.get(f"api/wms/inventory/location/{quote(material_code, safe='')}")
-            response.raise_for_status()
-            data = response.json()
-            locations = []
-            for item in data.get("locations", []):
-                # 兼容 WMS 返回的库位对象和简单编码列表。
-                locations.append(LocationQueryItem(
-                    location_code=(item.get("locationCode") or item.get("location_code") or "") if isinstance(item, dict) else str(item),
-                    quantity=int(item.get("quantity", 0)) if isinstance(item, dict) else 0,
-                ))
-            return LocationQueryResult(data["materialCode"], locations)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            raise WmsClientError("WMS 库位查询失败或响应格式异常") from exc
+            if not isinstance(data.get("locations"), list):
+                raise ValueError()
+            for item in data["locations"]:
+                if isinstance(item, str):
+                    item = {"locationCode": item}
+                if not isinstance(item, dict):
+                    raise ValueError()
+                code = item.get("locationCode") or item.get("location_code")
+                if not isinstance(code, str) or not code.strip():
+                    raise ValueError()
+                qty = item.get("quantity")
+                locations.append(LocationQueryItem(code, None if qty is None else quantity(qty)))
+            return LocationQueryResult(material_code, locations)
+        except ValueError as exc:
+            raise query_error("INVALID_RESPONSE", "库位") from exc

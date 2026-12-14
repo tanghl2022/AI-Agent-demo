@@ -8,12 +8,20 @@ from wms_agent.config import Settings, load_settings
 
 def create_app(settings: Settings | None = None, *, runtime_factory: RuntimeFactory = create_runtime) -> FastAPI:
     settings = settings if settings is not None else load_settings()
-    app = FastAPI(title="Warehouse Agent", version="1.0.0",
+    app = FastAPI(title="Warehouse Agent", version="3.0.0",
                   lifespan=create_lifespan(settings, runtime_factory))
 
+    if settings.jwt_key:
+        from .identity import install_identity
+        install_identity(app, settings)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
                        allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
+    if settings.dev_auth_enabled:
+        from wms_agent.dev_context import install_dev_context
+        install_dev_context(app, settings)
+    from .telemetry import install_monitor
+    install_monitor(app)
     app.include_router(router)
 
     return app

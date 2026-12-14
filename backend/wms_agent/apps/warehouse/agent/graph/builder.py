@@ -237,6 +237,7 @@ def create_agent_main_graph(
         "route_event",
         route_agent_request,
         {
+            "cancel": END,
             "query_stock":
                 "query_stock",
 

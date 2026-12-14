@@ -59,7 +59,7 @@ class InventoryAnalysisNode:
         }
 
         result = await self._subagent.analyze(
-            question
+            question, material_code=validation["material_code"]
         )
 
         logger.info(

@@ -1,5 +1,6 @@
 """WMS HTTP 适配器：解析外部字段并转换为仓储应用模型。"""
-from urllib.parse import quote
+from .read_response import read_inventory, quantity
+from wms_agent.apps.warehouse.ports.errors import query_error
 import httpx
 from wms_agent.apps.warehouse.models.freeze import WmsFreezeResult
 from wms_agent.apps.warehouse.models.query import StockQueryResult
@@ -11,17 +12,12 @@ class WmsInventoryClient:
         self.http_client = http_client
 
     async def query_stock(self, material_code: str) -> StockQueryResult:
+        data = await read_inventory(self.http_client, material_code)
         try:
-            response = await self.http_client.get(f"api/wms/inventory/{quote(material_code, safe='')}")
-            response.raise_for_status()
-            data = response.json()
-            return StockQueryResult(
-                material_code=data["materialCode"], total_qty=int(data["totalQty"]),
-                reserved_qty=int(data["reservedQty"]), frozen_qty=int(data["frozenQty"]),
-                available_qty=int(data["availableQty"]),
-            )
-        except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
-            raise WmsClientError("WMS 库存查询失败或响应格式异常") from exc
+            return StockQueryResult(material_code, quantity(data["totalQty"]), quantity(data["reservedQty"]),
+                                    quantity(data["frozenQty"]), quantity(data["availableQty"]))
+        except (KeyError, ValueError) as exc:
+            raise query_error("INVALID_RESPONSE") from exc
 
     async def freeze_inventory(self, *, idempotency_key: str, material_code: str, quantity: int) -> WmsFreezeResult:
         try:

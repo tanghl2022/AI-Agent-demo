@@ -1,0 +1,67 @@
+[
+  {
+    "topic": "FREEZE",
+    "file": "FREEZE.md",
+    "published": true,
+    "revision": 1,
+    "tenant": "lab",
+    "warehouse": "demo",
+    "roles": [
+      "reader",
+      "operator",
+      "approver"
+    ]
+  },
+  {
+    "topic": "SUPPLY",
+    "file": "SUPPLY.md",
+    "published": true,
+    "revision": 1,
+    "tenant": "lab",
+    "warehouse": "demo",
+    "roles": [
+      "reader",
+      "operator",
+      "approver"
+    ]
+  },
+  {
+    "topic": "MOVE",
+    "file": "MOVE.md",
+    "published": true,
+    "revision": 1,
+    "tenant": "lab",
+    "warehouse": "demo",
+    "roles": [
+      "reader",
+      "operator",
+      "approver"
+    ]
+  },
+  {
+    "topic": "COUNT",
+    "file": "COUNT.md",
+    "published": true,
+    "revision": 1,
+    "tenant": "lab",
+    "warehouse": "demo",
+    "roles": [
+      "reader",
+      "operator",
+      "approver"
+    ]
+  },
+  {
+    "topic": "DETAIL",
+    "file": "DETAIL.md",
+    "published": true,
+    "revision": 1,
+    "tenant": "lab",
+    "warehouse": "demo",
+    "roles": [
+      "reader",
+      "operator",
+      "approver"
+    ]
+  }
+]

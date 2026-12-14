@@ -11,14 +11,15 @@ router = APIRouter(prefix="/api/agent", tags=["Warehouse Agent"])
 async def chat(body: ChatRequest, service: AgentService = Depends(get_agent_service),
                request_context: RequestContext | None = Depends(get_request_context)) -> ChatResponse:
     try:
-        result = await service.chat(conversation_id=body.conversation_id, message=body.message,
+        from wms_agent.telemetry import trace_id
+        result = await service.chat(conversation_id=body.conversation_id, message=body.message, request_id=trace_id(),
                                     request_context=request_context)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return ChatResponse(conversationId=body.conversation_id,
         workflowInstanceId=result.get("workflow_instance_id"), intent=result.get("intent"),
         status=result.get("status", "UNKNOWN"), answer=result.get("answer", ""),
-        activeWorkflow=result.get("active_workflow"))
+        errorCode=result.get("error_code"), activeWorkflow=result.get("active_workflow"))
 
 
 @router.get("/checkpoint/{thread_id}")

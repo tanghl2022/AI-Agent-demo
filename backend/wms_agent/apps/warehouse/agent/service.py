@@ -1,4 +1,6 @@
 import uuid
+from wms_agent.identity import scoped
+from .advice import advice_command
 from typing import Any
 from wms_agent.apps.warehouse.models.request_context import RequestContext
 
@@ -8,7 +10,12 @@ class AgentService:
     def __init__(
         self,
         agent_graph: Any,
+        advice_reader=None,
+        advice_scope=None,
     ):
+        self.investigation = None
+        self.advice_reader = advice_reader
+        self.advice_scope = advice_scope
         self.agent_graph = (
             agent_graph
         )
@@ -39,12 +46,22 @@ class AgentService:
         if request_context is not None and request_context.conversation_id != conversation_id:
             raise ValueError("请求上下文不属于当前会话")
 
+        if self.investigation:
+            report = await self.investigation.run(message,request_context,self.advice_reader,self.advice_scope)
+            if report is not None:
+                return report
+        advice = await advice_command(message, self.advice_reader, request_context, self.advice_scope)
+        if advice is not None:
+            return advice
+
         initial_state = {
             # 可信身份与分析结果只能属于当前请求，不能继承旧检查点。
             "request_context": (
                 {**request_context.model_dump(mode="json", by_alias=True), "requestId": request_id}
                 if request_context is not None else None
             ),
+            "error_code": None,
+            "error_message": None,
             "analysis_request": None,
             "analysis_result": None,
             "analysis_evidence": [],
@@ -70,8 +87,7 @@ class AgentService:
             "configurable": {
                 # LangGraph仍然要求字段名thread_id
                 # 但这里它的业务语义已经是conversation_id
-                "thread_id":
-                    conversation_id,
+                "thread_id": scoped(conversation_id),
             }
         }
 
@@ -84,7 +100,7 @@ class AgentService:
 
     async def get_checkpoint_state(self, thread_id: str) -> dict:
         """将快照转换为 HTTP 可序列化的调试数据。"""
-        snapshot = await self.agent_graph.aget_state({"configurable": {"thread_id": thread_id}})
+        snapshot = await self.agent_graph.aget_state({"configurable": {"thread_id": scoped(thread_id)}})
         return {"threadId": thread_id, "values": snapshot.values,
                 "next": list(snapshot.next), "createdAt": snapshot.created_at}
 
@@ -93,4 +109,4 @@ class AgentService:
         return [{"values": snapshot.values, "next": list(snapshot.next),
                  "createdAt": snapshot.created_at}
                 async for snapshot in self.agent_graph.aget_state_history(
-                    {"configurable": {"thread_id": thread_id}}, limit=100)]
+                    {"configurable": {"thread_id": scoped(thread_id)}}, limit=100)]

@@ -36,6 +36,8 @@ class AgentState(TypedDict, total=False):
     # 当前轮LLM识别结果
     # ========================================================
 
+    turn_query_focus: list[str]
+    query_focus: list[str]
     turn_intent: str | None
 
     turn_confidence: float | None

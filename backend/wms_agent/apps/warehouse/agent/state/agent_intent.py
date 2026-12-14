@@ -11,9 +11,18 @@ class IntentType(str, Enum):
 
     FREEZE_INVENTORY = "FREEZE_INVENTORY"
 
+    CANCEL = "CANCEL"
     UNKNOWN = "UNKNOWN"
 
     INVENTORY_ANALYSIS = "INVENTORY_ANALYSIS"
+
+
+class StockQueryFocus(str, Enum):
+    SUMMARY = "SUMMARY"
+    TOTAL_QTY = "TOTAL_QTY"
+    RESERVED_QTY = "RESERVED_QTY"
+    FROZEN_QTY = "FROZEN_QTY"
+    AVAILABLE_QTY = "AVAILABLE_QTY"
 
 
 class IntentResult(BaseModel):
@@ -33,3 +42,5 @@ class IntentResult(BaseModel):
     quantity: int | None = None
 
     location_code: str | None = None
+
+    query_focus: list[StockQueryFocus] = Field(default_factory=list)

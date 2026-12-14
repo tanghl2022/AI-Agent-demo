@@ -154,7 +154,8 @@ async def test_node_preserves_current_message_and_merged_material(caplog):
     seen = []
 
     class Subagent:
-        async def analyze(self, question):
+        async def analyze(self, question, *, material_code):
+            assert material_code == "MAT001"
             seen.append(question)
             return SimpleNamespace(answer="ok", status="SUCCESS", evidence=[])
 

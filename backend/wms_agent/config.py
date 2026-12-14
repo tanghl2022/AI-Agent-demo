@@ -18,8 +18,24 @@ class Settings:
     wms: WmsSettings = field(default_factory=WmsSettings)
     inventory_tool_source: str = "local"
     mcp: McpSettings = field(default_factory=McpSettings)
+    knowledge_manifest: str = ""
+    advice_tenant: str = ""
+    advice_warehouse: str = ""
+
+    jwt_key: str = field(default="", repr=False)
+    proposal_key: str = field(default="", repr=False)
+    app_env: str = "production"
+    dev_auth_enabled: bool = False
+    dev_user_id: str = ""
+    dev_tenant_id: str = ""
+    dev_warehouse_id: str = ""
 
     def __post_init__(self):
+        if self.dev_auth_enabled:
+            if self.app_env != "development":
+                raise ValueError("DEV_AUTH_ENABLED 仅允许在 development 环境启用")
+            if not all(v.strip() for v in (self.dev_user_id, self.dev_tenant_id, self.dev_warehouse_id)):
+                raise ValueError("请完整配置 DEV_USER_ID、DEV_TENANT_ID、DEV_WAREHOUSE_ID")
         if self.inventory_tool_source not in {"local", "mcp"}:
             raise ValueError("INVENTORY_TOOL_SOURCE 只能为 local 或 mcp")
 
@@ -35,12 +51,22 @@ def load_settings(*, load_env_file: bool = True) -> Settings:
     if load_env_file:
         load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     return Settings(
+        proposal_key=os.getenv("WMS_PROPOSAL_KEY", ""),
+        jwt_key=os.getenv("WMS_JWT_KEY", ""),
+        app_env=os.getenv("APP_ENV", "production"),
+        dev_auth_enabled=os.getenv("DEV_AUTH_ENABLED", "false").strip().lower() == "true",
+        dev_user_id=os.getenv("DEV_USER_ID", "").strip(),
+        dev_tenant_id=os.getenv("DEV_TENANT_ID", "").strip(),
+        dev_warehouse_id=os.getenv("DEV_WAREHOUSE_ID", "").strip(),
         llm_base_url=os.getenv("LLM_BASE_URL", "https://api.openai.com/v1"),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
         checkpoint_db_uri=os.getenv("CHECKPOINT_DB_URI", ""),
         audit_db_uri=os.getenv("AUDIT_DB_URI", ""),
         inventory_tool_source=os.getenv("INVENTORY_TOOL_SOURCE", "local"),
+        knowledge_manifest=os.getenv("WMS_KNOWLEDGE_MANIFEST",""),
+        advice_tenant=os.getenv("ADVICE_TENANT_ID", ""),
+        advice_warehouse=os.getenv("ADVICE_WAREHOUSE_ID", ""),
         mcp=McpSettings(url=os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp"),
                         timeout=float(os.getenv("MCP_TIMEOUT", "15")), token=os.getenv("MCP_ACCESS_TOKEN", "")),
         cors_origins=tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if x.strip()),

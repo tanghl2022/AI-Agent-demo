@@ -20,5 +20,6 @@ class ChatResponse(BaseModel):
     intent: str | None = None
     status: str
     answer: str
+    error_code: str | None = Field(default=None, alias="errorCode")
     active_workflow: str | None = Field(default=None, alias="activeWorkflow")
     model_config = {"populate_by_name": True}

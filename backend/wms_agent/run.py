@@ -18,9 +18,12 @@ def selector_loop_factory():
 
 
 async def main():
+    from wms_agent.config import load_settings
+    local = load_settings().dev_auth_enabled
     config = uvicorn.Config(
         "wms_agent.application:app",
-        host="0.0.0.0",
+        host="127.0.0.1" if local else "0.0.0.0",
+        proxy_headers=not local,
         port=8000,
         reload=False,
         log_level="info",

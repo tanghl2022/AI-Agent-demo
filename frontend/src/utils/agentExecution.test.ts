@@ -38,3 +38,11 @@ describe('agentExecution projection', () => {
     expect(items[0].status).toBe('WAITING')
   })
 })
+
+test('识别轨迹显示查询关注点', () => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items, envelope('intent_result', 1, {
+    intent: 'QUERY_STOCK', source: 'rule', queryFocus: ['FROZEN_QTY', 'RESERVED_QTY']
+  }))
+  expect(items[0].description).toContain('（规则），关注：冻结、预占')
+})

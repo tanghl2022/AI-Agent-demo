@@ -5,12 +5,12 @@ from contextlib import suppress
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 from .dependencies import get_agent_service
-from .dto.agent_stream_request import AgentStreamRequest
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.apps.warehouse.agent.events.event_context import set_event_publisher, reset_event_publisher
 from wms_agent.apps.warehouse.agent.events.event_publisher import AgentEventPublisher
 from wms_agent.apps.warehouse.agent.events.event_types import AgentEventType
 from wms_agent.apps.warehouse.agent.events.sse_encoder import encode_sse
+from .dto.chat import ChatRequest
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/agent", tags=["Warehouse Agent"])
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/api/agent", tags=["Warehouse Agent"])
 
 @router.post("/chat/stream")
 @router.post("/chat/unified-stream", deprecated=True)
-async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service)):
+async def chat_stream(body: ChatRequest, service: AgentService = Depends(get_agent_service)):
     request_id = str(uuid.uuid4())
     publisher = AgentEventPublisher(request_id, body.conversation_id)
 

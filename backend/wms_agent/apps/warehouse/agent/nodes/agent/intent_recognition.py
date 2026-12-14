@@ -11,9 +11,7 @@ from wms_agent.apps.warehouse.agent.state.agent_state import (
 )
 
 
-INTENT_RECOGNITION_SYSTEM_PROMPT = """
-你是WMS仓储管理系统的业务意图识别器。
-
+INTENT_DEFINITIONS = """
 当前支持：
 
 QUERY_STOCK
@@ -47,6 +45,13 @@ INVENTORY_ANALYSIS
 才使用 INVENTORY_ANALYSIS。
 UNKNOWN
 无法识别。
+""".strip()
+
+
+INTENT_RECOGNITION_SYSTEM_PROMPT = """
+你是WMS仓储管理系统的业务意图识别器。
+
+{intent_definitions}
 
 重要规则：
 
@@ -88,8 +93,16 @@ material_code仍然应该返回null，
 material_code = MAT002
 quantity = 30
 
-7. confidence必须在0到1之间。
-""".strip()
+7. action 必须明确返回：
+- NEW_REQUEST：独立的新任务、任务切换或无法确认与待办有关。即使意图相同，
+  明确提出一个新的操作也属于 NEW_REQUEST。
+- SUPPLEMENT：明确补充当前待办，例如追问冻结数量后回答“30个”。
+- CORRECTION：明确纠正当前待办，例如“不是MAT001，是MAT002”。
+补充或纠正时，intent 必须等于 pending_intent；无待办时使用 NEW_REQUEST。
+“先别冻结，查一下库存”属于 QUERY_STOCK + NEW_REQUEST。
+
+8. confidence必须在0到1之间。
+""".strip().format(intent_definitions=INTENT_DEFINITIONS)
 
 
 def create_intent_recognition_node(
@@ -198,6 +211,8 @@ def create_intent_recognition_node(
                     "intent":
                         result.intent.value,
 
+                    "action": result.action.value,
+
                     "confidence":
                         result.confidence,
 
@@ -213,6 +228,8 @@ def create_intent_recognition_node(
             )
 
         return {
+            "turn_action": result.action.value,
+
             "turn_intent":
                 result.intent.value,
 

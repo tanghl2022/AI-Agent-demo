@@ -61,7 +61,7 @@ def upstream_ok(request):
 async def test_mcp_discovers_only_read_tools_and_returns_real_upstream_values():
     async with wms_tools(upstream_ok) as tools:
         by_name = {tool.name: tool for tool in tools}
-        assert set(by_name) == {"wms_query_stock", "wms_query_locations"}
+        assert set(by_name) == {"wms_query_stock", "wms_query_locations", "inventory_analysis"}
         stock = await by_name["wms_query_stock"].ainvoke({"material_code": "M001"})
         locations = await by_name["wms_query_locations"].ainvoke({"material_code": "M001"})
         assert stock["data"]["available_qty"] == 12
@@ -202,3 +202,32 @@ async def test_stream_api_runs_main_graph_through_mcp_and_preserves_freeze_flow(
                     "threadId": "mcp-freeze", "approved": True, "approverId": "u1"})
                 assert approved.json()["status"] == "SUCCESS"
                 assert inventory.executions == ["FREEZE_INVENTORY:mcp-freeze"]
+
+
+@pytest.mark.parametrize("arrival, shortage", [(0, 40), (None, None)])
+async def test_assessment_evidence(arrival, shortage):
+    from wms_agent.apps.warehouse.subagents.inventory_analysis.agent import InventoryAnalysisSubAgent
+
+    def upstream(request):
+        assert request.url.path == "/api/inventory/M001/analysis"
+        assert request.url.params.get("timelyArrival") == ("0" if arrival == 0 else None)
+        assert request.url.params["demand"] == "60"
+        return httpx.Response(200, json={
+            "materialCode": "M001", "totalQty": 100, "availableQty": 20,
+            "availableRate": 0.2, "riskLevel": "MEDIUM", "demand": 60,
+            "timelyArrival": arrival, "shortageQty": shortage,
+        })
+
+    args = {"material_code": "M001", "demand": 60}
+    if arrival is not None:
+        args["timely_arrival"] = arrival
+    model = AnalysisModel([
+        AIMessage(content="", tool_calls=[{"id": "r", "name": "inventory_analysis", "args": args}]),
+        AIMessage(content="风险依据 [E1]"),
+    ])
+    async with wms_tools(upstream) as tools:
+        agent = InventoryAnalysisSubAgent(chat_model=model, tools=tools)
+        result = await agent.analyze("M001 新增需求60，试算缺口" + ("，无到货" if arrival == 0 else ""))
+    assert result.status == "SUCCESS"
+    assert "风险等级 MEDIUM" in result.answer
+    assert ("试算缺口 40" if arrival == 0 else "试算缺口 未知") in result.answer

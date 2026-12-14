@@ -10,7 +10,8 @@ from mcp.client.streamable_http import streamable_http_client
 from .config import McpSettings
 from .result_mapper import failure, map_result
 
-ALLOWED_TOOLS = ("wms_query_stock", "wms_query_locations")
+REQUIRED_TOOLS = ("wms_query_stock", "wms_query_locations")
+ALLOWED_TOOLS = (*REQUIRED_TOOLS, "inventory_analysis")
 
 
 @asynccontextmanager
@@ -30,7 +31,10 @@ def make_tool(remote, settings: McpSettings) -> StructuredTool:
         try:
             validator.validate(arguments)
             code = arguments.get("material_code")
-            if not isinstance(code, str) or not code.strip() or len(code) > 128 or set(arguments) != {"material_code"}:
+            allowed = {"material_code"}
+            if remote.name == "inventory_analysis":
+                allowed.update(("demand", "timely_arrival"))
+            if not isinstance(code, str) or not code.strip() or len(code) > 128 or not set(arguments) <= allowed:
                 return failure("INVALID_ARGUMENTS", "请提供有效的物料编码")
             async with asyncio.timeout(settings.timeout):
                 async with session(settings) as client:
@@ -67,13 +71,16 @@ async def discover_wms_tools(settings: McpSettings) -> list[StructuredTool]:
                         break
                 else:
                     raise ValueError("工具列表分页超限")
-        if set(discovered) != set(ALLOWED_TOOLS):
+        if not set(REQUIRED_TOOLS).issubset(discovered):
             raise ValueError("缺少必需库存工具")
         for remote in discovered.values():
             Draft202012Validator.check_schema(remote.inputSchema)
             schema = remote.inputSchema
-            if schema.get("type") != "object" or set(schema.get("properties", {})) != {"material_code"} or schema["properties"]["material_code"].get("type") != "string" or schema.get("required") != ["material_code"]:
+            fields = {"material_code"}
+            if remote.name == "inventory_analysis":
+                fields.update(("demand", "timely_arrival"))
+            if schema.get("type") != "object" or set(schema.get("properties", {})) != fields or schema["properties"]["material_code"].get("type") != "string" or schema.get("required") != ["material_code"]:
                 raise ValueError("库存工具输入契约不兼容")
-        return [make_tool(discovered[name], settings) for name in ALLOWED_TOOLS]
+        return [make_tool(discovered[name], settings) for name in ALLOWED_TOOLS if name in discovered]
     except Exception as exc:
         raise RuntimeError("WMS MCP 工具发现失败，请检查服务地址、连接和工具契约") from exc

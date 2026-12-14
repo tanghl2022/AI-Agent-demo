@@ -1,4 +1,5 @@
 """真实 WMS 只读适配器；失败时绝不补零或返回演示数据。"""
+from typing import Literal
 from urllib.parse import quote
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -28,14 +29,36 @@ class Locations(BaseModel):
     locations: list[Location]
 
 
+class Assessment(BaseModel):
+    materialCode: str
+    totalQty: int = Field(strict=True, ge=0)
+    availableQty: int = Field(strict=True, ge=0)
+    availableRate: float | None = Field(strict=True, ge=0, le=1)
+    riskLevel: Literal["HIGH", "MEDIUM", "LOW"] | None
+    demand: int | None = Field(strict=True, ge=0)
+    timelyArrival: int | None = Field(strict=True, ge=0)
+    shortageQty: int | None = Field(strict=True, ge=0)
+
+
 class WmsClient:
     def __init__(self, http_client: httpx.AsyncClient):
         self.http_client = http_client
 
-    async def query(self, material_code: str, *, locations: bool = False) -> dict:
+    async def query(self, material_code: str, *, locations: bool = False,
+                    scenario: dict | None = None) -> dict:
         prefix = "api/wms/inventory/location/" if locations else "api/wms/inventory/"
         try:
-            response = await self.http_client.get(prefix + quote(material_code, safe=""))
+            encoded = quote(material_code, safe="")
+            if scenario is not None:
+                params = {key: value for key, value in scenario.items() if value is not None}
+                response = await self.http_client.get(f"api/inventory/{encoded}/analysis", params=params)
+                response.raise_for_status()
+                result = Assessment.model_validate(response.json())
+                if (result.materialCode != material_code or result.demand != scenario.get("demand")
+                        or result.timelyArrival != scenario.get("timelyArrival")):
+                    raise ValueError("试算条件不匹配")
+                return result.model_dump()
+            response = await self.http_client.get(prefix + encoded)
             response.raise_for_status()
             data = response.json()
             if locations and isinstance(data, dict) and isinstance(data.get("locations"), list):

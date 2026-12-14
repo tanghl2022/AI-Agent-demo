@@ -1,7 +1,8 @@
 # WMS MCP Server
 
-独立 Python 服务，使用官方 MCP SDK 1.30.0、Streamable HTTP `/mcp`，只提供两个只读工具：
+独立 Python 服务，使用官方 MCP SDK 1.30.0、Streamable HTTP `/mcp`，提供三个只读工具：
 
+- `inventory_analysis(material_code, demand?, timely_arrival?)` 查询物料风险，可按用户假设试算缺口。
 - `wms_query_stock(material_code)`：查询库存组成。
 - `wms_query_locations(material_code)`：查询库位分布。
 
@@ -44,7 +45,9 @@ cd backend
 
 ## WMS HTTP 契约
 
-Server 请求以下两个 GET 地址（相对于 WMS_SERVICE_BASE_URL）：
+Server 请求以下三个 GET 地址（相对于 WMS_SERVICE_BASE_URL）：
+
+- `/api/inventory/{materialCode}/analysis?demand=60&timelyArrival=0` 使用 Java 服务的当前库存。可用占比低于 10% 为 HIGH，10% 至不足 30% 为 MEDIUM，其余为 LOW。总量为零时占比与等级为空。需求为尚未预占的新增数量，到货为截止前能使用的数量，任一未知则缺口为空。
 
 ```text
 api/wms/inventory/{material_code}

@@ -19,7 +19,16 @@ def evidence_summary(evidence: list[dict]) -> str:
     lines = []
     for item in evidence:
         data = item["data"]
-        if "locations" in data:
+        if "riskLevel" in data:
+            facts = "，".join(
+                f"{label} {data[key] if data[key] is not None else '未知'}"
+                for label, key in [
+                    ("物料", "materialCode"), ("总库存", "totalQty"), ("可用", "availableQty"),
+                    ("可用占比", "availableRate"), ("风险等级", "riskLevel"),
+                    ("假设新增需求", "demand"), ("假设按时到货", "timelyArrival"), ("试算缺口", "shortageQty"),
+                ]
+            )
+        elif "locations" in data:
             locations = data["locations"]
             facts = "；".join(f"{loc['location_code']}：{loc.get('quantity') if loc.get('quantity') is not None else '数量未知'}"
                              for loc in locations[:20]) or "未返回库位"

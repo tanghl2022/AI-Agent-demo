@@ -1,11 +1,23 @@
 """验证 WMS MCP 的结构化结果；远端错误正文不直接进入模型。"""
 import json
+from typing import Literal
 from datetime import datetime
 from pydantic import BaseModel, Field, ValidationError
 
 
 def failure(code: str, message: str) -> dict:
     return {"success": False, "data": None, "error": {"code": code, "message": message}}
+
+
+class Assessment(BaseModel):
+    materialCode: str
+    totalQty: int = Field(strict=True, ge=0)
+    availableQty: int = Field(strict=True, ge=0)
+    availableRate: float | None = Field(strict=True, ge=0, le=1)
+    riskLevel: Literal["HIGH", "MEDIUM", "LOW"] | None
+    demand: int | None = Field(strict=True, ge=0)
+    timelyArrival: int | None = Field(strict=True, ge=0)
+    shortageQty: int | None = Field(strict=True, ge=0)
 
 
 class StockData(BaseModel):
@@ -52,8 +64,11 @@ def map_result(result, tool_name: str, material_code: str) -> dict:
                            ERROR_MESSAGES.get(code, "MCP 工具执行失败"))
         if payload.get("success") is not True:
             raise ValueError("缺少成功标识")
-        data = (StockData if tool_name == "wms_query_stock" else LocationsData).model_validate(payload["data"])
-        if data.material_code != material_code.strip():
+        model = {"inventory_analysis": Assessment, "wms_query_stock": StockData,
+                 "wms_query_locations": LocationsData}[tool_name]
+        data = model.model_validate(payload["data"])
+        returned_code = data.materialCode if isinstance(data, Assessment) else data.material_code
+        if returned_code != material_code.strip():
             raise ValueError("物料不匹配")
         meta = payload["meta"]
         queried_at = datetime.fromisoformat(meta["queried_at"])

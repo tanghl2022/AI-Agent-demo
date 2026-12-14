@@ -7,7 +7,7 @@ from wms_mcp.server import create_server
 
 async def test_server_exposes_readonly_tools_with_material_schema():
     tools = await create_server().list_tools()
-    assert {tool.name for tool in tools} == {"wms_query_stock", "wms_query_locations"}
+    assert {tool.name for tool in tools} == {"wms_query_stock", "wms_query_locations", "inventory_analysis"}
     assert all(tool.annotations.readOnlyHint for tool in tools)
     assert all(tool.inputSchema["required"] == ["material_code"] for tool in tools)
 

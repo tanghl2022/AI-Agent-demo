@@ -1,21 +1,37 @@
 <template>
-  <main class="app-page">
-
-    <!-- ======================================================
-         顶部标题
-         ====================================================== -->
-    <header class="app-header">
-
-      <div>
-        <h1>WMS Agent Console</h1>
-        <p v-if="isLab">本机只读演示 · 模拟库存 · 不可审批或下单</p>
-
-        <p>
-          LangGraph + SSE + Tool Calling + Workflow + Checkpoint
-        </p>
+  <WorkspaceShell :lab="isLab" :loading="loading" @reset="newConversation" v-slot="{page,profile,codes}">
+    <HealthPanel v-if="['home','report','alerts','slow','supply'].includes(page)"
+      :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
+      :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
+    <ApprovalPanel v-if="page==='approval' || page==='request'" :key="page" :approve="page==='approval'" />
+    <section v-if="page==='request' && codes.includes('chat')" class="module">
+      <p>在智能助手中填写物料和冻结数量，提交后由独立审批人复核。</p>
+      <a href="#/chat">前往智能助手</a>
+    </section>
+    <section v-if="page==='access'" class="module">
+      <h2>{{ profile.userName }} · {{ profile.roleName }}</h2>
+      <p>租户　{{ profile.tenantName }}（{{ profile.tenant }}）</p>
+      <p>仓库　{{ profile.warehouseName }}（{{ profile.warehouse }}）</p>
+      <h3>当前身份的菜单与权限</h3>
+      <div v-for="m in profile.menus" :key="m.code" class="grant">
+        <span>{{ m.section }} / {{ m.label }}</span><code>{{ m.permission }}</code>
       </div>
-
-
+    </section>
+    <AdminPanel v-if="['tenants','users','roles','warehouses','menus','dictionary','operations','logins'].includes(page)"
+      :key="page" :page="page" :profile="profile" />
+    <OpsPanel v-if="page==='monitor'" />
+    <section v-if="page==='knowledge'" class="module">
+      <h2>查询已发布的仓库制度</h2>
+      <form @submit.prevent="askSop">
+        <input v-model.trim="topic" aria-label="制度编码" pattern="[A-Za-z0-9_\-]{1,64}" required placeholder="制度编码，如 FREEZE" />
+        <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')">在助手中查询</button>
+      </form>
+      <p>常用主题　<button class="secondary-button" @click="topic='FREEZE'">冻结核查</button>
+        <button class="secondary-button" @click="topic='SUPPLY'">补货复核</button></p>
+    </section>
+    <div v-show="page==='chat'" class="app-page">
+    <header class="app-header">
+      <strong>对话工作区</strong>
       <!-- 当前会话信息 -->
       <div class="conversation-panel">
 
@@ -43,12 +59,6 @@
       </div>
 
     </header>
-    <ApprovalPanel v-if="!isLab" @identity-change="newConversation" :disabled="loading" />
-
-
-    <!-- ======================================================
-         主体区域
-         ====================================================== -->
     <section class="workspace">
 
       <!-- ====================================================
@@ -108,6 +118,11 @@
 
             <button
                 class="example-button"
+                @click="fillExample('分析近30天库存健康，找出呆滞物料和未来七天可能缺货的物料，结合在途采购订单给出建议')"
+            >
+              分析库存健康和七天缺货风险
+            </button>
+            <button v-if="codes.includes('request')" class="example-button"
                 @click="fillExample('帮我冻结 MAT001')"
             >
               帮我冻结 MAT001
@@ -283,7 +298,8 @@
 
     </footer>
 
-  </main>
+    </div>
+  </WorkspaceShell>
 </template>
 
 
@@ -293,6 +309,10 @@ import {
   ref
 } from 'vue'
 
+import WorkspaceShell from './components/WorkspaceShell.vue'
+import AdminPanel from './components/AdminPanel.vue'
+import OpsPanel from './components/OpsPanel.vue'
+import HealthPanel from './components/HealthPanel.vue'
 import ApprovalPanel from './components/ApprovalPanel.vue'
 import AgentTimeline from './components/AgentTimeline.vue'
 
@@ -860,6 +880,21 @@ function getDoneStatusText(
  * 发送消息
  * ============================================================ */
 
+const topic = ref('FREEZE')
+function askSop() {
+  if (loading.value || input.value.trim()) return
+  location.hash = '/chat'
+  input.value = '/sop ' + topic.value
+  void send()
+}
+
+function askHealth(code: string) {
+  location.hash = '/chat'
+  if (loading.value || input.value.trim()) return
+  input.value = "查询物料 " + code + " 的库存健康"
+  void send()
+}
+
 async function send(): Promise<void> {
 
   /**
@@ -1011,8 +1046,12 @@ async function send(): Promise<void> {
    页面
    ============================================================ */
 
+.module { background:white;padding:24px;border-radius:12px;border:1px solid #eee9e3 }
+.module input { padding:10px;border:1px solid #ddd;border-radius:7px;margin-right:10px;max-width:100% }
+.grant { display:flex;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid #eee }
 .app-page {
-  min-height: 100vh;
+  min-height: 650px;
+  height: calc(100vh - 165px);
 
   display: flex;
   flex-direction: column;
@@ -1102,7 +1141,7 @@ async function send(): Promise<void> {
 
   grid-template-columns:
     minmax(0, 1fr)
-    minmax(420px, 0.9fr);
+    minmax(300px, 0.85fr);
 
   gap: 16px;
 

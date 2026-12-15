@@ -60,3 +60,9 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+@router.post("/health")
+async def inventory_health(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
+                           request_context: RequestContext | None = Depends(get_request_context)):
+    return await service.chat(conversation_id=body.conversation_id, message="库存健康",
+                              request_context=request_context)

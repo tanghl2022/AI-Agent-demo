@@ -1,6 +1,7 @@
 import uuid
-from wms_agent.identity import scoped
+from wms_agent.identity import scoped, principal
 from .advice import advice_command
+from .health import health_command
 from typing import Any
 from wms_agent.apps.warehouse.models.request_context import RequestContext
 
@@ -46,11 +47,16 @@ class AgentService:
         if request_context is not None and request_context.conversation_id != conversation_id:
             raise ValueError("请求上下文不属于当前会话")
 
+        who = principal.get()
+        scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
+        health = await health_command(message, self.advice_reader, request_context, scope)
+        if health is not None:
+            return health
         if self.investigation:
-            report = await self.investigation.run(message,request_context,self.advice_reader,self.advice_scope)
+            report = await self.investigation.run(message,request_context,self.advice_reader,scope)
             if report is not None:
                 return report
-        advice = await advice_command(message, self.advice_reader, request_context, self.advice_scope)
+        advice = await advice_command(message, self.advice_reader, request_context, scope)
         if advice is not None:
             return advice
 

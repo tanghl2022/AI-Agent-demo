@@ -7,8 +7,12 @@ services:
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       CHECKPOINT_DB_URI: ${CHECKPOINT_DB_URI:-}
       AUDIT_DB_URI: ${AUDIT_DB_URI:-}
-      WMS_SERVICE_BASE_URL: ${WMS_SERVICE_BASE_URL:-http://host.docker.internal:8080}
-      WMS_SERVICE_TIMEOUT: ${WMS_SERVICE_TIMEOUT:-10}
+      MCP_SERVER_URL: ${MCP_SERVER_URL:-http://host.docker.internal:8001/mcp}
+      MCP_ACCESS_TOKEN: ${MCP_ACCESS_TOKEN:-}
+      ADVICE_TENANT_ID: ${ADVICE_TENANT_ID:-}
+      ADVICE_WAREHOUSE_ID: ${ADVICE_WAREHOUSE_ID:-}
+      WMS_JWT_KEY: ${WMS_JWT_KEY:-}
+      WMS_PROPOSAL_KEY: ${WMS_PROPOSAL_KEY:-}
       CORS_ORIGINS: http://localhost:5173,http://localhost:8080
     ports:
       - "8000:8000"

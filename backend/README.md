@@ -1,10 +1,18 @@
 # 后端架构与运行
 
+## 本机只读演示
+
+在 backend 目录运行 `..\scripts\start-lab.ps1`，打开 http://127.0.0.1:8010/ 。脚本构建 Vue 并启动临时 Java、MCP 和只读 Agent，使用模拟快照，无需 JWT 或单独启动 Vite。需要同级 wms-service 的 Maven 测试报告、JDK 17、前端依赖、backend/.venv 和 LLM_API_KEY。不要输入真实业务数据。
+
+## 生产模式
+
+`python -m wms_agent.run` 默认启动生产服务。backend/.env 需配置认证服务签发 JWT 使用的 WMS_JWT_KEY（至少32字节）、MCP_ACCESS_TOKEN、CHECKPOINT_DB_URI 和 LLM_API_KEY。审批密钥独立配置。租户和活动仓库由 JWT 指定，Java 逐请求检查仓库授权。详见 [V6 部署说明](../deliveries/D-006-workspace/deploy.md)。不要用随意生成的密钥代替签发端配置。
+
 ## MCP 库存分析
 
-库存分析子 Agent 支持 `INVENTORY_TOOL_SOURCE=local|mcp`，默认 local。
+运行时仅支持 `INVENTORY_TOOL_SOURCE=mcp`，启动前请先启动 MCP。
 MCP 模式在启动时发现两个只读 WMS 工具，以 Streamable HTTP 查询真实业务 API。
-固定查询节点和冻结工作流保持原 HTTP 调用。配置、启动、接口契约和边界见 [MCP Server 说明](../mcp-server/README.md)。
+生产查询和冻结提案通过 MCP 调用。配置、启动、接口契约和边界见 [MCP Server 说明](../mcp-server/README.md)。
 
 分析结果附查询证据清单，工具调用通过现有 SSE `tool_start/tool_end` 展示，每次调用有独立 `toolCallId`。
 无有效证据返回 `INSUFFICIENT_EVIDENCE`；部分查询失败返回 `PARTIAL`；模型失败返回 `SYSTEM_FAILED`。
@@ -19,7 +27,7 @@ MCP 模式在启动时发现两个只读 WMS 工具，以 Streamable HTTP 查询
 3. `wms_agent/apps/warehouse/container.py`：仓储应用的内部装配。
 4. `wms_agent/apps/warehouse/workflows/freeze_inventory/service.py`：API 与 Agent 共用的冻结流程入口。
 5. `wms_agent/apps/warehouse/ports`：业务需要的库存和库位能力协议。
-6. `wms_agent/integrations/wms`：上述协议的实际 HTTP 实现。
+6. `wms_agent/integrations/mcp`：生产工具调用，旧 HTTP 适配器仅留作离线测试。
 
 ## 依赖规则
 

@@ -1,0 +1,138 @@
+"""单仓只读联合分析，业务指标和优先级全部来自 Java。"""
+import asyncio
+import re
+from datetime import date
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+from wms_agent.identity import principal
+
+Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+Count = Annotated[int, Field(ge=0)]
+Amount = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class Aging(BaseModel, strict=True):
+    code: Code
+    oldestDays: Count
+    slowValue: Amount
+    slowQty: Count
+    turnover: Amount | None
+
+
+class Order(BaseModel, strict=True):
+    orderNo: Code
+    day: int = Field(ge=1, le=7)
+    quantity: int = Field(gt=0)
+    confirmed: Literal[True]
+
+
+class Risk(BaseModel, strict=True):
+    code: Code
+    available: Count
+    demand30: Count
+    firstDay: int = Field(ge=0, le=7)
+    peakGap: Count
+    priority: Literal["P1", "P2", "P3", "OK"]
+    orders: list[Order]
+
+
+def unpack(raw, scope, model):
+    data = raw["data"]
+    if (raw["success"] is not True or (data["tenant"], data["warehouse"]) != scope
+            or data["day"] != date.today().isoformat() or not isinstance(data["version"], str)
+            or not data["version"].strip() or not data["rows"]):
+        raise ValueError()
+    rows = [model.model_validate(row) for row in data["rows"]]
+    if len({r.code for r in rows}) != len(rows):
+        raise ValueError()
+    return data["version"], rows
+
+
+ACTIONS = {
+    "P1": "立即核实加急或调拨",
+    "P2": "提前复核补货计划",
+    "P3": "复核停采、调剂或消化计划",
+    "OK": "继续观察",
+}
+
+
+async def health_command(message, read, context, scope):
+    if not re.search("库存健康|呆滞|库龄|库存周转|缺货预测|库存预警|可能缺货", message):
+        return None
+    failed = {"intent": "INVENTORY_HEALTH", "status": "FAILED"}
+    who = principal.get()
+    actual = (who["tenant"], who["warehouse"]) if who else None
+    if context:
+        if who and actual != (context.tenant_id, context.warehouse_id):
+            return {**failed, "answer": "会话身份不一致。"}
+        actual = context.tenant_id, context.warehouse_id
+    if not read or not actual or not all(actual) or actual != scope:
+        return {**failed, "answer": "请先认证并确认仓库权限。"}
+    _, warehouse = actual
+    alias = warehouse == "WH001" or actual == ("lab", "demo")
+    label = "一号仓" if alias else warehouse
+    # Keep adjacent material codes separate. Remove only the supported time windows.
+    text = re.sub(r"(?:近|最近)\s*(?:30|三十)\s*天|未来\s*(?:7|七)\s*天", " ", message)
+    explicit = re.fullmatch(r"查询物料\s+([A-Za-z0-9_-]{1,64})\s+的库存健康", text.strip())
+    if explicit:
+        text = ""
+    if alias:
+        text = re.sub(r"(?<![零一二三四五六七八九十0-9])(?:一|1)号仓", "", text)
+    text = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(warehouse) + r"(?![A-Za-z0-9_-])", "", text)
+    if ("仓" in text or re.search(r"WH\d+|(?:近|未来)\s*[一二三四五六七八九十百0-9]+\s*天|个月|上月", text, re.I)
+            or re.search("冻结|下单|移库|扣减|调整库存", text)):
+        return {**failed, "status": "CLARIFICATION_REQUIRED",
+                "answer": f"仅支持{label}全仓近30天分析和未来7天预测，请单独提交只读查询。"}
+    codes = [explicit[1]] if explicit else re.findall(r"[A-Za-z0-9_-]+", text)
+    if len(codes) > 1 or (codes and len(codes[0]) > 64):
+        return {**failed, "status": "CLARIFICATION_REQUIRED", "answer": "请一次指定一个物料编码。"}
+    try:
+        a, b = await asyncio.gather(read("wms_aging", warehouse), read("wms_shortage", warehouse))
+        version, ages = unpack(a, actual, Aging)
+        other, risks = unpack(b, actual, Risk)
+        by_code = {r.code: r for r in risks}
+        if version != other or {a.code for a in ages} != by_code.keys():
+            raise ValueError()
+    except Exception:
+        return {**failed, "answer": "库存或在途快照缺失、过期或不一致，无法判断风险。"}
+    if codes:
+        code = codes[0]
+        if code not in by_code:
+            return {**failed, "answer": f"当前快照未找到物料 {code}，请核对编码。"}
+        ages = [a for a in ages if a.code == code]
+        risks = [by_code[code]]
+    slow = [a for a in ages if a.slowQty]
+    rows = [{**a.model_dump(), **by_code[a.code].model_dump(),
+             "action": ACTIONS[by_code[a.code].priority]} for a in ages]
+    lines = [f"{label} · {date.today()} · 近30天 · {len(rows)}种物料，{len(slow)}种呆滞"]
+    if slow:
+        lines.append("呆滞资金占用排名（元） " + "、".join(f"{a.code} {a.slowValue:,.2f}" for a in slow[:5]))
+    else:
+        lines.append("未发现满90天且近30天无出库的呆滞批次。")
+    lines.append("未来7天按近30天日均未预占需求预测，确认在途日末入账。")
+    if not any(r.firstDay for r in risks):
+        lines.append("预计未来7天无缺货。")
+    for r in risks:
+        if r.priority == "OK":
+            continue
+        summary = f"{r.priority} {r.code}"
+        if r.firstDay:
+            orders = "、".join(f"{o.orderNo} 第{o.day}天到{o.quantity}" for o in r.orders)
+            action = ACTIONS[r.priority]
+            summary += (f" 可用{r.available}，第{r.firstDay}天首次缺货，峰值缺口{r.peakGap}，"
+                        f"在途 {orders or '七天内无确认到货'}。{action}。")
+        else:
+            summary += f" {ACTIONS[r.priority]}。"
+        lines.append(summary)
+    if codes:
+        risk = risks[0]
+        lines.append(f"{risk.code} 可用{risk.available}件，近30天未预占需求{risk.demand30}件。")
+        if not risk.firstDay and risk.orders:
+            lines.append("确认在途 " + "、".join(
+                f"{o.orderNo} 第{o.day}天到{o.quantity}" for o in risk.orders))
+    for a in ages:
+        rate = "无日均库存金额，不可计算" if a.turnover is None else f"{a.turnover:.4f}次"
+        lines.append(f"{a.code} 最长库龄{a.oldestDays}天，呆滞{a.slowQty}件，周转{rate}")
+    return {"intent": "INVENTORY_HEALTH", "status": "SUCCESS", "answer": "\n".join(lines),
+            "health": {"warehouse": label, "version": version, "day": date.today().isoformat(), "rows": rows}}

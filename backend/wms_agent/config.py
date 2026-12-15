@@ -16,7 +16,7 @@ class Settings:
     audit_db_uri: str = field(default="", repr=False)
     cors_origins: tuple[str, ...] = ("http://localhost:5173",)
     wms: WmsSettings = field(default_factory=WmsSettings)
-    inventory_tool_source: str = "local"
+    inventory_tool_source: str = "mcp"
     mcp: McpSettings = field(default_factory=McpSettings)
     knowledge_manifest: str = ""
     advice_tenant: str = ""
@@ -36,8 +36,8 @@ class Settings:
                 raise ValueError("DEV_AUTH_ENABLED 仅允许在 development 环境启用")
             if not all(v.strip() for v in (self.dev_user_id, self.dev_tenant_id, self.dev_warehouse_id)):
                 raise ValueError("请完整配置 DEV_USER_ID、DEV_TENANT_ID、DEV_WAREHOUSE_ID")
-        if self.inventory_tool_source not in {"local", "mcp"}:
-            raise ValueError("INVENTORY_TOOL_SOURCE 只能为 local 或 mcp")
+        if self.inventory_tool_source != "mcp":
+            raise ValueError("INVENTORY_TOOL_SOURCE 只能为 mcp")
 
     def validate_runtime(self) -> None:
         """仅在启动真实运行时时验证必需配置。"""
@@ -63,7 +63,7 @@ def load_settings(*, load_env_file: bool = True) -> Settings:
         llm_model=os.getenv("LLM_MODEL", "gpt-4o-mini"),
         checkpoint_db_uri=os.getenv("CHECKPOINT_DB_URI", ""),
         audit_db_uri=os.getenv("AUDIT_DB_URI", ""),
-        inventory_tool_source=os.getenv("INVENTORY_TOOL_SOURCE", "local"),
+        inventory_tool_source=os.getenv("INVENTORY_TOOL_SOURCE", "mcp"),
         knowledge_manifest=os.getenv("WMS_KNOWLEDGE_MANIFEST",""),
         advice_tenant=os.getenv("ADVICE_TENANT_ID", ""),
         advice_warehouse=os.getenv("ADVICE_WAREHOUSE_ID", ""),

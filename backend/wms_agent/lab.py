@@ -8,7 +8,9 @@ import socket
 import subprocess
 import uuid
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
+import httpx
+import re
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from langchain_openai import ChatOpenAI
@@ -37,9 +39,55 @@ class ReadOnly:
         return {"status": "FAILED", "message": "本机演示只允许查询，不创建审批或执行写操作。"}
 
 
-def lab_app(service):
+def lab_app(service, system_url=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     token = secrets.token_urlsafe(32)
+
+    @app.middleware("http")
+    async def demo_scope(request, call_next):
+        from .identity import principal, session_identity
+        who = dict(sub="reader", tenant="lab", warehouse="demo",
+                   role="reader", permissions=["inventory:read"])
+        raw = request.headers.get("Authorization")
+        if raw and request.url.path.startswith("/api/agent/"):
+            if not raw.startswith("Bearer ws_"):
+                return Response(status_code=401)
+            result = await session_identity(service.access_settings,raw[7:])
+            if not result:
+                return Response(status_code=401)
+            who, _ = result
+            if "inventory:read" not in who["permissions"] and request.url.path != "/api/agent/access":
+                return Response(status_code=403)
+        handle = principal.set(who)
+        try:
+            return await call_next(request)
+        finally:
+            principal.reset(handle)
+
+    # Same-origin proxy for the isolated lab only. Production routes /api/system to Java directly.
+    @app.api_route("/api/system/{path:path}", methods=["GET","POST"])
+    async def system(path: str, request: Request):
+        if (not system_url or request.headers.get("host") != "127.0.0.1:8010"
+                or (request.method=="POST" and request.headers.get("origin") != ORIGIN)
+                or not re.fullmatch(r"login|logout|switch|manage/[a-z]+",path)):
+            raise HTTPException(403)
+        headers={"Content-Type":"application/json","Authorization":request.headers.get("Authorization","")}
+        async with httpx.AsyncClient(trust_env=False,timeout=15) as client:
+            reply=await client.request(request.method,system_url+"/api/system/"+path,
+                                       headers=headers,content=await request.body())
+        return Response(reply.content,status_code=reply.status_code,media_type="application/json",
+                        headers={"Cache-Control":"no-store"})
+
+    @app.get("/api/agent/access")
+    async def access(request: Request):
+        from .identity import access_profile, principal
+        if (request.headers.get("host") != "127.0.0.1:8010"
+                or not secrets.compare_digest(request.cookies.get("lab_session","").encode(), token.encode())):
+            raise HTTPException(403)
+        profile = await access_profile(service.access_settings, principal.get())
+        if not profile:
+            raise HTTPException(403)
+        return profile
 
     @app.get("/")
     def index(request: Request):
@@ -55,8 +103,10 @@ def lab_app(service):
         if (request.headers.get("host") != "127.0.0.1:8010" or request.headers.get("origin") != ORIGIN
                 or not secrets.compare_digest(request.cookies.get("lab_session", "").encode(), token.encode())):
             raise HTTPException(403)
+        from .identity import principal
+        who=principal.get()
         return RequestContext(request_id=str(uuid.uuid4()), conversation_id=body.conversation_id,
-                              tenant_id="lab", warehouse_id="demo", user_id="reader")
+                              tenant_id=who["tenant"], warehouse_id=who["warehouse"], user_id=who["sub"])
 
     app.dependency_overrides[get_request_context] = identity
     app.dependency_overrides[get_agent_service] = lambda: service
@@ -66,7 +116,7 @@ def lab_app(service):
 
 
 @asynccontextmanager
-async def fixture_mcp():
+async def fixture_mcp(*, include_java=False):
     from wms_mcp.config import ServerSettings
     from wms_mcp.server import create_server
 
@@ -95,7 +145,8 @@ async def fixture_mcp():
                         if task.done():
                             raise RuntimeError("MCP startup failed")
                         await asyncio.sleep(.05)
-                yield McpSettings(url=f"http://127.0.0.1:{sock.getsockname()[1]}/mcp", token=access)
+                settings = McpSettings(url=f"http://127.0.0.1:{sock.getsockname()[1]}/mcp", token=access)
+                yield (settings,f"http://127.0.0.1:{port}") if include_java else settings
             finally:
                 api.should_exit = True
                 await task
@@ -110,7 +161,7 @@ async def main():
     config = load_settings()
     if not config.llm_api_key or not (DIST/"index.html").exists():
         raise RuntimeError("需要配置模型并先构建 frontend")
-    async with fixture_mcp() as settings:
+    async with fixture_mcp(include_java=True) as (settings,system_url):
         tools = await discover_wms_tools(settings)
         reads = McpQueries(tools)
         model = ChatOpenAI(model=config.llm_model, api_key=config.llm_api_key,
@@ -120,9 +171,10 @@ async def main():
         from .knowledge import Index
         from .apps.warehouse.agent.investigation import Investigation
         service.investigation = Investigation(Index(ROOT/"backend/evaluations/corpus/lab.json"), reads)
+        service.access_settings = settings
         service.advice_reader = advice_reader(settings)
         service.advice_scope = ("lab", "demo")
-        server = uvicorn.Server(uvicorn.Config(lab_app(service), host="127.0.0.1", port=8010, proxy_headers=False))
+        server = uvicorn.Server(uvicorn.Config(lab_app(service,system_url), host="127.0.0.1", port=8010, proxy_headers=False))
         async with asyncio.timeout(3.95 * 3600):
             await server.serve()
 

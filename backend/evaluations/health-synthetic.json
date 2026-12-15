@@ -1,0 +1,15 @@
+{
+  "version":"synthetic-1",
+  "items":[
+    {"code":"MAT001","available":100,"outbound30":0,"outboundCost30":0,"stockValueSum30":390000,"demand30":0,
+     "lots":[{"ageDays":115,"quantity":100,"unitCost":100},{"ageDays":89,"quantity":30,"unitCost":100}],"receipts":[]},
+    {"code":"MAT002","available":5,"outbound30":300,"outboundCost30":6000,"stockValueSum30":60000,"demand30":300,
+     "lots":[{"ageDays":94,"quantity":100,"unitCost":20}],
+     "receipts":[{"orderNo":"PO002","day":2,"quantity":70,"confirmed":true},{"orderNo":"DRAFT","day":1,"quantity":500,"confirmed":false}]},
+    {"code":"MAT003","available":0,"outbound30":0,"outboundCost30":0,"stockValueSum30":0,"demand30":0,"lots":[],"receipts":[]},
+    {"code":"MAT004","available":15,"outbound30":40,"outboundCost30":800,"stockValueSum30":12000,"demand30":120,
+     "lots":[{"ageDays":40,"quantity":15,"unitCost":20}],"receipts":[]},
+    {"code":"MAT005","available":5,"outbound30":0,"outboundCost30":0,"stockValueSum30":1500,"demand30":0,
+     "lots":[{"ageDays":90,"quantity":5,"unitCost":10}],"receipts":[]}
+  ]
+}

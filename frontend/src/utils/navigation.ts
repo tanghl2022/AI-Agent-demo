@@ -1,0 +1,36 @@
+export interface Menu {code: string; label: string; section: string; permission: string}
+export interface Profile {
+  tenant: string; tenantName: string; warehouse: string; warehouseName: string
+  user: string; userName: string; role: string; roleName: string; menus: Menu[]; permissions: string[]
+}
+
+export const icons: Record<string,string> = {
+  tenants:'M3 21h18 M6 21V3h12v18 M10 8h4 M10 12h4 M10 16h4',
+  warehouses:'M2 21V8l10-5 10 5v13z M6 21V11h12v10 M6 15h12',
+  users:'M12 3a4 4 0 1 0 .01 0 M4 21a8 8 0 0 1 16 0Z',
+  roles:'M4 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0 M14 12h8v4 M18 12v3',
+  menus:'M3 5h4v4H3z M11 7h10 M3 15h4v4H3z M11 17h10',
+  dictionary:'M4 3h16v18H4z M8 3v18 M12 8h4 M12 13h4',
+  operations:'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4',
+  logins:'M12 3h9v18h-9 M2 12h13 M10 7l5 5-5 5',
+  home:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',
+  alerts:'M4 18h16l-2-4V9a6 6 0 0 0-12 0v5z M10 21h4',
+  slow:'M12 3a9 9 0 1 0 .01 0 M12 7v6l4 2',
+  supply:'M2 6h12v11H2z M14 10h5l3 4v3h-8 M5 17a2 2 0 1 0 4 0 M16 17a2 2 0 1 0 4 0',
+  report:'M3 3v18h18 M7 16v-5 M12 16V5 M17 16V8',
+  chat:'M3 4h18v13H9l-6 4z M7 9h10 M7 13h5',
+  knowledge:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  access:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6',
+  monitor:'M2 4h20v14H2z M8 21h8 M5 11h4l2-4 3 8 2-4h3',
+  request:'M4 3h16v18H4z M8 12h8 M12 8v8',
+  approval:'M4 3h16v18H4z M8 12l3 3 6-7'
+}
+
+export function authorizedMenus(profile: Profile) {
+  return profile.menus.filter(m => Object.hasOwnProperty.call(icons, m.code)
+    && profile.permissions.includes(m.permission))
+}
+export function activeMenu(menus: Menu[], hash: string) {
+  const code = hash.replace(/^#\/?/, '')
+  return menus.find(m => m.code === code) ?? menus[0]
+}

@@ -1,20 +1,51 @@
-"""Single tenant/warehouse per deployment until business tables are partitioned."""
+"""Verify JWT and consume the current WMS authorization without caching grants."""
 from contextvars import ContextVar
 from hashlib import sha256
 import json
 import re
+import time
 import jwt
 from fastapi import HTTPException, Request
 from starlette.responses import JSONResponse
 
 principal = ContextVar("identity", default=None)
-ROLES = {"reader": {"inventory:read"}, "operator": {"inventory:read", "freeze:request"},
-         "approver": {"inventory:read", "freeze:approve"}, "auditor": {"monitor:read"}}
+
+
+
+async def access_profile(settings, who):
+    from .integrations.mcp.client import session
+    async with session(settings) as client:
+        reply = await client.call_tool("wms_access", {})
+        result = reply.structuredContent
+        if reply.isError or not result or result.get("success") is not True:
+            return None
+        profile = result["data"]
+        if not who.get("_session") and any(profile.get(k) != who[v] for k,v in (
+            ("tenant","tenant"),("warehouse","warehouse"),("user","sub"),("role","role"))):
+            return None
+        if not isinstance(profile.get("permissions"), list):
+            return None
+        return profile
+
+
+async def session_identity(settings, token):
+    if not re.fullmatch(r"ws_[a-f0-9]{64}",token):
+        return None
+    marker = principal.set({"_session":token})
+    try:
+        profile = await access_profile(settings, principal.get())
+        if not profile:
+            return None
+        return dict(sub=profile["user"], tenant=profile["tenant"], warehouse=profile["warehouse"],
+                    role=profile["role"], permissions=profile["permissions"], exp=int(time.time())+30,
+                    _session=token), profile
+    finally:
+        principal.reset(marker)
 
 
 def allowed(permission):
     who = principal.get()
-    return permission in ROLES[who["role"]] if who else permission == "inventory:read"
+    return permission in who.get("permissions", ()) if who else permission == "inventory:read"
 
 
 def scoped(thread):
@@ -34,20 +65,44 @@ class Authenticate:
             return await self.app(scope, receive, send)
         req = Request(scope)
         raw = req.headers.get("authorization", "")
+        if raw.startswith("Bearer ws_"):
+            try:
+                result = await session_identity(self.cfg.mcp, raw[7:])
+            except Exception:
+                return await JSONResponse({"detail":"授权服务不可用"},503)(scope,receive,send)
+            if not result:
+                return await JSONResponse({"detail":"登录已失效"},401)(scope,receive,send)
+            return await self.dispatch(scope,receive,send,req,*result)
         try:
             if not raw.startswith("Bearer "):
                 raise jwt.InvalidTokenError()
             who = jwt.decode(raw[7:], self.cfg.jwt_key, algorithms=["HS256"], audience="wms-agent",
                              issuer="wms", options={"require":["exp","sub","tenant","warehouse","role"],
                                                     "strict_aud": True})
-            if (who["tenant"] != self.cfg.advice_tenant or who["warehouse"] != self.cfg.advice_warehouse
-                    or not isinstance(who["role"], str) or who["role"] not in ROLES
-                    or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", who["sub"])):
+            if not all(isinstance(who[k], str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", who[k])
+                       for k in ("sub","tenant","warehouse","role")):
                 raise jwt.InvalidTokenError()
         except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
             return await JSONResponse({"detail":"身份凭证无效"}, 401)(scope, receive, send)
+        who.pop("_session", None)
+        return await self.dispatch(scope,receive,send,req,who)
+
+    async def dispatch(self,scope,receive,send,req,who,profile=None):
+        who.pop("permissions", None)
         user = principal.set(who)
         try:
+            try:
+                profile = profile or await access_profile(self.cfg.mcp, who)
+            except Exception:
+                return await JSONResponse({"detail":"WMS 授权服务不可用"}, 503)(scope,receive,send)
+            if not profile:
+                return await JSONResponse({"detail":"当前仓库未授权"}, 403)(scope,receive,send)
+            who["permissions"] = profile["permissions"]
+            from .telemetry import current
+            if current.get() is not None:
+                current.get()["scope"] = (who["tenant"], who["warehouse"])
+            if req.url.path == "/api/agent/access" and req.method == "GET":
+                return await JSONResponse(profile, headers={"Cache-Control":"no-store"})(scope,receive,send)
             if not allowed("inventory:read") and req.url.path != "/api/ops/metrics":
                 return await JSONResponse({"detail":"权限不足"}, 403)(scope, receive, send)
             await self.app(scope, receive, send)
@@ -60,8 +115,7 @@ def install_identity(app, cfg):
     from .apps.warehouse.api.dto.chat import ChatRequest
     from .apps.warehouse.models.request_context import RequestContext
     from .telemetry import trace_id, summary
-    if (cfg.dev_auth_enabled or len(cfg.jwt_key.encode()) < 32 or not cfg.advice_tenant
-            or not cfg.advice_warehouse or cfg.inventory_tool_source != "mcp" or not cfg.mcp.token):
+    if (cfg.dev_auth_enabled or len(cfg.jwt_key.encode()) < 32 or cfg.inventory_tool_source != "mcp" or not cfg.mcp.token):
         raise ValueError("JWT 需要独立密钥、实例范围、MCP 认证并关闭开发身份")
     if cfg.proposal_key and cfg.proposal_key == cfg.jwt_key:
         raise ValueError("审批签名必须使用独立密钥")
@@ -77,4 +131,6 @@ def install_identity(app, cfg):
     def metrics():
         if not allowed("monitor:read"):
             raise HTTPException(403)
-        return summary(app.state.traces)
+        who = principal.get()
+        scope = (who["tenant"], who["warehouse"])
+        return summary(row for row in app.state.traces if row.get("scope") == scope)

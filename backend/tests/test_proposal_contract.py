@@ -36,7 +36,7 @@ async def test_authorized_proposal(monkeypatch):
         async def start():
             return (await svc.start(thread_id="P",material_code="M",quantity=2))["status"]
         assert await start()=="FAILED"
-        token = principal.set(dict(role="operator",tenant="T",warehouse="W",sub="u",exp=time.time()+50))
+        token = principal.set(dict(role="operator",permissions=["inventory:read","freeze:request"],tenant="T",warehouse="W",sub="u",exp=time.time()+50))
         try:
             assert await start()=="WAITING_APPROVAL"
             with pytest.raises(ValueError):

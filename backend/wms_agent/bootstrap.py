@@ -4,7 +4,6 @@ from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontext
 from dataclasses import dataclass
 from wms_agent.config import Settings
 from wms_agent.infrastructure.container import create_infrastructure_container
-from wms_agent.integrations.wms.container import create_wms_integration
 from wms_agent.apps.warehouse.container import WarehouseContainer, create_warehouse_container
 from wms_agent.apps.warehouse.audit.approval_audit_repository import ApprovalAuditRepository
 from wms_agent.apps.warehouse.audit.approval_audit_service import ApprovalAuditService
@@ -20,14 +19,15 @@ class ApplicationRuntime:
 @asynccontextmanager
 async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime]:
     async with AsyncExitStack() as stack:
-        analysis_tools = await discover_wms_tools(settings.mcp) if settings.inventory_tool_source == "mcp" else None
+        analysis_tools = await discover_wms_tools(settings.mcp)
         infrastructure = await stack.enter_async_context(create_infrastructure_container(settings))
-        wms = await stack.enter_async_context(create_wms_integration(settings.wms))
+        if not analysis_tools:
+            raise RuntimeError("未发现库存 MCP 工具")
         audit = ApprovalAuditService(ApprovalAuditRepository(infrastructure.audit_pool))
         from .integrations.mcp.proposal import ProposalService
         warehouse = create_warehouse_container(
             proposal_service=ProposalService(settings),
-            inventory_client=wms.inventory_client, location_client=wms.location_client,
+            inventory_client=None, location_client=None,
             chat_model=infrastructure.chat_model, checkpointer=infrastructure.checkpointer, audit_service=audit,
             analysis_tools=analysis_tools,
         )
@@ -49,7 +49,10 @@ def create_lifespan(settings: Settings, runtime_factory: RuntimeFactory):
     @asynccontextmanager
     async def lifespan(app):
         if runtime_factory is create_runtime and settings.app_env == "production" and not settings.jwt_key:
-            raise ValueError("生产环境必须配置 WMS_JWT_KEY")
+            raise ValueError(
+                "生产环境必须配置 WMS_JWT_KEY 和 MCP_ACCESS_TOKEN。本机只读演示请在 backend 目录运行 "
+                r"powershell -NoProfile -File ..\scripts\start-lab.ps1，打开 http://127.0.0.1:8010/"
+            )
         async with runtime_factory(settings) as runtime:
             app.state.runtime = runtime
             try:

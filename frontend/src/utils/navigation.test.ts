@@ -1,0 +1,21 @@
+import { expect, it } from 'vitest'
+import { authorizedMenus,activeMenu,type Profile } from './navigation'
+import { pageRows, type Row } from './health'
+it('只展示已授权且已注册的页面，拒绝未授权深链', () => {
+  const menus = authorizedMenus({permissions:['inventory:read'],menus:[
+    {code:'home',permission:'inventory:read'},{code:'chat',permission:'inventory:read'},
+    {code:'approval',permission:'freeze:approve'},{code:'unknown',permission:'inventory:read'}
+  ]} as Profile)
+  expect(menus.map(m=>m.code)).toEqual(['home','chat'])
+  expect(activeMenu(menus,'#/approval')?.code).toBe('home')
+  expect(activeMenu(menus,'#/chat')?.code).toBe('chat')
+  expect(activeMenu([],'#/chat')).toBeUndefined()
+})
+it('按业务页面筛选，首页优先缺货且不改变报表排序', () => {
+  const rows = [{priority:'P3',slowQty:3,orders:[]},{priority:'P1',slowQty:0,orders:[{}]},
+    {priority:'OK',slowQty:0,orders:[]}] as Row[]
+  expect(pageRows(rows,'home')).toEqual([rows[1],rows[0]])
+  expect(pageRows(rows,'slow')).toEqual([rows[0]])
+  expect(pageRows(rows,'supply')).toEqual([rows[1]])
+  expect(pageRows(rows,'report')).toEqual(rows)
+})

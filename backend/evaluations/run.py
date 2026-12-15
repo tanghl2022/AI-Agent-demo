@@ -71,7 +71,7 @@ def main():
     if args.suite in ("all", "answer"):
         report.update(asyncio.run(evaluate_answers()))
     if args.suite in ("all", "agent"):
-        files = ["test_knowledge","test_proposal_contract","test_identity","test_judge","test_meter","test_registry","test_lab", "test_stock_focus", "test_v2_read", "test_release_evaluation", "test_mcp_inventory",
+        files = ["test_health","test_knowledge","test_proposal_contract","test_identity","test_judge","test_meter","test_registry","test_lab", "test_stock_focus", "test_v2_read", "test_release_evaluation", "test_mcp_inventory",
                  "test_mcp_failures", "test_inventory_analysis_context", "test_advice", "test_architecture"]
         proc = subprocess.run([sys.executable, "-m", "pytest", "-q",
                                *[f"backend/tests/{f}.py" for f in files]], cwd=ROOT)

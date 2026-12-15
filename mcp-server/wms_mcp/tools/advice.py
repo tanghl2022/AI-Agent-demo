@@ -28,6 +28,11 @@ def register_advice(server: FastMCP, access_token: str):
             return {"success": False, "error": "UPSTREAM_ERROR"}
 
     @server.tool(annotations=read)
+    async def wms_access(ctx: Context) -> dict[str, Any]:
+        """仅查询可信请求身份在当前仓库的授权。"""
+        return await query(ctx, "access", "self")
+
+    @server.tool(annotations=read)
     async def wms_sop(code: Code, ctx: Context) -> dict[str, Any]:
         """按主题查最新已发布制度。"""
         return await query(ctx, "sop", code)
@@ -36,3 +41,13 @@ def register_advice(server: FastMCP, access_token: str):
     async def wms_replenishment(code: Code, ctx: Context) -> dict[str, Any]:
         """查询 Java WMS 当日七天补货建议，不生成订单。"""
         return await query(ctx, "replenishment", code)
+
+    @server.tool(annotations=read)
+    async def wms_aging(code: Code, ctx: Context) -> dict[str, Any]:
+        """仓库30天库龄、呆滞金额和周转。"""
+        return await query(ctx, "aging", code)
+
+    @server.tool(annotations=read)
+    async def wms_shortage(code: Code, ctx: Context) -> dict[str, Any]:
+        """仓库七天到货前缺口与已确认在途采购单。"""
+        return await query(ctx, "shortage", code)

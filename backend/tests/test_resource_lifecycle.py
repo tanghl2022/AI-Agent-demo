@@ -9,7 +9,7 @@ from wms_agent.config import Settings
 
 
 @pytest.mark.asyncio
-async def test_runtime_failure_closes_integrations_then_infrastructure(monkeypatch):
+async def test_runtime_failure_closes_infrastructure_after_mcp_discovery(monkeypatch):
     events = []
 
     @asynccontextmanager
@@ -20,24 +20,22 @@ async def test_runtime_failure_closes_integrations_then_infrastructure(monkeypat
         finally:
             events.append("infra-close")
 
-    @asynccontextmanager
-    async def integration(settings):
-        events.append("wms-open")
-        try:
-            yield SimpleNamespace(inventory_client=object(), location_client=object())
-        finally:
-            events.append("wms-close")
+    async def discover(settings):
+        events.append("discover")
+        return ["mcp"]
 
     def fail_assembly(**kwargs):
+        assert kwargs["inventory_client"] is kwargs["location_client"] is None
+        assert kwargs["analysis_tools"] == ["mcp"]
         raise RuntimeError("图装配失败")
 
     monkeypatch.setattr(bootstrap, "create_infrastructure_container", infrastructure)
-    monkeypatch.setattr(bootstrap, "create_wms_integration", integration)
+    monkeypatch.setattr(bootstrap, "discover_wms_tools", discover)
     monkeypatch.setattr(bootstrap, "create_warehouse_container", fail_assembly)
     with pytest.raises(RuntimeError, match="图装配失败"):
         async with bootstrap.create_runtime(Settings()):
             pytest.fail("装配失败不应产生运行时")
-    assert events == ["infra-open", "wms-open", "wms-close", "infra-close"]
+    assert events == ["discover", "infra-open", "infra-close"]
 
 
 @pytest.mark.asyncio

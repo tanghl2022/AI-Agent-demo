@@ -5,6 +5,13 @@ export interface Profile {
 }
 
 export const icons: Record<string,string> = {
+  history:'M3 10a9 9 0 1 1 1 7 M3 4v6h6 M12 7v5l4 2',
+  bases:'M3 5h18v15H3z M8 5v15 M13 9h5 M13 13h5',
+  documents:'M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h6',
+  chunks:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  retrieval:'M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0 M15 15l6 6',
+  versions:'M6 3h15v15H6z M3 7v14h14 M10 10l3 3 5-6',
+  usage:'M3 3v18h18 M7 16l4-6 4 2 5-8',
   tenants:'M3 21h18 M6 21V3h12v18 M10 8h4 M10 12h4 M10 16h4',
   warehouses:'M2 21V8l10-5 10 5v13z M6 21V11h12v10 M6 15h12',
   users:'M12 3a4 4 0 1 0 .01 0 M4 21a8 8 0 0 1 16 0Z',

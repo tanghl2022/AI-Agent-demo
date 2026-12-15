@@ -14,6 +14,7 @@ class AgentService:
         advice_reader=None,
         advice_scope=None,
     ):
+        self.rag = None
         self.investigation = None
         self.advice_reader = advice_reader
         self.advice_scope = advice_scope
@@ -49,6 +50,12 @@ class AgentService:
 
         who = principal.get()
         scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
+        if self.rag and message.startswith(("/rag ", "知识库问答 ", "查知识库 ")):
+            try:
+                answer = await self.rag.answer(message.split(" ", 1)[1].strip())
+                return dict(status="SUCCESS", intent="knowledge", answer=answer)
+            except Exception:
+                return dict(status="FAILED", intent="knowledge", answer="知识检索失败，请检查授权、问题长度和服务状态。")
         health = await health_command(message, self.advice_reader, request_context, scope)
         if health is not None:
             return health

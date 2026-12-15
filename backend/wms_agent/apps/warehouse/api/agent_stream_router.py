@@ -2,7 +2,7 @@ import asyncio
 import logging
 import uuid
 from contextlib import suppress
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from .dependencies import get_agent_service, get_request_context
 from wms_agent.apps.warehouse.models.request_context import RequestContext
@@ -60,6 +60,32 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+@router.post("/kb")
+async def knowledge(request: Request, body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
+                    request_context: RequestContext | None = Depends(get_request_context)):
+    from wms_agent.identity import allowed
+    from wms_agent.rag import ingest
+    if not allowed("admin:knowledge") or not request_context:
+        raise HTTPException(403)
+    data = await request.json()
+    action, payload = data.get("action"), data.get("payload", {})
+    if action not in ("bases", "versions", "chunks", "usage", "create", "toggle", "upload",
+                      "publish", "withdraw", "edit", "search") or not isinstance(payload, dict):
+        raise HTTPException(400)
+    try:
+        if action == "upload":
+            payload = await asyncio.to_thread(ingest, payload)
+        if action == "search":
+            return await service.rag.search(payload.get("query"), payload.get("base", ""))
+        return await service.rag.call(action, payload)
+    except PermissionError:
+        raise HTTPException(403)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception:
+        raise HTTPException(503, "知识服务暂不可用")
+
 
 @router.post("/health")
 async def inventory_health(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),

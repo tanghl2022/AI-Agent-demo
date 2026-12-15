@@ -1,5 +1,5 @@
 <template>
-  <WorkspaceShell :lab="isLab" :loading="loading" @reset="newConversation" v-slot="{page,profile,codes}">
+  <WorkspaceShell :lab="isLab" :loading="loading" @reset="resetWorkspace" v-slot="{page,profile,codes}">
     <HealthPanel v-if="['home','report','alerts','slow','supply'].includes(page)"
       :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
       :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
@@ -19,9 +19,26 @@
     </section>
     <AdminPanel v-if="['tenants','users','roles','warehouses','menus','dictionary','operations','logins'].includes(page)"
       :key="page" :page="page" :profile="profile" />
+    <KnowledgeCenter v-if="['bases','documents','chunks','retrieval','versions','usage'].includes(page)"
+      :key="page" :page="page" v-model:base="selectedBase" />
+    <section v-if="page==='history'" class="module">
+      <h2>本次访问的会话</h2>
+      <p>保留最近 30 个会话，刷新、切换身份或退出后清空。</p>
+      <p v-if="!history.length">暂无会话</p>
+      <div v-for="item in history" :key="item.id" class="grant">
+        <span>{{ item.rows[0]?.content.slice(0,60) }} · {{ item.time }}</span>
+        <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')" @click="resume(item)">继续会话</button>
+      </div>
+    </section>
     <OpsPanel v-if="page==='monitor'" />
     <section v-if="page==='knowledge'" class="module">
-      <h2>查询已发布的仓库制度</h2>
+      <h2>知识库问答</h2>
+      <form @submit.prevent="askKnowledge">
+        <input v-model.trim="kbQuery" required maxlength="300" placeholder="例如，盘点差异如何处理？" aria-label="知识库问题" />
+        <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')">提问并查看出处</button>
+      </form>
+      <p>按当前仓库检索，命中后将问题和相关片段交给模型回答。</p>
+      <h2>按制度编码查询</h2>
       <form @submit.prevent="askSop">
         <input v-model.trim="topic" aria-label="制度编码" pattern="[A-Za-z0-9_\-]{1,64}" required placeholder="制度编码，如 FREEZE" />
         <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')">在助手中查询</button>
@@ -32,6 +49,7 @@
     <div v-show="page==='chat'" class="app-page">
     <header class="app-header">
       <strong>对话工作区</strong>
+      <a v-if="codes.includes('knowledge')" href="#/knowledge">知识库问答</a>
       <!-- 当前会话信息 -->
       <div class="conversation-panel">
 
@@ -309,6 +327,7 @@ import {
   ref
 } from 'vue'
 
+import KnowledgeCenter from './components/KnowledgeCenter.vue'
 import WorkspaceShell from './components/WorkspaceShell.vue'
 import AdminPanel from './components/AdminPanel.vue'
 import OpsPanel from './components/OpsPanel.vue'
@@ -880,6 +899,29 @@ function getDoneStatusText(
  * 发送消息
  * ============================================================ */
 
+const selectedBase = ref('')
+const kbQuery = ref('')
+type Conversation = {id:string; rows:ChatMessage[]; time:string}
+const history = ref<Conversation[]>([])
+function resetWorkspace() {
+  history.value = []
+  selectedBase.value = kbQuery.value = ''
+  topic.value = 'FREEZE'
+  newConversation()
+}
+function resume(item: Conversation) {
+  newConversation()
+  conversationId.value = item.id
+  messages.value = [...item.rows]
+  location.hash = '/chat'
+}
+function askKnowledge() {
+  if (loading.value || input.value.trim() || !kbQuery.value) return
+  location.hash = '/chat'
+  input.value = '/rag ' + kbQuery.value
+  void send()
+}
+
 const topic = ref('FREEZE')
 function askSop() {
   if (loading.value || input.value.trim()) return
@@ -1032,7 +1074,9 @@ async function send(): Promise<void> {
             : 'Agent 请求发生未知异常'
 
   } finally {
-
+    const id = conversationId.value
+    history.value = [{id, rows:[...messages.value], time:new Date().toLocaleString()},
+      ...history.value.filter(item => item.id !== id)].slice(0,30)
     loading.value = false
   }
 }

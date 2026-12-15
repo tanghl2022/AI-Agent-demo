@@ -19,3 +19,13 @@ it('按业务页面筛选，首页优先缺货且不改变报表排序', () => {
   expect(pageRows(rows,'supply')).toEqual([rows[1]])
   expect(pageRows(rows,'report')).toEqual(rows)
 })
+it('知识中心六页只向知识管理员开放，读者可访问历史会话', () => {
+  const center = ['bases','documents','chunks','retrieval','versions','usage']
+  const profile = {permissions:['inventory:read'],menus:[
+    {code:'history',permission:'inventory:read'},
+    ...center.map(code=>({code,permission:'admin:knowledge'}))
+  ]} as Profile
+  expect(authorizedMenus(profile).map(m=>m.code)).toEqual(['history'])
+  profile.permissions.push('admin:knowledge')
+  expect(authorizedMenus(profile).map(m=>m.code)).toEqual(['history',...center])
+})

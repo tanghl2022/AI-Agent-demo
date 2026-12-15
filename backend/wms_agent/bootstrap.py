@@ -35,6 +35,8 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             from .knowledge import Index
             from .apps.warehouse.agent.investigation import Investigation
             from .apps.warehouse.services.mcp_queries import McpQueries
+            from .rag import KnowledgeCenter
+            warehouse.agent_service.rag = KnowledgeCenter(settings.mcp, infrastructure.chat_model)
             warehouse.agent_service.investigation = Investigation(Index(settings.knowledge_manifest), McpQueries(analysis_tools))
         if analysis_tools and settings.mcp.token:
             warehouse.agent_service.advice_reader = advice_reader(settings.mcp)

@@ -13,6 +13,21 @@ Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 def register_advice(server: FastMCP, access_token: str):
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
 
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False))
+    async def wms_knowledge(action: str, payload: dict[str, Any], ctx: Context) -> dict[str, Any]:
+        """知识中心专用接口，禁止注册为模型工具。"""
+        auth = ctx.request_context.request.headers.get("authorization", "")
+        if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
+            return {"success": False, "status": 403}
+        if action not in {"corpus", "record", "usage", "bases", "create", "toggle",
+                          "versions", "chunks", "edit", "upload", "publish", "withdraw"}:
+            return {"success": False, "status": 400}
+        client = ctx.request_context.lifespan_context.http_client
+        response = await client.post(f"api/wms/knowledge/{action}", json=payload, headers=headers(ctx))
+        if response.status_code != 200:
+            return {"success": False, "status": response.status_code}
+        return {"success": True, "data": response.json()}
+
     async def query(ctx, kind, code):
         auth = ctx.request_context.request.headers.get("authorization", "")
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):

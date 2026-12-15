@@ -20,6 +20,11 @@ async def test_real_java(monkeypatch, tmp_path):
         from wms_agent.identity import principal
         principal.set(dict(tenant="T",warehouse="W",sub="u",role="reader",permissions=["inventory:read"]))
         tools = {t.name: t for t in await discover_wms_tools(settings)}
+        from wms_agent.integrations.mcp.client import session
+        async with session(settings) as client:
+            for action, ok in [("corpus", True), ("create", False), ("unknown", False)]:
+                reply = await client.call_tool("wms_knowledge", {"action": action, "payload": {"base": "test"}})
+                assert reply.structuredContent["success"] is ok
         stock = await tools["wms_query_stock"].ainvoke({"material_code": "MAT001"})
         assert stock["data"]["available_qty"] == 100, stock
         loc = await tools["wms_query_locations"].ainvoke({"material_code": "MAT001"})

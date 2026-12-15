@@ -170,6 +170,8 @@ async def main():
             checkpointer=InMemorySaver(), freeze_workflow_service=ReadOnly(), analysis_tools=tools).agent_service
         from .knowledge import Index
         from .apps.warehouse.agent.investigation import Investigation
+        from .rag import KnowledgeCenter
+        service.rag = KnowledgeCenter(settings, model)
         service.investigation = Investigation(Index(ROOT/"backend/evaluations/corpus/lab.json"), reads)
         service.access_settings = settings
         service.advice_reader = advice_reader(settings)

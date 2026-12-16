@@ -1,3 +1,63 @@
+# WMS AI Agent 新窗口交接 · V36
+
+更新于 2026-12-16。请用简体中文，结论先行。先看本节和根目录 AGENTS.md，再按用户新问题继续。下方旧版记录仅供历史追溯。
+
+## 下一步先确认新库是否已导入
+
+用户要自行执行一份全量 SQL，让登录、菜单、权限和库存分析使用持久化 MySQL。已生成文件，尚无用户导入成功的证据。**不要重复执行、覆盖旧库或擅自连接生产库。** Java 默认数据库名已改成 std_wms_ai，不代表库表已创建、服务已重启或当前页面已连接新库。
+
+| 项目 | 本机路径 | 交接前最近业务提交 |
+|---|---|---|
+| Agent、MCP、Vue 前端 | D:\AI\AI-Agent-demo | 0957344 安装工具，2145be5 诊断卡片 |
+| Java WMS 服务 | D:\AI\wms-service | a241ab8 修改数据源库名，7080418 延期测算 |
+
+两仓均在 codex/inventory-analysis。交接前工作区干净。新窗口先分别运行 git status -sb 和 git log -3 --oneline 核对。不要以旧目录、旧提交、已跟踪的 target/classes 或实验库为准。
+
+### 本机交付物
+
+- [可直接导入的全量 SQL](deliveries/mysql-full/local/std_wms_ai.sql) 在当前 Windows 本机，未提交 Git。MySQL 8.0.16+ 使用 UTF-8、遇错停止。脚本自行创建并选中 std_wms_ai，只适用于不存在该库的新安装。不要再叠加 V1～V25 或把 V36_preflight 当成建表脚本。
+- [安装说明](deliveries/mysql-full/README.md) 与 [生成器](deliveries/mysql-full/New-WmsDatabase.ps1) 已入库。生成器读取相邻 Java 仓库正式发布 SQL。异机重新生成会产生另一套密码和 SQL，不可混用。
+- 登录租户 default，仓库 WH001，账号 admin，角色 platform。用户本人可在本机私密 PowerShell 运行 .\deliveries\mysql-full\Show-InitialPassword.ps1 查看初始密码。admin.dpapi 绑定生成时的 Windows 账号。不要在聊天、日志、提交或截屏中暴露密码、校验值、服务令牌或 .env。
+- 预期 36 张实体表、34 项菜单、5 个角色。平台管理员 31 项，冻结申请、冻结审批、运维监控需对应角色。其余角色 reader、requester、reviewer、monitor 初始未绑定业务账号。菜单来源为 sys_menu、sys_tenant_menu、sys_role_menu、sys_user_role 和前端 utils/navigation.ts 的注册过滤。Java AccountService 读取 sys_password、sys_user、sys_tenant，AccessService 最终判权。
+- 未迁移 std_wms_flow 的历史业务或堆垛机设备表。没有生成虚构库存、采购订单、知识文档或日志。旧库数据归属需另行核对。
+
+### 新库验收顺序
+
+1. 确认用户是否已导入，若已导入，请用以下只读查询核对当前连接。若失败，先看首条错误，不要直接重跑全量脚本。
+
+~~~sql
+SELECT DATABASE() AS current_db, VERSION() AS server_version;
+SELECT COUNT(*) AS base_tables FROM information_schema.tables
+WHERE table_schema='std_wms_ai' AND table_type='BASE TABLE';
+SELECT COUNT(*) AS registered_menus FROM std_wms_ai.sys_menu;
+SELECT role_id, COUNT(*) AS granted_menus FROM std_wms_ai.sys_role_menu
+WHERE tenant='default' GROUP BY role_id;
+~~~
+
+2. 核对 Java 的实际运行配置。SPRING_DATASOURCE_URL 和活动 profile 可能覆盖 application.yaml。关闭 Spring SQL 自动初始化及 WMS_BOOTSTRAP_ENABLED，移除 WMS_HEALTH_FILE。旧记录提示数据库凭据曾入库，尚未确认轮换。由负责人核查、轮换及改用外部密钥，勿打印配置原文。
+3. 分开启动 Java、MCP、Agent、前端。默认端口分别为 8080、8001、8000、5173，启动前先检查占用。MCP 入口 python -m wms_mcp.server，Agent 在 backend 下使用 python -m uvicorn wms_agent.application:app --port 8000，前端 npm.cmd --prefix frontend run dev。核对 WMS_SERVICE_BASE_URL、MCP_SERVER_URL、WMS_SERVICE_TOKEN、MCP_ACCESS_TOKEN、WMS_JWT_KEY 是否配套。不要绕过鉴权。实际配置与启动尚未联验。
+4. 在前端账号登录，确认 /api/system/ 经 Vite 代理到 Java、/api/agent/ 到 Agent，验证菜单、仓库、退出、审计日志及重启后仍存在。**scripts/start-lab.ps1 的 8010 页面是独立的临时 H2 演示环境**，不验证 MySQL。不要未经允许停止旧实例。
+5. 新空库登录成功不代表库存可分析。按租户和仓库接入 wms_inventory、wms_health_day 最近30天、wms_health_lot、wms_health_order、wms_health_release 当日发布记录。填入实际租户与仓库后使用 [只读检查](deliveries/D-032-036/V36_preflight.sql)。不要伪造数据填补缺失。没有授权的真实脱敏数据，继续离线合成验证。
+
+## 已交付能力及边界
+
+- V9～V30 已有多租户、多仓、账户与菜单权限、知识中心、历史会话、库存健康与预警、作业分析、ABC、安全库存、补货、调拨申请和独立审批。部分功能仍属试点。知识向量化保持本地，允许现有模型回答，在线鉴权未确认恢复。
+- V31～V36 支持只读经营诊断、按物料追问、归因证据、任务状态、结构化卡片和延期 1～7 天方案比较。属于限定业务规则与工具编排。持久化会话恢复文字，交互卡片需重新查询。尚无完整费用数据，不能宣称最优成本或真实节省。
+- 验收问题可用“经营诊断，分析缺货原因和呆滞原因，对比加急与跨仓调拨方案”。合成 MAT002 按期缺 15，全部提前缺 0，延迟两天缺 35，延迟七天缺 65。若存在 5 件可调货源，延期两天调拨后缺 30。仅适用于对应样例。
+- 口径已确认。批次库龄至少90天且物料近30天无出库计呆滞，按批次成本排名。周转率为30天出库成本除以日均库存金额。预测按30天日均未预占需求、确认在途日末入账。1～3天 P1、4～7天 P2、仅呆滞 P3。ABC 按出库成本累计前占比 80%/95%，同额同类。安全库存缺配置要明示。保持原有金额权限，预警仅站内。调拨审批后只生成待执行单，不扣库存。
+- 推荐后续 V37～V42 经营驾驶舱、业务任务闭环、自动报告、决策复盘、前端通用体验、Agent 质量与成本管理。尚未实施，优先响应新窗口具体问题。
+
+## 开发和验证
+
+- 遵循 AGENTS.md 的 DEFINE → DESIGN → G1 → IMPLEMENT → VERIFY → G2。先读相关 deliveries 中 behaviors、decisions、contracts、tasks。Agent → 工具 → MCP → Java → 数据库。权限、库存业务计算、状态机、事务归 Java。高风险写操作必须提案并经人工审批。保留用户已有改动，完成后按既有要求提交并推送，排除凭据、local、target 等。
+- 从仓库根目录可运行 backend\.venv\Scripts\python.exe -m pytest -q、npm.cmd --prefix frontend test、npm.cmd --prefix frontend run build、.\scripts\start-lab.ps1 -Verify。进入 backend 后运行 .\.venv\Scripts\python.exe -m evaluations.run。修改意图、工具时按项目要求验证意图和 MCP 契约。
+- 上轮记录为 Python 207 项、离线评估测试 145 项、前端 20 项及两项联调通过，在线模型跳过 8 项含关键用例 1 项。本次交接未重跑。全量 SQL 的表结构和种子数据已在 H2 MySQL 模式适配事务语法后用 Java 实际登录、会话、菜单、退出和审计验证。未实测 MySQL 原生建库、真实业务数据、浏览器全流程或生产环境。
+- 入口见 [V36 说明](deliveries/D-032-036/README.md)、[V19～V30 说明](deliveries/D-019-030/README.md)、[安装与验证](deliveries/mysql-full/README.md)。
+
+---
+
+## 历史归档 · 2026-12-14（以下不代表当前状态）
+
 # WMS Agent 新窗口交接
 
 更新于 2026-12-14。请用中文交流。用户希望持续迭代企业级仓储 Agent，能实际演示、验证并在面试中讲清代码、取舍和故障处理。最近完成 V2.1～V2.5 和 V3.0 核心功能。当前任务是交接，后续以新窗口的提问为准。

@@ -2,6 +2,8 @@
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import timedelta
+import ssl
+import certifi
 import httpx
 from jsonschema import Draft202012Validator, ValidationError
 from langchain_core.tools import StructuredTool
@@ -11,6 +13,10 @@ from .config import McpSettings
 from .result_mapper import failure, map_result
 
 from .registry import Executor, REGISTRY
+
+# Share only the verified trust store. Session headers and cookies stay request-local.
+_TLS_CONTEXT = ssl.create_default_context(cafile=certifi.where())
+
 
 ALLOWED_TOOLS = tuple(k for k, v in REGISTRY.items() if v.group == "inventory")
 
@@ -27,7 +33,7 @@ async def session(settings: McpSettings):
             headers["X-Wms-" + header] = who[key]
     from wms_agent.telemetry import trace_id
     headers["X-Trace-Id"] = trace_id()
-    async with httpx.AsyncClient(headers=headers, timeout=settings.timeout, trust_env=False) as http:
+    async with httpx.AsyncClient(headers=headers, timeout=settings.timeout, trust_env=False, verify=_TLS_CONTEXT) as http:
         async with streamable_http_client(settings.url, http_client=http) as (read, write, _):
             async with ClientSession(read, write, read_timeout_seconds=timedelta(seconds=settings.timeout)) as client:
                 await client.initialize()

@@ -1,10 +1,16 @@
 """独立启动：python -m wms_mcp.server；默认只监听本机。"""
 from contextlib import asynccontextmanager
+import ssl
+import certifi
 import httpx
 from mcp.server.fastmcp import FastMCP
 from wms_mcp.clients.wms_client import WmsClient
 from wms_mcp.config import ServerSettings, load_settings
 from wms_mcp.tools.inventory import register_inventory_tools
+
+
+# Share only the verified trust store. Session headers and cookies stay request-local.
+_TLS_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 
 def create_server(settings: ServerSettings | None = None, *, http_client_factory=None) -> FastMCP:
@@ -16,7 +22,7 @@ def create_server(settings: ServerSettings | None = None, *, http_client_factory
     async def default_client():
         headers = {"Authorization": f"Bearer {settings.wms_token}"} if settings.wms_token else {}
         async with httpx.AsyncClient(base_url=settings.wms_url.rstrip("/") + "/",
-                                    timeout=settings.timeout, headers=headers, trust_env=False) as client:
+                                    timeout=settings.timeout, headers=headers, trust_env=False, verify=_TLS_CONTEXT) as client:
             yield client
 
     @asynccontextmanager

@@ -54,8 +54,15 @@ async function refresh() {
   selected.value=0
   chunks.value=[]
   if(props.page==='usage') { usage.value=await call('usage'); return }
-  bases.value=await call('bases')
-  if(props.page==='bases') roles.value=await call('roles')
+  if(props.page==='bases') {
+    const [list, grants] = await Promise.all([
+      call<typeof bases.value>('bases'), call<string[]>('roles')
+    ])
+    bases.value=list
+    roles.value=grants
+  } else {
+    bases.value=await call('bases')
+  }
   if(!bases.value.some(b=>b.base===base.value)) base.value=bases.value[0]?.base || ''
   if(base.value && ['documents','versions','chunks'].includes(props.page)) {
     versions.value=await call('versions')

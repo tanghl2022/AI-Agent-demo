@@ -1,4 +1,5 @@
 #requires -Version 7.4
+param([ValidateRange(0,30)][int]$KnowledgeSamples=0)
 $ErrorActionPreference='Stop'
 $base='http://127.0.0.1:5173'
 $common=@{NoProxy=$true; MaximumRedirection=0; TimeoutSec=45}
@@ -17,6 +18,29 @@ try {
     $kb=Invoke-WebRequest @common "$base/api/agent/kb" -Method Post -Headers $headers -ContentType application/json -Body '{"conversationId":"knowledge","message":"bases","action":"bases","payload":{}}'
     if($kb.Content.TrimStart() -notlike '`[*'){throw 'Unexpected KB payload'}
     'Knowledge list OK'
+    if($KnowledgeSamples){
+        $handler=[Net.Http.HttpClientHandler]::new()
+        $handler.UseProxy=$false
+        $handler.AllowAutoRedirect=$false
+        $client=[Net.Http.HttpClient]::new($handler)
+        $client.DefaultRequestHeaders.Authorization=[Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer',$account.token)
+        try {
+            $times=foreach($i in 1..$KnowledgeSamples){
+                $watch=[Diagnostics.Stopwatch]::StartNew()
+                $requests=foreach($action in 'bases','roles'){
+                    $json=@{conversationId='knowledge';message=$action;action=$action;payload=@{base=''}} | ConvertTo-Json -Compress
+                    $content=[Net.Http.StringContent]::new($json,[Text.Encoding]::UTF8,'application/json')
+                    $client.PostAsync("$base/api/agent/kb",$content)
+                }
+                foreach($pending in $requests){
+                    $response=$pending.GetAwaiter().GetResult()
+                    try { $response.EnsureSuccessStatusCode() | Out-Null } finally { $response.Dispose() }
+                }
+                $watch.ElapsedMilliseconds
+            }
+            "Knowledge bases + roles (ms): $($times -join ', ')"
+        } finally { $client.Dispose() }
+    }
     $stream=Invoke-WebRequest @common "$base/api/agent/chat/stream" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body $body
     if($stream.Content -notmatch '"DONE"' -or $stream.Content -match 'SYSTEM_FAILED'){throw 'Chat SSE failed'}
     'Chat SSE OK'

@@ -51,7 +51,7 @@ async def test_wms_integration_closes_shared_http_client():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", ["pool", "checkpoint"])
+@pytest.mark.parametrize("failure", ["pool", "checkpoint", "incompatible"])
 async def test_partial_infrastructure_failure_releases_opened_resources(monkeypatch, failure):
     from wms_agent.infrastructure import container
     events = []
@@ -68,7 +68,23 @@ async def test_partial_infrastructure_failure_releases_opened_resources(monkeypa
         async def close(self):
             events.append("pool-close")
 
+    if failure == "incompatible":
+        monkeypatch.setenv("WMS_CHECKPOINT_PREPROVISIONED", "true")
+
     class Saver:
+        MIGRATIONS = ["first", "second"]
+
+        @property
+        def conn(self):
+            return self
+
+        async def execute(self, sql):
+            assert sql.startswith("SELECT v FROM checkpoint_migrations")
+            return self
+
+        async def fetchall(self):
+            return [{"v": 0}, {"v": 2}]
+
         @classmethod
         @asynccontextmanager
         async def from_conn_string(cls, uri):
@@ -79,6 +95,7 @@ async def test_partial_infrastructure_failure_releases_opened_resources(monkeypa
                 events.append("saver-close")
 
         async def setup(self):
+            assert failure != "incompatible"
             raise RuntimeError("建表失败")
 
     monkeypatch.setattr(container, "AsyncConnectionPool", Pool)

@@ -1,0 +1,9 @@
+\set ON_ERROR_STOP on
+\getenv java_password PG37_JAVA
+\getenv agent_password PG37_AGENT
+BEGIN;
+SET LOCAL password_encryption='scram-sha-256';
+CREATE ROLE wms_java_login LOGIN PASSWORD :'java_password' IN ROLE wms_java;
+CREATE ROLE wms_agent_login LOGIN PASSWORD :'agent_password' IN ROLE wms_agent_app;
+GRANT USAGE ON SEQUENCE public.wms_agent_approval_audit_id_seq TO wms_agent_app;
+COMMIT;

@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
+import os
 import httpx
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import ChatOpenAI
@@ -30,7 +31,14 @@ async def create_infrastructure_container(settings: Settings) -> AsyncIterator[I
         checkpointer = await stack.enter_async_context(
             AsyncPostgresSaver.from_conn_string(settings.checkpoint_db_uri)
         )
-        await checkpointer.setup()
+        if os.getenv("WMS_CHECKPOINT_PREPROVISIONED") == "true":
+            # Runtime account has no DDL privileges. Migrations run separately.
+            cursor = await checkpointer.conn.execute("SELECT v FROM checkpoint_migrations ORDER BY v")
+            versions = [row["v"] for row in await cursor.fetchall()]
+            if versions != list(range(len(checkpointer.MIGRATIONS))):
+                raise RuntimeError("LangGraph 检查点版本不匹配，请由库所有者执行迁移")
+        else:
+            await checkpointer.setup()
         # 同步与异步模型客户端均由本模块管理，避免 SDK 隐式资源泄漏。
         sync_http = stack.enter_context(httpx.Client(timeout=60))
         async_http = await stack.enter_async_context(httpx.AsyncClient(timeout=60))

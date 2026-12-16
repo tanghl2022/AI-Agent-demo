@@ -1,4 +1,5 @@
 import asyncio
+import os
 import selectors
 import sys
 
@@ -19,7 +20,7 @@ def selector_loop_factory():
 
 async def main():
     from wms_agent.config import load_settings
-    local = load_settings().dev_auth_enabled
+    local = load_settings().dev_auth_enabled or os.getenv("WMS_AGENT_LOOPBACK") == "true"
     config = uvicorn.Config(
         "wms_agent.application:app",
         host="127.0.0.1" if local else "0.0.0.0",

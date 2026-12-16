@@ -2,20 +2,30 @@
 import {computed,onMounted,reactive,ref} from 'vue'
 import {system} from '../services/system'
 import {choices,csv,fields,labels,line,states,type Result,type Row} from '../utils/documents'
-const props=defineProps<{kind:string;warehouse:string}>()
+import NewOrder from './NewOrder.vue'
+const props=defineProps<{kind:string;warehouse:string;canCreate?:boolean;completedOnly?:boolean}>()
+const notice=ref('')
+async function created(doc:string,material:string){
+  reset()
+  Object.assign(form,{doc,material})
+  await load()
+  notice.value='已创建 '+doc+'，当前按单号与物料筛选。点击重置查看全部。'
+}
 const initial=()=>({q:'',doc:'',material:'',lot:'',state:'',from:'',to:''})
 const form=reactive(initial())
 const page=ref(1),asc=ref(props.kind==='batches'),busy=ref(false),error=ref('')
 const result=ref<Result>(),selected=ref<Row>(),active=ref(props.kind)
-const title=computed(()=>labels[active.value])
+const title=computed(()=>props.completedOnly?'调拨执行记录':labels[active.value])
 let filters=initial()
 async function load(n=1,apply=true){
   if(busy.value)return
+  notice.value=''
   if(apply)filters={...form}
   if(filters.from&&filters.to&&filters.from>filters.to){error.value='开始日期不能晚于结束日期';return}
   busy.value=true;error.value='';selected.value=undefined
   const query=new URLSearchParams({page:String(n),asc:String(asc.value)})
   for(const [k,v] of Object.entries(filters))if(v)query.set(k,v)
+  if(props.completedOnly)query.set('state','DONE')
   try{
     const data=await system<Result>('documents/'+active.value+'?'+query)
     if(data.warehouse!==props.warehouse)throw Error('仓库已切换，请重新登录')
@@ -47,6 +57,10 @@ onMounted(()=>load())
       <strong v-if="result">{{result.total}} <span>条记录</span></strong>
     </div>
     <button v-if="active!==kind" :disabled="busy" @click="reset(kind);load()">返回{{labels[kind]}}</button>
+    <template v-if="active==='receipts'||active==='shipments'">
+      <NewOrder v-if="canCreate" :key="active" :kind="active" :warehouse="warehouse" :disabled="busy" @created="created"/>
+      <small v-else>新增订单需要库存作业权限</small>
+    </template>
     <button :disabled="busy||!result?.rows.length" @click="download">导出本页 CSV</button>
   </header>
   <form @submit.prevent="load()"><fieldset :disabled="busy">
@@ -54,11 +68,12 @@ onMounted(()=>load())
     <label>单据编号<input placeholder="精确匹配" maxlength="128" v-model.trim="form.doc"></label>
     <label>物料编码<input placeholder="精确匹配" maxlength="128" v-model.trim="form.material"></label>
     <label v-if="active==='batches'">批次号<input maxlength="128" v-model.trim="form.lot"></label>
-    <label>状态<select v-model="form.state"><option value="">全部状态</option><option v-for="s in choices[active]" :value="s" :key="s">{{states[s]}}</option></select></label>
+    <label v-if="!completedOnly">状态<select v-model="form.state"><option value="">全部状态</option><option v-for="s in choices[active]" :value="s" :key="s">{{states[s]}}</option></select></label>
     <label>开始日期<input type="date" v-model="form.from"></label>
     <label>结束日期<input type="date" v-model="form.to"></label>
     <button class="primary">查询</button><button type="button" @click="reset();load()">重置</button>
   </fieldset></form>
+  <p v-if="notice" role="status">{{notice}}</p>
   <p v-if="busy" role="status">正在查询{{title}}…</p>
   <p v-else-if="error" role="alert">{{error}}</p>
   <template v-else-if="result">
@@ -87,8 +102,10 @@ onMounted(()=>load())
     <section class="detail" role="dialog" aria-label="单据详情">
       <header><h3>{{title}} · {{selected.doc}}</h3><button @click="selected=undefined">关闭</button></header>
       <dl><template v-for="(v,i) in line(selected)" :key="i"><dt>{{fields(active)[i]}}</dt><dd>{{v===''||v==null?'—':v}}</dd></template></dl>
+      <template v-if="!completedOnly">
       <p>按物料联查</p>
       <button v-for="k in ['receipts','shipments','holds','batches','counts'].filter(k=>k!==active)" :key="k" @click="related(selected,k)">{{labels[k]}}</button>
+      </template>
     </section>
   </div>
 </section>

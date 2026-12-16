@@ -1,3 +1,4 @@
+import {viewSources} from './views'
 export interface Menu {code: string; label: string; section: string; permission: string}
 export interface Profile {
   tenant: string; tenantName: string; warehouse: string; warehouseName: string
@@ -50,10 +51,13 @@ export const icons: Record<string,string> = {
   approval:'M4 3h16v18H4z M8 12l3 3 6-7'
 }
 
+for(const [code,parent] of Object.entries(viewSources)) icons[code]=icons[parent]
+
 export function authorizedMenus(profile: Profile) {
   return profile.menus.filter(m => Object.hasOwnProperty.call(icons, m.code)
     && profile.permissions.includes(m.permission)
-    && (m.code !== 'transferlog' || profile.permissions.some(p => p === 'transfer:request' || p === 'transfer:approve')))
+    && (m.code !== 'freezes' || profile.permissions.some(p => p === 'freeze:request' || p === 'freeze:approve'))
+    && (!['transferlog','executed'].includes(m.code) || profile.permissions.some(p => p === 'transfer:request' || p === 'transfer:approve')))
 }
 export function activeMenu(menus: Menu[], hash: string) {
   const code = hash.replace(/^#\/?/, '')

@@ -17,12 +17,21 @@ const profile = ref<Profile>()
 const hash = ref(location.hash)
 const menus = computed(() => profile.value ? authorizedMenus(profile.value) : [])
 const groups = computed(() => [...new Set(menus.value.map(m => m.section))])
+const folded=ref<string[]>([])
+const secondary=['batches','verify','reviews','home','alerts','slow','supply','classification','trends','inbox']
+function groupItems(group:string,extra=false){
+  return menus.value.filter(m=>m.section===group && secondary.includes(m.code)===extra)
+}
+function toggleGroup(group:string){
+  folded.value=folded.value.includes(group)?folded.value.filter(g=>g!==group):[...folded.value,group]
+}
 const active = computed(() => activeMenu(menus.value, hash.value))
 const open = ref(false)
 const pending = ref(false)
 const error = ref('')
 function navigate() {
   hash.value = location.hash
+  folded.value=folded.value.filter(g=>g!==active.value?.section)
   open.value = false
   if (active.value && location.hash !== '#/'+active.value.code)
     history.replaceState(null,'','#/'+active.value.code)
@@ -101,11 +110,20 @@ onUnmounted(() => {
     <aside :class="{open}">
       <div class="brand"><b>W</b><div>智能仓储<small>WMS · AI 工作台</small></div></div>
       <nav v-for="group in groups" :key="group">
-        <h3>{{ group }}</h3>
-        <a v-for="m in menus.filter(item => item.section === group)" :key="m.code"
+        <button class="group" :aria-expanded="!folded.includes(group)" @click="toggleGroup(group)">{{ group }}<span aria-hidden="true">{{folded.includes(group)?'＋':'−'}}</span></button>
+        <div v-show="!folded.includes(group)">
+        <a v-for="m in groupItems(group)" :key="m.code"
            :href="'#/'+m.code" :aria-current="active.code === m.code ? 'page' : undefined" @click="open=false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[m.code]" /></svg>{{ m.label }}
         </a>
+        <details v-if="groupItems(group,true).length" :open="groupItems(group,true).some(m=>m.code===active.code)">
+          <summary>更多功能</summary>
+          <a v-for="m in groupItems(group,true)" :key="m.code" :href="'#/'+m.code"
+             :aria-current="active.code===m.code?'page':undefined" @click="open=false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="icons[m.code]" /></svg>{{m.label}}
+          </a>
+        </details>
+        </div>
       </nav>
       <div class="user">{{ profile.userName }}<small>{{ profile.roleName }} · {{ profile.tenantName }}</small></div>
     </aside>
@@ -152,7 +170,8 @@ aside { width:232px;position:fixed;inset:0 auto 0 0;background:white;border-righ
 .brand b { background:#f58133;color:white;padding:9px 11px;border-radius:11px }
 small { display:block;font-size:12px;color:#7a8794;margin-top:4px;font-weight:400 }
 nav { margin:0 14px;padding:14px 0;border-bottom:1px solid #eef0f1 }
-h3 { font-size:12px;margin:0 12px 8px;color:#83909a }
+summary{cursor:pointer;color:#657a8e;font-size:13px;padding:10px 16px}
+.group{display:flex;justify-content:space-between;width:100%;padding:6px 12px;border:0;font-size:14px;font-weight:700;color:#50677d}
 a { display:flex;align-items:center;gap:13px;color:#475664;text-decoration:none;border-radius:8px;padding:12px 16px;margin:2px 0;position:relative }
 a:hover { background:#faf7f4 }
 a[aria-current] { background:#fff1e7;color:#cb560a;font-weight:600 }

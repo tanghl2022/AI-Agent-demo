@@ -39,13 +39,13 @@ async function refresh(action='',id=0) {
       inbox.value=await system('manage/inbox')
     } else if(props.page==='trends') {
       days.value=await system('manage/trends')
-    } else if(props.page==='decisions') {
+    } else if(props.page==='decisions'||props.page==='allocation') {
       plans.value=[]
       subtitle.value=''
       const result=await request('health','跨仓调拨建议')
       const report=result.health
       if(!report || report.planFailed) throw Error(result.answer?.split('\n').at(-1) || '测算失败')
-      plans.value=report.rows
+      plans.value=props.page==='allocation'?report.rows.filter((r:Decision)=>r.plan?.offers.length):report.rows
       subtitle.value=report.warehouse+' · '+report.day+(report.unavailable?.length?' · 数据缺失，已排除 '+report.unavailable.join('、'):'')
     } else {
       ai.value=await request('capabilities',action || 'status')
@@ -78,7 +78,8 @@ onMounted(()=>refresh())
       {{ subtitle }}
     </header>
     <p role="alert" v-if="error">{{ error }}</p>
-    <template v-if="page==='decisions'">
+    <template v-if="page==='decisions'||page==='allocation'">
+      <p v-if="page==='allocation' && !busy && !plans.length && !error">当前没有可调拨的来源仓。</p>
       <p>按七天峰值缺口测算。调剂来源限同角色授权仓，取近 30 天无需求的呆滞可用量。需确认批次、运输时效及安全库存后再处理。</p>
       <table><thead><tr><th>物料</th><th>库存金额（元）</th><th>首次缺货</th><th>峰值缺口</th><th>调剂候选</th><th>调剂后待补</th></tr></thead>
         <tbody><tr v-for="r in plans" :key="r.code"><td>{{ r.code }}</td><td>{{ r.plan?.value.toFixed(2) }}</td>

@@ -3,14 +3,15 @@ import {onMounted,ref,reactive} from 'vue'
 import {apiHeaders} from '../services/agent'
 const props=defineProps<{page:string;tenant:string;user:string;knowledge:boolean}>()
 type Slot={box:string;slot:number;lot:string;qty:number;cell:string}
-type Job=Slot & {expired:boolean;id:string;material:string;kind:string;creator:string;state:string;before_qty:number;dest:string;dest_slot:number;created:string;before_total:number;after_total:number;posted:string;reviewer:string}
-type Book={stock:{total:number;reserved:number;frozen:number};available:number;difference:number;slots:Slot[];entries:Job[]}
+type Job=Slot & {order_no:string;transfer_id:number;posting_note:string;expired:boolean;id:string;material:string;kind:string;creator:string;state:string;before_qty:number;dest:string;dest_slot:number;created:string;before_total:number;after_total:number;posted:string;reviewer:string}
+type Book={stock:{version:number;total:number;reserved:number;frozen:number};available:number;difference:number;slots:Slot[];entries:Job[]}
 type Task={id:string;material:string;decision:string;baseline:number;available:number;actual:number;due:string;overdue:boolean;outcome:string}
 type Quote={options:{name:string;cost:number;gap:number}[];unavailable:string[]}
 type Master=Slot & {area:string;shelf:string;material:string;total:number;available:number;row_no:number;col_no:number;level_no:number}
 const catalog=ref<Master[]>(),filter=ref('')
 async function browse(){catalog.value=await api('catalog',{material:filter.value.trim()||'*'})}
 async function choose(r:Master){
+  exact.value='';note.value=''
   material.value=r.material
   decision.value=investigation.value=''
   Object.assign(job,{box:r.box||'',slot:r.slot||1,lot:r.lot||'',qty:1,dest:'',destSlot:1})
@@ -23,7 +24,7 @@ const job=reactive({kind:'IN',box:'',slot:1,lot:'',dest:'',destSlot:1,qty:1})
 const fees=reactive({days:2,expedite:null as number|null,transfer:null as number|null,penalty:null as number|null})
 const decision=ref(''),due=ref(''),notes=reactive<Record<string,string>>({})
 const kinds:Record<string,string>={IN:'入库',OUT:'出库',MOVE:'移库',COUNT:'盘点'}
-const states:Record<string,string>={PENDING:'待复核',DONE:'已过账',REJECTED:'已驳回'}
+const states:Record<string,string>={PENDING:'历史待处理',DONE:'已过账',REJECTED:'已撤回或驳回'}
 const investigation=ref(''),base=ref('')
 async function agent<T>(path:string,data:object):Promise<T>{
   const r=await fetch('/api/agent/'+path,{method:'POST',headers:apiHeaders(),body:JSON.stringify(data),signal:AbortSignal.timeout(30000)})
@@ -45,7 +46,7 @@ async function draft(t:Task){
 }
 async function api<T>(action:string,payload:object={}):Promise<T>{
   const r=await fetch('/api/system/workbench/'+action,{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)})
-  if(!r.ok) throw Error(({400:'请检查数量、箱格、批次和可用量。',401:'请重新登录',403:'权限不足或不能复核自己的申请。',404:'未找到物料或单据。',422:'缺少当日批次、需求或在途快照，暂时无法比较费用。',409:'版本已变化、位置冲突或申请过期，请刷新后核对。'} as Record<number,string>)[r.status]||'未能确认结果，请先刷新核对。')
+  if(!r.ok) throw Error(({400:'请检查数量、箱格、批次和可用量。',401:'请重新登录',403:'当前角色没有操作权限。',404:'未找到物料或单据。',422:'缺少当日批次、需求或在途快照，暂时无法比较费用。',409:'版本已变化、位置冲突或订单已变更，请刷新后核对。'} as Record<number,string>)[r.status]||'未能确认结果，请先刷新核对。')
   return r.json()
 }
 async function run(fn:()=>Promise<void>){
@@ -57,15 +58,45 @@ async function reload(){
   if(props.page==='ledger') tasks.value=await api('tasks')
   else jobs.value=await api('jobs')
 }
-async function load(){book.value=undefined;quote.value=undefined;book.value=await api('ledger',{material:material.value})}
-async function propose(){
-  await api('propose',{...job,material:material.value,id:crypto.randomUUID()})
-  notice.value='申请已提交，等待另一账号复核。'; await reload()
+type Line={order_no:string;kind:string;expected:number;actual:number;held:number;revision:number;lot:string;step:string;blocker:string;due_day:string}
+const lines=ref<Line[]>([]),selected=ref<Line>(),note=ref(''),exact=ref('')
+const order=reactive({kind:'IN',orderNo:'',qty:1,due:''})
+const amount=reactive(new Map<Line,number>())
+async function queryLines(){
+  selected.value=undefined;amount.clear();lines.value=[]
+  lines.value=await api('lines',{material:material.value,filter:exact.value})
 }
-async function review(j:Job,approve:boolean){
-  if(!confirm((approve?'确认复核并立即过账':'确认驳回')+' '+kinds[j.kind]+' '+j.material+' · '+j.box+' / '+j.slot+' · '+j.qty+' 件？'))return
-  await api(approve?'approve':'reject',{id:j.id,confirmed:true})
-  await reload()
+async function load(){
+  book.value=undefined;quote.value=undefined;selected.value=undefined
+  const sku=material.value
+  const [data]=await Promise.all([api<Book>('ledger',{material:sku}),props.page==='posting'?queryLines():null])
+  book.value=data
+}
+async function change(action:string,l?:Line){
+  const payload=l?{kind:l.kind==='inbound'?'IN':'OUT',orderNo:l.order_no,qty:amount.get(l)??1,revision:l.revision}:order
+  const name=({order:'建单',reserve:'预占',release:'释放',cancel:'撤销并释放剩余预占'} as Record<string,string>)[action]
+  if(!confirm(name+' · '+material.value+' · '+payload.orderNo+(action==='cancel'?'':' × '+payload.qty)+'？'))return
+  await api(action,{...payload,material:material.value})
+  notice.value=name+'成功'
+  if(!l){order.orderNo='';exact.value=''}
+  await load()
+}
+function bind(l:Line){
+  selected.value=l
+  notice.value='已关联 '+l.order_no+'，请在下方库存作业中核对本次数量和分格。'
+  Object.assign(job,{kind:l.kind==='inbound'?'IN':'OUT',qty:l.expected-l.actual,lot:l.lot||job.lot})
+}
+async function post(){
+  if(!book.value)return
+  const l=selected.value
+  const impact=job.kind==='COUNT'?'实盘后该格总数':job.kind==='OUT'?'扣减':job.kind==='IN'?'增加':'移至 '+job.dest+'/'+job.destSlot
+  if(!confirm([l?.order_no||'独立作业',kinds[job.kind],material.value,job.lot,job.box+'/'+job.slot,impact+' '+job.qty+' 件，立即过账？'].join(' · ')))return
+  await api('post',{...job,note:note.value,orderNo:l?.order_no,revision:l?.revision,material:material.value,id:crypto.randomUUID(),confirmed:true,version:book.value.stock.version})
+  notice.value='已过账，库存及流水已更新。';note.value='';job.box='';job.qty=1
+  await Promise.all([load(),reload()])
+}
+async function withdraw(j:Job){
+  if(confirm('撤回旧申请？不会改变库存。')){await api('withdraw',{id:j.id});await reload()}
 }
 async function track(){
   await api('track',{material:material.value,id:crypto.randomUUID(),decision:decision.value,due:due.value})
@@ -104,7 +135,7 @@ onMounted(()=>run(reload))
       </template>
     </article>
     <form v-if="page!=='verify'" @submit.prevent="run(load)">
-      <label>物料编码<input v-model.trim="material" maxlength="128" required @input="book=undefined;quote=undefined;investigation='';decision=''"></label>
+      <label>物料编码<input v-model.trim="material" maxlength="128" required @input="book=undefined;quote=undefined;investigation='';decision='';exact='';note='';job.box='';job.lot=''"></label>
       <button>查询台账</button>
     </form>
     <article v-if="book">
@@ -115,24 +146,46 @@ onMounted(()=>run(reload))
       <tbody><tr v-for="s in book.slots" :key="s.box+':'+s.slot"><td>{{s.cell}}</td><td>{{s.box}} / {{s.slot}}</td><td>{{s.lot}}</td><td>{{s.qty}}</td>
       <td v-if="page==='posting'"><button @click="Object.assign(job,{box:s.box,slot:s.slot,lot:s.lot})">选用</button></td></tr></tbody></table></div>
       <h4>最近 50 条过账记录</h4><p v-if="!book.entries.length">暂无过账记录</p>
-      <p v-for="e in book.entries" :key="e.id">{{new Date(e.posted).toLocaleString()}} · {{kinds[e.kind]}} · {{e.lot}} · {{e.box}} / {{e.slot}} {{e.dest?' → '+e.dest+' / '+e.dest_slot:''}} · 总账 {{e.before_total}} → {{e.after_total}} · {{e.creator}} / {{e.reviewer}}</p>
+      <p v-for="e in book.entries" :key="e.id">{{new Date(e.posted).toLocaleString()}} · {{kinds[e.kind]}} · {{e.lot}} · {{e.box}} / {{e.slot}} {{e.dest?' → '+e.dest+' / '+e.dest_slot:''}} · 总账 {{e.before_total}} → {{e.after_total}} · {{e.creator}} {{e.order_no}} {{e.posting_note}}</p>
     </article>
     <article v-if="page==='posting' && book">
-      <h3>新建作业申请</h3><form @submit.prevent="run(propose)">
-        <label>作业<select v-model="job.kind"><option v-for="(v,k) in kinds" :key="k" :value="k">{{v}}</option></select></label>
+      <h3>收发订单 · {{material}}</h3>
+      <form @submit.prevent="run(()=>change('order'))">
+        <label>类型<select v-model="order.kind"><option value="IN">入库</option><option value="OUT">出库</option></select></label>
+        <label>订单编号<input required maxlength="64" v-model.trim="order.orderNo"></label>
+        <label>计划数量<input required type="number" min="1" v-model.number="order.qty"></label>
+        <label>应完成日<input required type="date" v-model="order.due"></label><button>创建订单</button>
+      </form>
+      <form @submit.prevent="run(queryLines)"><label>未完成订单<input placeholder="精确单号，留空最近 100 行" v-model.trim="exact"></label><button class="secondary">查找</button></form>
+      <p v-if="!lines.length">未找到未完成订单。</p>
+      <div v-for="l in lines" :key="l.kind+l.order_no" class="item">
+        <b>{{l.kind==='inbound'?'入库':'出库'}} · {{l.order_no}}</b>　{{l.actual}} / {{l.expected}} 件　预占 {{l.held}}　应完成 {{l.due_day}}　{{l.step}} {{l.blocker}} {{l.lot}}
+        <div><button @click="bind(l)">{{l.kind==='inbound'?'收货上架':'拣货发运'}}</button>
+        <template v-if="l.kind==='outbound'">
+          <input aria-label="预占或释放数量" type="number" min="1" :value="amount.get(l)??1" @input="amount.set(l,Number(($event.target as HTMLInputElement).value))">
+          <button class="secondary" @click="run(()=>change('reserve',l))">预占</button>
+          <button class="secondary" :disabled="!l.held" @click="run(()=>change('release',l))">释放</button>
+        </template>
+        <button v-if="!l.actual" class="secondary" @click="run(()=>change('cancel',l))">撤销订单行</button></div>
+      </div>
+      <h3>库存作业 · {{selected?.order_no||'独立作业'}}</h3>
+      <p v-if="selected">本次过账将同步更新订单。<button class="secondary" @click="selected=undefined">取消关联</button></p>
+      <form @submit.prevent="run(post)">
+        <label>作业<select v-model="job.kind" :disabled="!!selected"><option v-for="(v,k) in kinds" :key="k" :value="k">{{v}}</option></select></label>
         <label>料箱<input v-model.trim="job.box" required></label><label>分格<input type="number" min="1" v-model.number="job.slot" required></label>
         <label>批次<input v-model.trim="job.lot" required></label>
         <template v-if="job.kind==='MOVE'"><label>目标箱<input v-model.trim="job.dest" required></label><label>目标格<input type="number" min="1" v-model.number="job.destSlot" required></label></template>
         <label>{{job.kind==='COUNT'?'该格实盘总数':'作业数量'}}<input type="number" :min="job.kind==='COUNT'?0:1" v-model.number="job.qty" required></label>
-        <button :disabled="!!book.difference">提交复核</button>
+        <label v-if="job.kind==='COUNT'">盘点说明<input v-model.trim="note" required maxlength="400"></label>
+        <button :disabled="!!book.difference">确认过账</button>
       </form>
     </article>
-    <article v-if="page!=='ledger'"><h3>作业单 · 待复核优先 <button @click="run(reload)">刷新</button></h3>
-      <p v-if="!jobs.length">暂无申请</p>
+    <article v-if="page!=='ledger'"><h3>作业单 · 最近 100 条 <button @click="run(reload)">刷新</button></h3>
+      <p v-if="!jobs.length">暂无作业</p>
       <div v-for="j in jobs" :key="j.id" class="item">
-        <strong>{{kinds[j.kind]}} · {{j.material}} · {{states[j.state]}}</strong>
+        <strong>{{kinds[j.kind]}} · {{j.material}} · {{states[j.state]}} {{j.order_no}} {{j.transfer_id?'调拨 #'+j.transfer_id:''}} {{j.posting_note}}</strong>
         <p>{{j.creator}} · {{new Date(j.created).toLocaleString()}} · {{j.lot}} · {{j.box}} / {{j.slot}} {{j.kind==='MOVE'?' → '+j.dest+' / '+j.dest_slot:''}} · 原格 {{j.before_qty}} 件 · {{j.kind==='COUNT'?'实盘':'申请'}} {{j.qty}} 件</p>
-        <template v-if="page==='verify' && j.state==='PENDING' && user!==j.creator"><button v-if="!j.expired" @click="run(()=>review(j,true))">批准并过账</button><span v-else>已超过 24 小时，请驳回后重新申请。</span> <button class="secondary" @click="run(()=>review(j,false))">驳回</button></template>
+        <button v-if="page==='posting' && j.state==='PENDING' && user===j.creator" @click="run(()=>withdraw(j))">撤回旧申请</button>
       </div>
     </article>
     <template v-if="page==='ledger'">

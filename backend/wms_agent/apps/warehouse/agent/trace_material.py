@@ -37,7 +37,7 @@ async def trace_material(code, read, context, scope, rag):
         else:
             lines.append("分格记录与总账相符，仍需以现场盘点为准。")
         for event in data["entries"][:3]:
-            lines.append(f"已复核 {event['kind']} · {event['lot']} · {event['before_total']} → {event['after_total']} 件。")
+            lines.append(f"已过账 {event['kind']} · {event['lot']} · {event['before_total']} → {event['after_total']} 件。")
         if data["issues"]:
             refs = "、".join(f"{a['kind']} {a['order_no']}" for a in data["issues"][:5])
             steps.append("核实单据 " + refs + " 的实际完成情况")

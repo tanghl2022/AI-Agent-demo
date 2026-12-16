@@ -3,14 +3,14 @@ export const labels:Record<string,string>={
 }
 export const documentKinds=Object.keys(labels)
 export const states:Record<string,string>={
-  OPEN:'未完成',DONE:'已完成',SHORT:'库存不足',HELD:'预占中',RELEASED:'已释放',IN:'入库',OUT:'出库',MOVE:'移库',
-  SNAPSHOT:'收货快照',CURRENT:'当前分格',PENDING:'待审批',APPROVED:'已批准',REJECTED:'已驳回',READY:'待执行',
+  CANCELLED:'已撤销',OPEN:'未完成',DONE:'已完成',SHORT:'库存不足',HELD:'预占中',RELEASED:'已释放',IN:'入库',OUT:'出库',MOVE:'移库',
+  SNAPSHOT:'收货快照',CURRENT:'当前分格',PENDING:'历史待处理',APPROVED:'已批准',REJECTED:'已驳回',READY:'待执行',
   UNKNOWN:'证据不足',CLUE:'有同期流水',UNFINISHED:'全部未完成',OUTSTANDING:'尚未执行完成'
 }
 export const choices:Record<string,string[]> = {
-  receipts:['OPEN','DONE','REJECTED'],shipments:['UNFINISHED','SHORT','OPEN','UNKNOWN','DONE','REJECTED'],
+  receipts:['OPEN','DONE','CANCELLED','REJECTED'],shipments:['UNFINISHED','SHORT','OPEN','UNKNOWN','DONE','CANCELLED','REJECTED'],
   holds:['HELD','RELEASED'],batches:['IN','MOVE','OUT','CURRENT','SNAPSHOT'],
-  transferlog:['OUTSTANDING','PENDING','READY','REJECTED','DONE'],counts:['CLUE','UNKNOWN']
+  transferlog:['OUTSTANDING','PENDING','READY','CANCELLED','REJECTED','DONE'],counts:['CLUE','UNKNOWN']
 }
 export type Row={doc:string;material:string;day:string|null;planned:number|null;actual:number|null;state:string;lot:string;evidence:string}
 export type Result={rows:Row[];warehouse:string;day:string;summary:string;total:number}

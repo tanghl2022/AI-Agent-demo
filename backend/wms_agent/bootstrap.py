@@ -13,7 +13,7 @@ from wms_agent.integrations.mcp.advice import advice_reader, document_reader
 
 class AnalysisOnly:
     async def start(self, **kwargs):
-        return {"status": "FAILED", "message": "助手仅做分析，请在业务页面人工申请和复核。"}
+        return {"status": "FAILED", "message": "助手仅做分析，请在业务页面人工确认。"}
 
 
 @dataclass(frozen=True, slots=True)

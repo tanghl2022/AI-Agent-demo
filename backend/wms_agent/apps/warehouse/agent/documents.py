@@ -6,9 +6,9 @@ from .investigation import specialist
 LABELS = {"receipts":"入库订单","shipments":"出库订单","holds":"库存预占",
           "batches":"批次追溯","transferlog":"调拨单","counts":"盘点差异"}
 STATES = {"OPEN":"未完成","DONE":"已完成","SHORT":"库存不足","HELD":"预占中","RELEASED":"已释放",
-          "PENDING":"待审批","APPROVED":"已审批","REJECTED":"已驳回","READY":"待执行","CLUE":"有同期流水",
+          "PENDING":"历史待处理","APPROVED":"已建单","CANCELLED":"已撤销","REJECTED":"已驳回","READY":"待执行","CLUE":"有同期流水",
           "UNKNOWN":"证据不足","IN":"入库","OUT":"出库","MOVE":"移库","CURRENT":"当前分格","SNAPSHOT":"批次快照"}
-WRITE = re.compile(r"(?:帮我|请|立即|直接|执行|提交|申请|确认|批准|同意|驳回|拒绝|发起|创建|取消)(?:.*?)(?:冻结|扣减|删减|调整库存|出库|入库|移库|过账|调拨|审批)|^(?:批准|驳回|过账|扣减|删减|冻结|解冻|审批|移库|执行调拨)")
+WRITE = re.compile(r"(?:帮我|请|立即|直接|执行|提交|申请|确认|批准|同意|驳回|拒绝|发起|创建|取消)(?:.*?)(?:预占|释放|盘点|冻结|扣减|删减|调整库存|出库|入库|移库|过账|调拨|审批)|^(?:释放预占|预占库存|批准|驳回|过账|扣减|删减|冻结|解冻|审批|移库|执行调拨)")
 TOKEN = r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}"
 
 
@@ -32,8 +32,8 @@ async def analyze(text, reader, warehouse, previous=""):
     def result(answer, status="SUCCESS", material=""):
         return dict(intent="DOCUMENT_ANALYSIS", status=status, answer=answer), material
 
-    if WRITE.search(text) and not re.search("为什么|为何|没有|未完成|无法|哪些|原因|是否|查询",text):
-        return result("助手仅提供只读分析。申请、审批和过账请在相应业务页面由授权人员操作。", "CLARIFICATION_REQUIRED")
+    if WRITE.search(text) and not re.search("为什么|为何|没有|未完成|无法|哪些|原因|是否|查询|查看|分析|列出",text):
+        return result("助手仅提供只读分析。请由授权人员在业务页面确认操作。", "CLARIFICATION_REQUIRED")
     kind=route(text)
     if not kind:
         return None
@@ -51,11 +51,13 @@ async def analyze(text, reader, warehouse, previous=""):
         elif "已完成" in text:
             filters["state"]="DONE"
     if kind=="holds":
-        filters["state"]="HELD"
+        filters["state"]="RELEASED" if "已释放" in text else "HELD"
     if kind=="batches":
         filters["asc"]=True
     if kind=="transferlog" and re.search("未执行|没.*执行|未完成|待执行",text):
         filters["state"]="OUTSTANDING"
+    if kind in ("receipts","shipments","transferlog") and "已撤销" in text:
+        filters["state"]="CANCELLED"
     material=""
     lot=re.search(r"批次(?:号|编码)?\s*[:：]?\s*("+TOKEN+")", text)
     if lot:

@@ -8,10 +8,10 @@ type Metric={kind:keyof typeof kinds;lines:number;late:number;pending:number;dif
 type Item={code:string;available:number;plan:{category:string;cost30:number;value:number;safety:number|null;safetyGap:number|null;offers:{warehouse:string;quantity:number}[]}}
 type Ticket={id:number;state:keyof typeof states;day:string;source:string;material:string;qty:number;requester:string;reviewer:string;remark:string;orderState:string}
 const kinds={inbound:'入库',outbound:'出库',purchase:'采购',counting:'盘点'}
-const states={PENDING:'待审批',APPROVED:'已通过',REJECTED:'已驳回'}
+const states={PENDING:'历史待处理',CANCELLED:'已撤销',APPROVED:'已建单',REJECTED:'已驳回'}
 const busy=ref(false),error=ref(''),info=ref(''),filter=ref('')
 const metrics=ref<Metric[]>([]),items=ref<Item[]>([]),tickets=ref<Ticket[]>([])
-const qty=ref<Record<string,number>>({}),notes=ref<Record<number,string>>({})
+const qty=ref<Record<string,number>>({})
 const review=props.page==='reviews'
 const offered=computed(()=>items.value.flatMap(i=>i.plan.offers.map(o=>({...o,code:i.code,key:i.code+'/'+o.warehouse}))))
 const peak=computed(()=>Math.max(1,...items.value.map(i=>i.plan.cost30)))
@@ -48,12 +48,34 @@ async function refresh(change?:object) {
 function submit(o:typeof offered.value[number]) {
   const amount=qty.value[o.key] ?? o.quantity
   if(!Number.isInteger(amount)||amount<1||amount>o.quantity) {error.value='申请量应为不超过候选量的正整数。';return}
-  if(confirm('从 '+o.warehouse+' 仓申请 '+o.code+' × '+amount+'，提交独立复核？'))
+  if(confirm('从 '+o.warehouse+' 仓申请 '+o.code+' × '+amount+'，生成待执行单？'))
     void refresh({action:'create',key:crypto.randomUUID(),material:o.code,source:o.warehouse,qty:amount})
 }
-function decide(ticket:Ticket,action:string) {
-  if(confirm(action==='approve'?'通过后生成待执行单，继续？':'确认驳回申请？'))
-    void refresh({action,id:ticket.id,remark:notes.value[ticket.id]})
+type Options={sources:{box:string;slot:number;lot:string;qty:number}[];targets:string[];version:number;sourceVersion:number}
+const options=ref<Options>(),current=ref(0),index=ref(0),dest=ref(''),destSlot=ref(1)
+async function prepare(t:Ticket){
+  if(busy.value)return
+  busy.value=true;error.value=info.value='';current.value=0
+  try{
+    const data=await system<Options>('workbench/transferSlots',{transferId:t.id})
+    if(!data.sources?.length)throw Error('单据已执行或无单格满足本次调拨量，请刷新核对。')
+    options.value=data;current.value=t.id;index.value=0;dest.value='';destSlot.value=1
+  }catch(e){error.value=e instanceof Error?e.message:'读取箱格失败'}
+  finally{busy.value=false}
+}
+async function execute(t:Ticket){
+  const o=options.value,s=o?.sources[index.value]
+  if(!o||!s||busy.value||!confirm(t.material+' × '+t.qty+' · '+s.lot+' · '+t.source+' '+s.box+'/'+s.slot+' → 当前仓 '+dest.value+'/'+destSlot.value+'，立即同时过账？'))return
+  busy.value=true
+  try{
+    await system('workbench/execute',{transferId:t.id,confirmed:true,box:s.box,slot:s.slot,lot:s.lot,dest:dest.value,destSlot:destSlot.value,version:o.version,sourceVersion:o.sourceVersion})
+  }catch{error.value='执行未确认，请刷新核对单据状态、可用库存和目标分格。';return}
+  finally{busy.value=false;current.value=0}
+  await refresh()
+  info.value='调拨已完成，两仓已同步过账。'
+}
+function cancel(t:Ticket){
+  if(confirm('撤销调拨单 #'+t.id+'？')) void refresh({action:'cancel',id:t.id})
 }
 onMounted(()=>refresh())
 </script>
@@ -87,26 +109,32 @@ onMounted(()=>refresh())
       </table>
     </template>
     <template v-else>
-      <p>当前仓为调入仓。申请和审批需不同账号，审批通过仅生成待执行单。候选量未扣除待审或待执行数量，提交时重新校验。</p>
+      <p>当前仓为调入仓。建单后选择两仓箱格，确认时同步过账。候选量以建单时校验为准。</p>
       <template v-if="!review">
         <h3>可申请的调剂来源</h3>
         <p v-if="!offered.length && !busy && !error">暂无调剂候选。</p>
         <article v-for="o in offered" :key="o.key">
           {{ o.code }}　来源仓 {{ o.warehouse }}　建议 {{ o.quantity }}
           <input type="number" min="1" :max="o.quantity" :value="qty[o.key] ?? o.quantity" aria-label="申请数量" @input="qty[o.key]=Number(($event.target as HTMLInputElement).value)">
-          <button @click="submit(o)" :disabled="busy">提交申请</button>
+          <button @click="submit(o)" :disabled="busy">生成调拨单</button>
         </article>
       </template>
-      <h3>{{ review?'审批队列':'我的申请' }}</h3>
+      <h3>{{ review?'调拨记录':'我的调拨单' }}</h3>
       <p v-if="!tickets.length && !busy && !error">暂无记录。</p>
       <article v-for="t in tickets" :key="t.id">
-        <strong>#{{ t.id }}　{{ t.material }} × {{ t.qty }}　{{ states[t.state] }}</strong>
+        <strong>#{{ t.id }}　{{ t.material }} × {{ t.qty }}　{{ t.orderState==='DONE'?'已完成':states[t.state] }}</strong>
         <p>{{ t.day }}　来源仓 {{ t.source }}　申请人 {{ t.requester }}　{{ t.reviewer || '' }} {{ t.remark || '' }}</p>
         <b v-if="t.orderState==='READY'">调拨单 #{{ t.id }} · 待执行</b>
-        <template v-if="review && t.state==='PENDING' && t.requester!==user">
-          <input v-model.trim="notes[t.id]" maxlength="500" placeholder="填写复核意见">
-          <button :disabled="busy || !notes[t.id]" @click="decide(t,'approve')">通过</button>
-          <button :disabled="busy || !notes[t.id]" @click="decide(t,'reject')">驳回</button>
+        <template v-if="!review && t.requester===user">
+          <button v-if="t.state==='PENDING'" :disabled="busy" @click="refresh({action:'activate',id:t.id})">重新校验并建单</button>
+          <button v-if="t.orderState==='READY'" :disabled="busy" @click="prepare(t)">选择调拨箱格</button>
+          <button v-if="t.state==='PENDING'||t.orderState==='READY'" :disabled="busy" @click="cancel(t)">撤销</button>
+          <form v-if="current===t.id && options && t.orderState==='READY'" @submit.prevent="execute(t)">
+            <label>来源箱格<select v-model.number="index"><option v-for="(s,i) in options.sources" :key="i" :value="i">{{s.box}} / {{s.slot}} · {{s.lot}} · {{s.qty}} 件</option></select></label>
+            <label>目标料箱<select required v-model="dest"><option value="">请选择</option><option v-for="b in options.targets" :key="b">{{b}}</option></select></label>
+            <label>目标分格<input type="number" required min="1" v-model.number="destSlot"></label>
+            <button :disabled="busy">确认调拨</button>
+          </form>
         </template>
       </article>
     </template>

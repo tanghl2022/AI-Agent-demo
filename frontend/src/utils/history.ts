@@ -13,3 +13,8 @@ export function conversations(turns:Turn[]):Conversation[] {
   }
   return [...result.values()].slice(0,30)
 }
+
+export function searchHistory(items:Conversation[], query:string) {
+  const keyword = query.trim().toLowerCase()
+  return keyword ? items.filter(item=>item.rows.some(row=>row.content.toLowerCase().includes(keyword))) : items
+}

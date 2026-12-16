@@ -118,8 +118,8 @@ onUnmounted(() => {
           <option v-for="(c,index) in choices" :key="index" :value="index">{{ c.label }} · {{ c.warehouse }} / {{ c.role }}</option>
         </select>
         <span v-else class="scope">{{ profile.warehouseName }} · {{ profile.warehouse }}</span>
-        <em v-if="lab">模拟数据 · {{ choices.length ? '临时管理库' : '只读演示' }}</em>
-        <button :disabled="loading || pending" @click="logout">{{ lab && !choices.length ? '账号登录' : '退出登录' }}</button>
+        <em v-if="lab">模拟数据 · {{ choices.length ? '临时管理库' : '只读演示 · 仅显示查询菜单' }}</em>
+        <button :disabled="loading || pending" @click="logout">{{ lab && !choices.length ? '账号登录（管理员）' : '退出登录' }}</button>
       </header>
       <main>
         <h1>{{ active.label }}</h1>

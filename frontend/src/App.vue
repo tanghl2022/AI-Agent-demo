@@ -28,7 +28,7 @@
       <p role="status">{{ historyStatus }}</p>
       <input v-model.trim="historyQuery" placeholder="搜索问题或回答" />
       <p v-if="!history.length">暂无会话</p>
-      <div v-for="item in history.filter(h=>h.rows.some(r=>r.content.includes(historyQuery)))" :key="item.id" class="grant">
+      <div v-for="item in searchHistory(history,historyQuery)" :key="item.id" class="grant">
         <span>{{ item.rows[0]?.content.slice(0,60) }} · {{ item.time }}</span>
         <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')" @click="resume(item)">继续会话</button>
       </div>
@@ -51,7 +51,28 @@
     </section>
     <div v-show="page==='chat'" class="app-page">
     <header class="app-header">
-      <strong>对话工作区</strong>
+      <div class="chat-heading">
+        <strong>对话工作区</strong>
+        <button v-if="codes.includes('history')" class="secondary-button" popovertarget="chat-history">历史会话 · {{ history.length }}</button>
+      </div>
+      <section v-if="page==='chat' && codes.includes('history')" id="chat-history" ref="historyPanel"
+        popover="auto" aria-label="历史会话" @toggle="chatSearch=''">
+        <div class="chat-heading">
+          <strong>历史会话</strong>
+          <button popovertarget="chat-history" popovertargetaction="hide" aria-label="关闭历史会话">关闭</button>
+        </div>
+        <input v-model="chatSearch" autofocus type="search" aria-label="搜索历史对话" placeholder="搜索问题、物料编码或回答" />
+        <p role="status">{{ historyStatus || (persistent ? '当前账号、仓库和角色的最近会话' : '临时会话，刷新或切换账号后清空') }}</p>
+        <p v-if="loading || input.trim()">请先完成本次对话或清空草稿，再切换会话。</p>
+        <p v-if="!history.length && !historyStatus">暂无会话</p>
+        <p v-else-if="history.length && !searchHistory(history,chatSearch).length">没有匹配的会话</p>
+        <button v-for="item in searchHistory(history,chatSearch)" :key="item.id" class="thread"
+          :aria-current="item.id===conversationId ? 'true' : undefined" :disabled="loading || !!input.trim()"
+          @click="resume(item)">
+          <b>{{ item.rows[0]?.content }}</b>
+          <small>{{ item.id===conversationId ? '当前会话 · ' : '' }}{{ item.time }} · {{ item.rows.length / 2 }} 轮</small>
+        </button>
+      </section>
       <a v-if="codes.includes('knowledge')" href="#/knowledge">知识库问答</a>
       <!-- 当前会话信息 -->
       <div class="conversation-panel">
@@ -334,7 +355,7 @@ import {
 } from 'vue'
 
 import { system } from './services/system'
-import { conversations, type Conversation, type Turn } from './utils/history'
+import { conversations, searchHistory, type Conversation, type Turn } from './utils/history'
 import KnowledgeCenter from './components/KnowledgeCenter.vue'
 import WorkspaceShell from './components/WorkspaceShell.vue'
 import AdminPanel from './components/AdminPanel.vue'
@@ -913,6 +934,8 @@ const kbQuery = ref('')
 const persistent = ref(false)
 const historyStatus = ref('')
 const historyQuery = ref('')
+const chatSearch = ref('')
+const historyPanel = ref<HTMLElement>()
 let generation = 0
 async function restoreHistory() {
   const current = generation
@@ -932,7 +955,7 @@ const history = ref<Conversation[]>([])
 function resetWorkspace() {
   generation++
   persistent.value = false
-  historyStatus.value = historyQuery.value = ''
+  historyStatus.value = historyQuery.value = chatSearch.value = ''
   loading.value = false
   history.value = []
   selectedBase.value = kbQuery.value = ''
@@ -940,6 +963,12 @@ function resetWorkspace() {
   newConversation()
 }
 function resume(item: Conversation) {
+  if (loading.value || input.value.trim()) return
+  historyPanel.value?.hidePopover()
+  if (item.id === conversationId.value && messages.value.length) {
+    location.hash = '/chat'
+    return
+  }
   newConversation()
   conversationId.value = item.id
   messages.value = [...item.rows]
@@ -1163,6 +1192,17 @@ async function send(): Promise<void> {
   background: #ffffff;
 }
 
+.chat-heading { display:flex;align-items:center;gap:14px;flex-wrap:wrap }
+#chat-history { width:min(440px,90vw);max-height:72vh;overflow:auto;box-sizing:border-box;border:1px solid #e4e7eb;border-radius:14px;padding:20px;color:#253447;box-shadow:0 12px 46px #18243426 }
+#chat-history::backdrop { background:#19253530 }
+#chat-history .chat-heading { justify-content:space-between }
+#chat-history button { border:0;border-radius:8px;padding:10px;background:#f6f7f9;cursor:pointer;color:inherit }
+#chat-history input { width:100%;padding:10px;margin-top:12px;border:1px solid #cbd5e1;border-radius:8px }
+#chat-history .thread { display:block;text-align:left;width:100%;margin-top:6px;background:white }
+#chat-history .thread b { display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:5px }
+#chat-history .thread:hover,#chat-history .thread[aria-current] { background:#fff1e7;color:#ad4607 }
+#chat-history .thread:disabled { opacity:.65;cursor:default }
+#chat-history small { color:#667586 }
 .app-header h1 {
   margin: 0;
 

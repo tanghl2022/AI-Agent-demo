@@ -15,6 +15,8 @@ async def test_real_java(monkeypatch, tmp_path):
     port = int(os.environ["RELEASE_PROVIDER_PORT"])
     mcp = create_server(ServerSettings(wms_url=f"http://127.0.0.1:{port}",
                                         wms_token="fixture-only", access_token="fixture"))
+    from wms_mcp.tools.proposal import register_proposal
+    register_proposal(mcp, "fixture")
     async with serve(mcp.streamable_http_app()) as url:
         settings = McpSettings(url=url, token="fixture")
         from wms_agent.identity import principal

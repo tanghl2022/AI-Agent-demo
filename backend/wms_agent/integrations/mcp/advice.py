@@ -19,11 +19,15 @@ def advice_reader(settings: McpSettings):
     return read
 
 
-def workbench(settings):
-    async def invoke(action, payload):
-        async with session(settings) as client:
-            reply = await client.call_tool("wms_workbench", {"action": action, "payload": payload})
-            if reply.isError or not isinstance(reply.structuredContent, dict):
-                raise ValueError("无效作业返回")
-            return reply.structuredContent
-    return invoke
+def document_reader(settings):
+    gate = Executor("wms_documents", settings.timeout)
+
+    async def read(kind, filters):
+        async def invoke():
+            async with session(settings) as client:
+                reply = await client.call_tool("wms_documents", {"kind": kind, "filters": filters})
+                if reply.isError or not isinstance(reply.structuredContent, dict):
+                    raise ValueError("无效单据响应")
+                return reply.structuredContent
+        return await gate.read(invoke)
+    return read

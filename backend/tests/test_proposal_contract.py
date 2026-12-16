@@ -29,6 +29,10 @@ async def test_authorized_proposal(monkeypatch):
 
     monkeypatch.setenv("MCP_PROPOSALS","true")
     server = create_server(ServerSettings(access_token="m",wms_token="java"),http_client_factory=upstream)
+    # The historical adapter is tested only with the injected mock provider.
+    from wms_mcp.tools.proposal import register_proposal
+    assert not any("proposal" in t.name for t in await server.list_tools())
+    register_proposal(server, "m")
     async with serve(server.streamable_http_app()) as url:
         cfg = McpSettings(url=url, token="m")
         assert len(await discover_wms_tools(cfg)) == 2

@@ -3,7 +3,8 @@ param([switch]$BuildIndex,[switch]$ReviewFixture)
 $ErrorActionPreference='Stop'
 $base='http://127.0.0.1:5173/api'
 function Invoke-WorkbenchRequest($path,$data){
-    Invoke-RestMethod @options "$base/agent/$path" -Method Post -Body ($data|ConvertTo-Json -Depth 6)
+    $route=if($path.StartsWith("workbench/")){"system"}else{"agent"}
+    Invoke-RestMethod @options "$base/$route/$path" -Method Post -Body ($data|ConvertTo-Json -Depth 6)
 }
 foreach($who in 'operator','reviewer','admin'){
     $options=@{NoProxy=$true;MaximumRedirection=0;TimeoutSec=45;ContentType='application/json; charset=utf-8'}

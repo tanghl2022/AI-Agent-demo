@@ -8,7 +8,12 @@ from wms_agent.apps.warehouse.container import WarehouseContainer, create_wareho
 from wms_agent.apps.warehouse.audit.approval_audit_repository import ApprovalAuditRepository
 from wms_agent.apps.warehouse.audit.approval_audit_service import ApprovalAuditService
 from wms_agent.integrations.mcp.client import discover_wms_tools
-from wms_agent.integrations.mcp.advice import advice_reader, workbench
+from wms_agent.integrations.mcp.advice import advice_reader, document_reader
+
+
+class AnalysisOnly:
+    async def start(self, **kwargs):
+        return {"status": "FAILED", "message": "助手仅做分析，请在业务页面人工申请和复核。"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,9 +29,9 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
         if not analysis_tools:
             raise RuntimeError("未发现库存 MCP 工具")
         audit = ApprovalAuditService(ApprovalAuditRepository(infrastructure.audit_pool))
-        from .integrations.mcp.proposal import ProposalService
+
         warehouse = create_warehouse_container(
-            proposal_service=ProposalService(settings),
+            proposal_service=AnalysisOnly(),
             inventory_client=None, location_client=None,
             chat_model=infrastructure.chat_model, checkpointer=infrastructure.checkpointer, audit_service=audit,
             analysis_tools=analysis_tools,
@@ -42,7 +47,7 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             warehouse.agent_service.rag = KnowledgeCenter(settings.mcp, infrastructure.chat_model)
             warehouse.agent_service.investigation = Investigation(Index(settings.knowledge_manifest), McpQueries(analysis_tools))
         if analysis_tools and settings.mcp.token:
-            warehouse.agent_service.workbench = workbench(settings.mcp)
+            warehouse.agent_service.documents = document_reader(settings.mcp)
             warehouse.agent_service.advice_reader = advice_reader(settings.mcp)
             warehouse.agent_service.advice_scope = (settings.advice_tenant, settings.advice_warehouse)
         yield ApplicationRuntime(warehouse)

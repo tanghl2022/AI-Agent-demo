@@ -1,3 +1,7 @@
+# V50 本机交接 · 2026-12-16
+
+已执行 [单据查询升级](deliveries/D-044-050/README.md)，配套 Java ac6fc8e。Agent 和 MCP 只读，人工操作从前端直达 Java。请重新登录刷新菜单。下文为历史记录。
+
 # V43 本机交接 · 2026-12-16
 
 当前使用 PostgreSQL 16 三库。入口见 [V38–43 手册](deliveries/D-038-043/README.md)、[测试记录](deliveries/D-038-043/tasks.md) 和 [V37](deliveries/D-037/README.md)。工作区为 D:\IDEA\AI\wms-agent-demo，相邻 wms-service。已执行升级，禁止重复导入。sztrial 为仅保留源数量的匿名流程样本，sim37 为合成演练，default 未接入真实库存。审批只允许独立人工复核。下面是历史记录，旧 MySQL 步骤不适用。

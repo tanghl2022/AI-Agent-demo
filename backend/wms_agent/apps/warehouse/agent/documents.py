@@ -1,0 +1,116 @@
+"""Route document questions. All quantities, states and evidence are supplied by Java."""
+from datetime import date, timedelta
+import re
+from .investigation import specialist
+
+LABELS = {"receipts":"入库订单","shipments":"出库订单","holds":"库存预占",
+          "batches":"批次追溯","transferlog":"调拨单","counts":"盘点差异"}
+STATES = {"OPEN":"未完成","DONE":"已完成","SHORT":"库存不足","HELD":"预占中","RELEASED":"已释放",
+          "PENDING":"待审批","APPROVED":"已审批","REJECTED":"已驳回","READY":"待执行","CLUE":"有同期流水",
+          "UNKNOWN":"证据不足","IN":"入库","OUT":"出库","MOVE":"移库","CURRENT":"当前分格","SNAPSHOT":"批次快照"}
+WRITE = re.compile(r"(?:帮我|请|立即|直接|执行|提交|申请|确认|批准|同意|驳回|拒绝|发起|创建|取消)(?:.*?)(?:冻结|扣减|删减|调整库存|出库|入库|移库|过账|调拨|审批)|^(?:批准|驳回|过账|扣减|删减|冻结|解冻|审批|移库|执行调拨)")
+TOKEN = r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}"
+
+
+def route(text):
+    if "盘点" in text and re.search("差异|盘亏|盘盈|盘点单",text):
+        return "counts"
+    if "调拨单" in text or "调拨申请" in text:
+        return "transferlog"
+    if re.search("预占|占用", text) and re.search("订单|明细|分摊|哪些单|出库单", text):
+        return "holds"
+    if re.search("批次|这批|经过哪些库位|流转路径|什么时候入库", text):
+        return "batches"
+    if re.search("入库订单|入库单|收货单",text):
+        return "receipts"
+    if re.search("出库订单|出库单|发货单",text):
+        return "shipments"
+    return None
+
+
+async def analyze(text, reader, warehouse, previous=""):
+    def result(answer, status="SUCCESS", material=""):
+        return dict(intent="DOCUMENT_ANALYSIS", status=status, answer=answer), material
+
+    if WRITE.search(text) and not re.search("为什么|为何|没有|未完成|无法|哪些|原因|是否|查询",text):
+        return result("助手仅提供只读分析。申请、审批和过账请在相应业务页面由授权人员操作。", "CLARIFICATION_REQUIRED")
+    kind=route(text)
+    if not kind:
+        return None
+    if re.search(r"上月|本月|上周|本周|前天|最近|近\d+天|\d{4}[-年]|跨仓查询|所有仓|全公司", text):
+        return result("当前对话支持当前仓的今天、昨天或全部记录。其他日期请在单据查询页筛选。","CLARIFICATION_REQUIRED")
+    filters = {}
+    if "今天" in text or "今日" in text or "昨天" in text:
+        day = date.today() - timedelta(days=int("昨天" in text))
+        filters.update({"from":str(day),"to":str(day)})
+    if kind in ("receipts","shipments"):
+        if "缺货" in text or "库存不足" in text or "缺库存" in text:
+            filters["state"]="SHORT"
+        elif re.search("未完|没有完成|没完成|未收|未发|待收|待发",text):
+            filters["state"]="UNFINISHED"
+        elif "已完成" in text:
+            filters["state"]="DONE"
+    if kind=="holds":
+        filters["state"]="HELD"
+    if kind=="batches":
+        filters["asc"]=True
+    if kind=="transferlog" and re.search("未执行|没.*执行|未完成|待执行",text):
+        filters["state"]="OUTSTANDING"
+    material=""
+    lot=re.search(r"批次(?:号|编码)?\s*[:：]?\s*("+TOKEN+")", text)
+    if lot:
+        filters["lot"]=lot[1]
+        text=text[:lot.start()]+" "+text[lot.end():]
+    codes=re.findall(r"[A-Za-z][A-Za-z0-9_-]{0,127}",text)
+    if any(re.fullmatch(r"WH\d+",c,re.I) and c!=warehouse for c in codes):
+        return result("仅分析当前仓，请先切换仓库。","CLARIFICATION_REQUIRED")
+    codes=[c for c in codes if c!=warehouse]
+    if len(codes)>1:
+        return result("请一次指定一个物料或单据编码。","CLARIFICATION_REQUIRED")
+    if codes:
+        code=codes[0]
+        if re.match(r"^(?:IN|OUT|CK|PO|MV)-",code,re.I):
+            filters["q"]=code
+        elif kind=="batches" and code.startswith("B-"):
+            filters["lot"]=code
+        else:
+            material=code
+    elif kind=="transferlog":
+        key=re.search(r"(?:调拨单|#)\s*#?\s*(\d+)", text)
+        if key:
+            filters["doc"]=key[1]
+    elif kind=="batches" and not lot and ("这批" in text or "该批" in text):
+        material=previous
+        if not material:
+            return result("请提供物料编码或批次号，例如“追溯批次 B-MAT002”。","CLARIFICATION_REQUIRED")
+    if material:
+        filters["material"]=material
+    try:
+        reply=await specialist(LABELS[kind],reader(kind,filters))
+        if reply.get("status")==403:
+            return result("当前账号没有相应单据权限。","FAILED")
+        data=reply["data"]
+        if reply.get("success") is not True or data["warehouse"]!=warehouse:
+            raise ValueError()
+        rows=data["rows"]
+        if material and any(r["material"]!=material for r in rows):
+            raise ValueError()
+        if kind=="batches" and len({(r["material"],r["lot"]) for r in rows})>1:
+            options="、".join(sorted({r["lot"] for r in rows})[:8])
+            return result("找到多个批次，请指定批次号："+options,"CLARIFICATION_REQUIRED",material)
+        scope=filters.get("from","全部日期")
+        lines=[f"{warehouse} · {LABELS[kind]} · {scope} · 共 {data['total']} 条",data["summary"]]
+        if not rows:
+            lines.append("未查到符合条件的授权记录，不能据此推断单据已完成。")
+        for r in rows:
+            qty=f"数量 {r['actual']} 件" if r["actual"] is not None else f"申请 {r['planned']} 件"
+            if kind=="counts":
+                qty=f"账面 {r['planned']} 件，实盘 {r['actual']} 件"
+            elif kind in ("receipts","shipments"):
+                qty=f"计划 {r['planned']} 件，完成 {r['actual']} 件"
+            lines.append(f"{r['doc']} · {r['material']} {r['lot']} · {STATES.get(r['state'],r['state'])} · {qty}。{r['evidence']}")
+        if data["total"]>len(rows):
+            lines.append("仅展示前 20 条，完整结果请在单据查询页翻页。")
+        return result("\n".join(lines),material=material)
+    except Exception:
+        return result("单据证据暂不可用，请核对会话和数据服务。","FAILED")

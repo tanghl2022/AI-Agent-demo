@@ -1,6 +1,11 @@
 <template>
   <section class="approval">
     <h3>{{ approve ? '审批队列' : '我的冻结申请' }}</h3>
+    <form v-if="!approve" @submit.prevent="create">
+      <label>物料编码<input v-model.trim="material" required maxlength="64" /></label>
+      <label>申请冻结数量<input type="number" v-model.number="quantity" required min="1" /></label>
+      <button :disabled="busy">提交冻结申请</button>
+    </form>
     <button :disabled="busy" @click="list">刷新最近 100 条</button>
     <p v-if="queue && !queue.length">暂无提案</p>
     <p v-if="listError">{{ listError }}</p>
@@ -24,7 +29,19 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { system } from '../services/system'
-import { apiHeaders } from '../services/agent'
+const material=ref(''),quantity=ref(1)
+async function create(){
+  if(!confirm('提交 '+material.value+' 的冻结申请，共 '+quantity.value+' 件？'))return
+  busy.value=true
+  try{
+    const response=await system<{id:string}>('freeze/create',{id:crypto.randomUUID(),material:material.value,quantity:quantity.value})
+    reset()
+    id.value=response.id
+    note.value='申请已提交，等待另一位审批人复核。'
+    await list()
+  }catch{note.value='未确认提交结果，请刷新申请列表并检查权限及可用量。'}
+  finally{busy.value=false}
+}
 const id = ref(''), remark = ref(''), note = ref(''), busy = ref(false)
 const item = ref<{id:string; requester:string; material:string; quantity:number; status:string; expires:number}>()
 defineProps<{approve: boolean}>()
@@ -45,12 +62,8 @@ async function submit(approved?: boolean) {
     !window.confirm((approved ? '确认冻结 ' : '确认拒绝 ') + item.value.material + ' × ' + item.value.quantity + '？'))) return
   busy.value = true
   try {
-    const response = await fetch('/api/workflow/freeze/' + (inspect ? 'proposal/' + encodeURIComponent(key) : 'resume'), {
-      method: inspect ? 'GET' : 'POST', headers: apiHeaders(),
-      body: inspect ? undefined : JSON.stringify({threadId:key, approved, remark:remark.value})
-    })
-    if (!response.ok) throw Error()
-    const data = await response.json()
+    const data = await system<NonNullable<typeof item.value> & {message?:string}>(
+      'freeze/'+(inspect?'inspect':'decide'),{id:key,approved,remark:remark.value})
     if (key !== id.value) return
     item.value = inspect && data.id === key ? data : undefined
     if (!inspect) await list()

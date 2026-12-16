@@ -5,6 +5,12 @@ export interface Profile {
 }
 
 export const icons: Record<string,string> = {
+  receipts:'M4 4v16h16V4 M12 2v12 M8 10l4 4 4-4',
+  shipments:'M4 4v16h16V4 M12 14V2 M8 6l4-4 4 4',
+  holds:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+  batches:'M3 5h6v6H3z M15 13h6v6h-6z M9 8h9v5',
+  transferlog:'M3 7h17l-4-4 M21 17H4l4 4',
+  counts:'M4 3h16v18H4z M8 9h8 M8 15h4',
   ledger:'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4',
   posting:'M4 4h16v16H4z M7 12h10 M12 7v10',
   verify:'M4 3h16v18H4z M7 12l3 3 7-7',
@@ -46,7 +52,8 @@ export const icons: Record<string,string> = {
 
 export function authorizedMenus(profile: Profile) {
   return profile.menus.filter(m => Object.hasOwnProperty.call(icons, m.code)
-    && profile.permissions.includes(m.permission))
+    && profile.permissions.includes(m.permission)
+    && (m.code !== 'transferlog' || profile.permissions.some(p => p === 'transfer:request' || p === 'transfer:approve')))
 }
 export function activeMenu(menus: Menu[], hash: string) {
   const code = hash.replace(/^#\/?/, '')

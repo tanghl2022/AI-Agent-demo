@@ -77,7 +77,7 @@ def register_advice(server: FastMCP, access_token: str):
         """仓库七天到货前缺口与已确认在途采购单。"""
         return await query(ctx, "shortage", code)
 
-    async def work(ctx, action, payload):
+    async def ledger(ctx, payload):
         auth = ctx.request_context.request.headers.get("authorization", "")
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
             return {"success": False, "status": 403}
@@ -85,7 +85,7 @@ def register_advice(server: FastMCP, access_token: str):
         if not forwarded.get("X-Wms-Session"):
             return {"success": False, "status": 403}
         client = ctx.request_context.lifespan_context.http_client
-        response = await client.post("api/wms/workbench/" + action, json=payload, headers=forwarded)
+        response = await client.post("api/wms/workbench/ledger", json=payload, headers=forwarded)
         if response.status_code != 200:
             return {"success": False, "status": response.status_code}
         return {"success": True, "data": response.json()}
@@ -93,11 +93,22 @@ def register_advice(server: FastMCP, access_token: str):
     @server.tool(annotations=read)
     async def wms_trace(code: Code, ctx: Context) -> dict[str, Any]:
         """查询当前仓物料账实差异、异常作业和已复核流水。"""
-        return await work(ctx, "ledger", {"material": code})
+        return await ledger(ctx, {"material": code})
 
-    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False))
-    async def wms_workbench(action: str, payload: dict[str, Any], ctx: Context) -> dict[str, Any]:
-        """仅供人工工作台，不进入模型工具列表。"""
-        if action not in {"catalog","jobs","propose","approve","reject","tasks","track","close","compare","ledger"}:
+    @server.tool(annotations=read)
+    async def wms_documents(kind: str, filters: dict[str, Any], ctx: Context) -> dict[str, Any]:
+        """只读查询当前仓的订单、预占、批次、调拨和盘点证据。"""
+        auth = ctx.request_context.request.headers.get("authorization", "")
+        if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
+            return {"success": False, "status": 403}
+        if kind not in {"receipts","shipments","holds","batches","transferlog","counts"}:
             return {"success": False, "status": 400}
-        return await work(ctx, action, payload)
+        if not filters.keys() <= {"q","doc","material","lot","state","from","to","page","asc"} or any(
+            not isinstance(v, (str, int, bool)) or len(str(v)) > 128 for v in filters.values()
+        ):
+            return {"success": False, "status": 400}
+        client = ctx.request_context.lifespan_context.http_client
+        response = await client.get("api/wms/documents/" + kind, params=filters, headers=headers(ctx))
+        if response.status_code != 200:
+            return {"success": False, "status": response.status_code}
+        return {"success": True, "data": response.json()}

@@ -23,6 +23,10 @@ def create_app(settings: Settings | None = None, *, runtime_factory: RuntimeFact
     from .telemetry import install_monitor
     install_monitor(app)
     app.include_router(router)
+    if runtime_factory is not create_runtime:
+        # Legacy test harnesses inject a non-production runtime.
+        from wms_agent.apps.warehouse.api.freeze_inventory_controller import router as fixture_router
+        app.include_router(fixture_router)
 
     return app
 

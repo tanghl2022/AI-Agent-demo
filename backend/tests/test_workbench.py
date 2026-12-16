@@ -56,10 +56,14 @@ async def test_workbench_contract():
             async with session(config) as c:
                 tools = {t.name:t for t in (await c.list_tools()).tools}
                 assert tools["wms_trace"].annotations.readOnlyHint
-                assert not tools["wms_workbench"].annotations.readOnlyHint
-                reply = await c.call_tool("wms_workbench", {"action":"../delete","payload":{}})
+                assert "wms_workbench" not in tools
+                assert tools["wms_documents"].annotations.readOnlyHint
+                reply=await c.call_tool("wms_documents",{"kind":"holds","filters":{"material":"M"}})
+                assert reply.structuredContent["success"]
+                assert (await c.call_tool("wms_documents",{"kind":"holds","filters":{"tenant":"T"}})).structuredContent["status"]==400
+                reply = await c.call_tool("wms_documents", {"kind":"../delete","filters":{}})
                 assert reply.structuredContent["status"] == 400
                 assert (await c.call_tool("wms_trace", {"code":"M"})).structuredContent["success"]
         finally:
             principal.reset(marker)
-        assert calls == ["/api/wms/workbench/ledger"]
+        assert calls == ["/api/wms/documents/holds","/api/wms/workbench/ledger"]

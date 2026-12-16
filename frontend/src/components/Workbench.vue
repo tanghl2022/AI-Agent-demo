@@ -44,7 +44,7 @@ async function draft(t:Task){
   notice.value='复盘已保存为未发布草稿，请在知识中心核对。'
 }
 async function api<T>(action:string,payload:object={}):Promise<T>{
-  const r=await fetch('/api/agent/workbench/'+action,{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)})
+  const r=await fetch('/api/system/workbench/'+action,{method:'POST',headers:apiHeaders(),body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)})
   if(!r.ok) throw Error(({400:'请检查数量、箱格、批次和可用量。',401:'请重新登录',403:'权限不足或不能复核自己的申请。',404:'未找到物料或单据。',422:'缺少当日批次、需求或在途快照，暂时无法比较费用。',409:'版本已变化、位置冲突或申请过期，请刷新后核对。'} as Record<number,string>)[r.status]||'未能确认结果，请先刷新核对。')
   return r.json()
 }

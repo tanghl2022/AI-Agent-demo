@@ -17,6 +17,7 @@ class AgentService:
         advice_reader=None,
         advice_scope=None,
     ):
+        self.documents = None
         self.rag = None
         self.capabilities = None
         self.health_focus = OrderedDict()
@@ -56,6 +57,19 @@ class AgentService:
         who = principal.get()
         scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
         focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
+        if self.documents and who and request_context and not message.startswith(("/rag ", "知识库问答 ", "查知识库 ")):
+            from .documents import analyze
+            previous = self.health_focus.get(focus_key)
+            code = previous[0] if previous and previous[1] > monotonic() else ""
+            doc = await analyze(message.strip(), self.documents, scope[1], code)
+            if doc:
+                result, material = doc
+                self.health_focus.pop(focus_key, None)
+                if material:
+                    self.health_focus[focus_key] = (material, monotonic()+1800)
+                    if len(self.health_focus)>500:
+                        self.health_focus.popitem(last=False)
+                return result
         trace = re.fullmatch(r"(?:异常调查|调查异常|库存追溯|根因分析)\s*([A-Za-z0-9_-]{1,64})[？?。]?", message.strip())
         if trace and who and who.get("_session") and self.advice_reader and request_context:
             from .trace_material import trace_material

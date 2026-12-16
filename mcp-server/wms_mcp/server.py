@@ -33,10 +33,6 @@ def create_server(settings: ServerSettings | None = None, *, http_client_factory
     server = FastMCP("wms-mcp-server", host=settings.host, port=settings.port,
                      stateless_http=True, json_response=True, lifespan=lifespan)
     register_inventory_tools(server, settings.access_token)
-    import os
-    if settings.access_token and settings.wms_token and os.getenv("MCP_PROPOSALS") == "true":
-        from wms_mcp.tools.proposal import register_proposal
-        register_proposal(server, settings.access_token)
     if settings.access_token and settings.wms_token:
         from wms_mcp.tools.advice import register_advice
         register_advice(server, settings.access_token)

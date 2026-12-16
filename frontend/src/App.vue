@@ -3,14 +3,12 @@
     <HealthPanel v-if="['home','report','alerts','slow','supply'].includes(page)"
       :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
       :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
+    <DocumentBrowser v-if="documentKinds.includes(page)" :key="conversationId+page" :kind="page" :warehouse="profile.warehouse" />
     <Workbench v-if="['ledger','posting','verify'].includes(page)" :key="conversationId+page" :page="page" :tenant="profile.tenant" :user="profile.user" :knowledge="codes.includes('bases')" />
     <BusinessPanel v-if="['activity','classification','transfers','reviews'].includes(page)" :page="page" :key="page" :user="profile.user" />
     <OperationsPanel v-if="['decisions','inbox','trends','aistatus'].includes(page)" :key="page" :page="page" :user="profile.user" />
     <ApprovalPanel v-if="page==='approval' || page==='request'" :key="page" :approve="page==='approval'" />
-    <section v-if="page==='request' && codes.includes('chat')" class="module">
-      <p>在智能助手中填写物料和冻结数量，提交后由独立审批人复核。</p>
-      <a href="#/chat">前往智能助手</a>
-    </section>
+
     <section v-if="page==='access'" class="module">
       <h2>{{ profile.userName }} · {{ profile.roleName }}</h2>
       <p>租户　{{ profile.tenantName }}（{{ profile.tenant }}）</p>
@@ -175,11 +173,7 @@
             >
               分析库存健康和七天缺货风险
             </button>
-            <button v-if="codes.includes('request')" class="example-button"
-                @click="fillExample('帮我冻结 MAT001')"
-            >
-              帮我冻结 MAT001
-            </button>
+            <button class="example-button" v-for="q in ['今天有哪些入库订单没有完成？为什么？','哪些出库订单因为库存不足无法执行？','MAT002 的 80 件预占库存分别被哪些订单占用？','批次 B-MAT002 什么时候入库，经过哪些库位？','调拨单为什么还没有执行完成？','哪些盘点差异可能是出入库操作导致的？']" :key="q" @click="fillExample(q)">{{q}}</button>
 
           </div>
 
@@ -387,6 +381,8 @@ import KnowledgeCenter from './components/KnowledgeCenter.vue'
 import WorkspaceShell from './components/WorkspaceShell.vue'
 import AdminPanel from './components/AdminPanel.vue'
 import OpsPanel from './components/OpsPanel.vue'
+import DocumentBrowser from './components/DocumentBrowser.vue'
+import {documentKinds} from './utils/documents'
 import Workbench from './components/Workbench.vue'
 import HealthPanel from './components/HealthPanel.vue'
 import OperationsPanel from './components/OperationsPanel.vue'

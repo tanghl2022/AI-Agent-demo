@@ -63,13 +63,14 @@ class AgentService:
                 return dict(status="SUCCESS", intent="knowledge", answer=answer)
             except Exception:
                 return dict(status="FAILED", intent="knowledge", answer="知识检索失败，请检查授权、问题长度和服务状态。")
-        followup = re.fullmatch(r"(?:那|再|继续)?(?:看看)?(?:这个物料|它|这些物料)?(?:能否调拨|可以调拨吗|怎么补货|如何补货|能调拨吗)[？?。]?", message.strip())
+        followup = re.fullmatch(r"(?:那|再|继续)?(?:看看)?(?:这个物料|它|这些物料)?(?:能否调拨|可以调拨吗|怎么补货|如何补货|能调拨吗|为什么会缺货|为什么会呆滞|到货推迟两天呢|方案对比)[？?。]?", message.strip())
         if followup:
             previous = self.health_focus.get(focus_key)
             if not previous or previous[1] <= monotonic():
                 return dict(intent="INVENTORY_HEALTH", status="CLARIFICATION_REQUIRED",
                             answer="请先指定物料或查询当前仓库的库存健康。")
-            message = "跨仓调拨建议 " + previous[0]
+            topic = "经营诊断" if re.search("为什么|到货推迟|方案对比", message) else "跨仓调拨建议"
+            message = topic + " " + previous[0]
         health = await operations_command(message, self.advice_reader, request_context, scope)
         if health is not None:
             if request_context and "health" in health:

@@ -8,7 +8,7 @@ from wms_agent.rag import KnowledgeCenter
 from wms_agent.local_retrieval import LocalVectors
 
 
-@pytest.mark.parametrize('bad', ['', 'gap', 'version', 'self'])
+@pytest.mark.parametrize('bad', ['', 'gap', 'version', 'self', 'invalid', 'missing'])
 async def test_joint_plan_rejects_unreconciled_suggestions(bad):
     async def read(tool, code):
         row = {
@@ -17,12 +17,16 @@ async def test_joint_plan_rejects_unreconciled_suggestions(bad):
             'wms_decisions': dict(value=0, gap=7, remaining=4 if bad=='gap' else 3,
                                   offers=[dict(quantity=4, warehouse='W' if bad=='self' else 'B')])
         }[tool]
+        if tool == 'wms_decisions' and bad != 'missing':
+            row['scenarios'] = dict(demand7=7, noOrdersGap=7, expeditedGap=7,
+                                    delayedGap=6 if bad=='invalid' else 7, delayedTransferGap=3)
         stamp = 'old' if bad=='version' and tool=='wms_decisions' else 'v1'
         return dict(success=True, data=dict(day=str(date.today()), version=stamp, tenant='T', warehouse=code,
                                             unavailable=[], rows=[dict(code='M', **row)]))
     service = AgentService(None, read, ('T','W'))
     ctx = RequestContext(request_id='r', conversation_id='c', tenant_id='T', warehouse_id='W', user_id='u')
-    result = await service.chat('c', '跨仓调拨建议', request_context=ctx)
+    result = await service.chat('c', '经营诊断', request_context=ctx)
+    assert ('延期仍缺3件' in result['answer']) == (not bad)
     assert result['status'] == ('PARTIAL' if bad else 'SUCCESS')
     assert ('调剂候选' in result['answer']) == (not bad)
     if not bad:

@@ -32,6 +32,14 @@ class Offer(BaseModel, strict=True):
     quantity: int = Field(gt=0)
 
 
+class Scenarios(BaseModel, strict=True):
+    demand7: Count
+    noOrdersGap: Count
+    expeditedGap: Count
+    delayedGap: Count
+    delayedTransferGap: Count
+
+
 class Plan(BaseModel, strict=True):
     code: Code
     value: float = Field(ge=0, allow_inf_nan=False)
@@ -42,6 +50,7 @@ class Plan(BaseModel, strict=True):
     category: Literal["A","B","C","N"] | None = None
     safety: Count | None = None
     safetyGap: Count | None = None
+    scenarios: Scenarios | None = None
 
 
 class Risk(BaseModel, strict=True):
@@ -74,8 +83,31 @@ ACTIONS = {
 }
 
 
+def diagnosis(plan, risk, age):
+    s = plan.scenarios
+    lines = []
+    if risk.firstDay or s.delayedGap:
+        if not risk.firstDay:
+            action = "按期可覆盖，但依赖到货。请采购跟踪交期并准备备用货源"
+        elif not risk.orders:
+            action = "七天内无确认到货。先核实未确认订单，再安排调剂或补采"
+        elif s.expeditedGap:
+            action = f"供给总量不足。即使全部提前仍缺{s.expeditedGap}件，优先落实额外货源"
+        else:
+            action = f"供需时点错配。请采购优先争取第{risk.firstDay}天用料前到货，无法提前再评估调拨"
+        lines.append(f"{risk.priority} {risk.code} 可用{risk.available}件，七天需求向上取整{s.demand7}件。{action}。")
+        lines.append(f"峰值缺口 • 按期{plan.gap}件，全部提前{s.expeditedGap}件，延期两天{s.delayedGap}件，无到货{s.noOrdersGap}件。")
+        if plan.offers:
+            lines.append(f"按建议调拨后，按期仍缺{plan.remaining}件，延期仍缺{s.delayedTransferGap}件。先比较运费与催交费，避免重复补货。")
+    if age.slowQty:
+        check = "仍有需求，先核对预占和可用批次" if risk.demand30 else "核实后续订单和替代料，再评估停采或调剂"
+        lines.append(f"{age.code} 最长库龄{age.oldestDays}天且近30天无出库，占用{age.slowValue:,.2f}元。{check}。")
+    return lines
+
+
 async def health_command(message, read, context, scope):
-    decision = bool(re.search("跨仓调拨建议|跨仓调剂|跨仓调拨分析|智能补货|跨仓调拨|ABC分类|安全库存|库存成本", message, re.I))
+    explain = bool(re.search("经营诊断|缺货原因|呆滞原因|缺货归因|为什么.*(?:缺货|呆滞)|到货推迟|方案对比", message))
+    decision = explain or bool(re.search("跨仓调拨建议|跨仓调剂|跨仓调拨分析|智能补货|跨仓调拨|ABC分类|安全库存|库存成本", message, re.I))
     if not decision and not re.search("库存健康|呆滞|库龄|库存周转|缺货预测|库存预警|可能缺货", message):
         return None
     failed = {"intent": "INVENTORY_HEALTH", "status": "FAILED"}
@@ -98,6 +130,10 @@ async def health_command(message, read, context, scope):
     if alias:
         text = re.sub(r"(?<![零一二三四五六七八九十0-9])(?:一|1)号仓", "", text)
     text = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(warehouse) + r"(?![A-Za-z0-9_-])", "", text)
+    if explain:
+        text = re.sub("到货推迟(?:两|二|2)天", "", text)
+        if re.search("到货推迟.{0,5}天", text):
+            return {**failed, "status": "CLARIFICATION_REQUIRED", "answer": "当前仅支持到货推迟两天的情景。"}
     if decision:
         text = re.sub("ABC分类", "", text, flags=re.I)
         text = re.sub("跨仓调拨建议|跨仓调剂|跨仓调拨分析|跨仓调拨", "", text)
@@ -131,6 +167,11 @@ async def health_command(message, read, context, scope):
             if stamp != version or {p.code for p in items} != by_code.keys():
                 raise ValueError()
             for p in items:
+                s = p.scenarios
+                if (explain and not s) or (s and not (
+                        s.expeditedGap <= p.gap <= s.delayedGap <= s.noOrdersGap <= s.demand7
+                        and s.delayedTransferGap == s.delayedGap - (p.gap - p.remaining))):
+                    raise ValueError()
                 if (p.gap != by_code[p.code].peakGap or sum(x.quantity for x in p.offers)+p.remaining != p.gap
                         or len({x.warehouse for x in p.offers}) != len(p.offers)
                         or any(x.warehouse == warehouse for x in p.offers)):
@@ -152,6 +193,13 @@ async def health_command(message, read, context, scope):
     rows = [{**a.model_dump(), **by_code[a.code].model_dump(),
              "action": ACTIONS[by_code[a.code].priority]} for a in ages]
     lines = [f"{label} · {date.today()} · 近30天 · {len(rows)}种物料，{len(slow)}种呆滞"]
+    if explain and plans:
+        lines.append("情景假设：七天内确认订单全部提前至首日用料前，或统一延后两天。仅推演，不代表供应商违约。")
+        age_index = {a.code: a for a in ages}
+        risks.sort(key=lambda r: (r.priority == "OK", r.priority, r.firstDay))
+        for r in risks:
+            lines.extend(diagnosis(plans[r.code], r, age_index[r.code]))
+        lines.append("资金占用不等于损失，缺少运费、加急费和停工成本，无法判断最低成本方案。")
     if slow:
         lines.append("呆滞资金占用排名（元） " + "、".join(f"{a.code} {a.slowValue:,.2f}" for a in slow[:5]))
     else:

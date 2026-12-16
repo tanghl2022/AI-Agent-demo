@@ -154,6 +154,9 @@
             <button class="example-button" @click="fillExample('近30天综合运营诊断')">
               近30天综合运营诊断
             </button>
+            <button class="example-button" @click="fillExample('经营诊断，分析缺货原因和呆滞原因，对比加急与跨仓调拨方案')">
+              缺货归因与方案对比
+            </button>
             <button class="example-button" @click="fillExample('分析库存健康并结合制度给出跨仓调拨建议')">
               库存健康与跨仓调拨建议
             </button>

@@ -40,6 +40,12 @@ async def test_real_java(monkeypatch, tmp_path):
         decisions = await service.advice_reader("wms_decisions", "W")
         assert decisions["success"] and decisions["data"]["tenant"] == "T"
         assert decisions["data"]["rows"][0]["offers"] == []
+        scenario = next(r["scenarios"] for r in decisions["data"]["rows"] if r["code"] == "MAT002")
+        assert scenario == dict(demand7=70, noOrdersGap=65, expeditedGap=0, delayedGap=35, delayedTransferGap=35)
+        diagnosis = await service.chat("c", "MAT002 为什么会缺货", request_context=ctx)
+        assert "时点错配" in diagnosis["answer"] and "PO002" in diagnosis["answer"], diagnosis
+        follow = await service.chat("c", "到货推迟两天呢", request_context=ctx)
+        assert "延期两天35件" in follow["answer"] and "MAT001" not in follow["answer"]
         from test_health import QUESTION
         health = AgentService(None, advice_reader(settings), ("T","W"))
         answer = await health.chat("c", QUESTION.replace("一号仓","W"), request_context=ctx.model_copy(

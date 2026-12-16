@@ -7,7 +7,8 @@ const base = defineModel<string>('base', { required:true })
 type Version = {title:string;rev:number;state:'live'|'draft'|'archived';author:string;created:string;count:number}
 type Chunk = {page:number;text:string;enabled:boolean}
 const labels = {live:'已发布',draft:'草稿',archived:'已归档'}
-const bases = ref<{base:string;enabled:boolean}[]>([])
+const roles = ref<string[]>([])
+const bases = ref<{base:string;enabled:boolean;roles:string[]}[]>([])
 const versions = ref<Version[]>([])
 const usage = ref<{kind:string;total:number;matched:number;hits:number}[]>([])
 const chunks = ref<Chunk[]>([])
@@ -50,6 +51,7 @@ async function refresh() {
   chunks.value=[]
   if(props.page==='usage') { usage.value=await call('usage'); return }
   bases.value=await call('bases')
+  if(props.page==='bases') roles.value=await call('roles')
   if(!bases.value.some(b=>b.base===base.value)) base.value=bases.value[0]?.base || ''
   if(base.value && ['documents','versions','chunks'].includes(props.page)) {
     versions.value=await call('versions')
@@ -105,11 +107,15 @@ onMounted(()=>run(refresh))
         <form @submit.prevent="change('create',{base:name})">
           <input v-model.trim="name" maxlength="64" required placeholder="新知识库名称" /><button>创建知识库</button>
         </form>
-        <p>启用后，当前仓库有库存读取权限的用户可查询已发布内容。</p>
+        <p>不勾选角色时，当前仓有库存读取权限的用户均可检索。勾选后仅所选角色和知识管理员可检索。</p>
         <article v-for="b in bases" :key="b.base">
           <strong>{{ b.base }}</strong>　{{ b.enabled?'启用中':'已停用' }}
           <a href="#/documents" @click="base=b.base">管理文档</a>
           <button class="outline" @click="change('toggle',{base:b.base,enabled:!b.enabled})">{{ b.enabled?'停用':'启用' }}</button>
+          <details><summary>检索授权 · {{ b.roles.length ? b.roles.join('、') : '仓内公开' }}</summary>
+            <label v-for="role in roles" :key="role"><input type="checkbox" v-model="b.roles" :value="role"/>{{ role }}</label>
+            <button @click="change('acl',{base:b.base,roles:b.roles})">保存授权</button>
+          </details>
         </article>
       </template>
       <p v-else-if="!bases.length">暂无知识库，请先<a href="#/bases">创建知识库</a></p>
@@ -132,7 +138,7 @@ onMounted(()=>run(refresh))
           </form>
           <p v-if="hits && !hits.length">未命中，请核对发布状态或更换关键词。</p>
           <article v-for="(hit,i) in hits" :key="i">
-            <strong>{{ i+1 }}　{{ hit.source }}</strong>　向量相似度 {{ hit.similarity }}
+            <strong>{{ i+1 }}　{{ hit.source }}</strong>　稀疏相似度 {{ hit.similarity }}
             <p>{{ hit.text }}</p>
           </article>
         </template>

@@ -21,6 +21,7 @@ REGISTRY = MappingProxyType({
     "wms_query_stock": Policy("inventory:read", "inventory"),
     "wms_query_locations": Policy("inventory:read", "inventory"),
     "wms_aging": Policy("inventory:read", "advice"),
+    "wms_decisions": Policy("inventory:read", "advice"),
     "wms_shortage": Policy("inventory:read", "advice"),
     "wms_sop": Policy("inventory:read", "advice"),
     "wms_replenishment": Policy("inventory:read", "advice"),

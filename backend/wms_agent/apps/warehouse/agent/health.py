@@ -27,6 +27,19 @@ class Order(BaseModel, strict=True):
     confirmed: Literal[True]
 
 
+class Offer(BaseModel, strict=True):
+    warehouse: Code
+    quantity: int = Field(gt=0)
+
+
+class Plan(BaseModel, strict=True):
+    code: Code
+    value: float = Field(ge=0, allow_inf_nan=False)
+    gap: Count
+    offers: list[Offer]
+    remaining: Count
+
+
 class Risk(BaseModel, strict=True):
     code: Code
     available: Count
@@ -58,7 +71,8 @@ ACTIONS = {
 
 
 async def health_command(message, read, context, scope):
-    if not re.search("库存健康|呆滞|库龄|库存周转|缺货预测|库存预警|可能缺货", message):
+    decision = bool(re.search("跨仓调拨建议|跨仓调剂|跨仓调拨分析|智能补货|跨仓调拨", message))
+    if not decision and not re.search("库存健康|呆滞|库龄|库存周转|缺货预测|库存预警|可能缺货", message):
         return None
     failed = {"intent": "INVENTORY_HEALTH", "status": "FAILED"}
     who = principal.get()
@@ -80,6 +94,10 @@ async def health_command(message, read, context, scope):
     if alias:
         text = re.sub(r"(?<![零一二三四五六七八九十0-9])(?:一|1)号仓", "", text)
     text = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(warehouse) + r"(?![A-Za-z0-9_-])", "", text)
+    if decision:
+        text = re.sub("跨仓调拨建议|跨仓调剂|跨仓调拨分析|跨仓调拨", "", text)
+        if re.search("执行|确认|提交|创建|发起|下发|审批", text):
+            return {**failed, "status": "CLARIFICATION_REQUIRED", "answer": "当前仅提供跨仓调拨测算，不执行调拨。"}
     if ("仓" in text or re.search(r"WH\d+|(?:近|未来)\s*[一二三四五六七八九十百0-9]+\s*天|个月|上月", text, re.I)
             or re.search("冻结|下单|移库|扣减|调整库存", text)):
         return {**failed, "status": "CLARIFICATION_REQUIRED",
@@ -96,6 +114,26 @@ async def health_command(message, read, context, scope):
             raise ValueError()
     except Exception:
         return {**failed, "answer": "库存或在途快照缺失、过期或不一致，无法判断风险。"}
+    plans = {}
+    unavailable = []
+    plan_failed = False
+    if decision:
+        try:
+            extra = await read("wms_decisions", warehouse)
+            stamp, items = unpack(extra, actual, Plan)
+            if stamp != version or {p.code for p in items} != by_code.keys():
+                raise ValueError()
+            for p in items:
+                if (p.gap != by_code[p.code].peakGap or sum(x.quantity for x in p.offers)+p.remaining != p.gap
+                        or any(x.warehouse == warehouse for x in p.offers)):
+                    raise ValueError()
+            unavailable = extra["data"]["unavailable"]
+            if not isinstance(unavailable, list) or not all(isinstance(x, str) for x in unavailable):
+                raise ValueError()
+            plans = {p.code: p for p in items}
+        except Exception:
+            plan_failed = True
+            unavailable = []
     if codes:
         code = codes[0]
         if code not in by_code:
@@ -131,8 +169,20 @@ async def health_command(message, read, context, scope):
         if not risk.firstDay and risk.orders:
             lines.append("确认在途 " + "、".join(
                 f"{o.orderNo} 第{o.day}天到{o.quantity}" for o in risk.orders))
+    if plan_failed:
+        lines.append("调剂数据不可用或版本不一致，仅展示当前仓风险。")
+    if plans:
+        lines.append("调拨仅供核对，假设在首次缺货前到仓，需复核批次可用量和运输时效。")
+        if unavailable:
+            lines.append("未纳入测算的仓库：" + "、".join(unavailable))
+        for row in rows:
+            plan = plans[row["code"]]
+            row["plan"] = plan.model_dump()
+            if plan.gap:
+                offers = "、".join(f"{o.warehouse}仓 {o.quantity}件" for o in plan.offers)
+                lines.append(f"{plan.code} 调剂候选 {offers or '无'}，剩余需补 {plan.remaining}件。")
     for a in ages:
         rate = "无日均库存金额，不可计算" if a.turnover is None else f"{a.turnover:.4f}次"
         lines.append(f"{a.code} 最长库龄{a.oldestDays}天，呆滞{a.slowQty}件，周转{rate}")
-    return {"intent": "INVENTORY_HEALTH", "status": "SUCCESS", "answer": "\n".join(lines),
-            "health": {"warehouse": label, "version": version, "day": date.today().isoformat(), "rows": rows}}
+    return {"intent": "INVENTORY_HEALTH", "status": "PARTIAL" if plan_failed or unavailable else "SUCCESS", "answer": "\n".join(lines),
+            "health": {"unavailable": unavailable, "planFailed": plan_failed, "warehouse": label, "version": version, "day": date.today().isoformat(), "rows": rows}}

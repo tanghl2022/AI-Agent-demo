@@ -35,6 +35,9 @@ async def test_real_java(monkeypatch, tmp_path):
         result = await service.chat("c", "/replenish MAT001", request_context=ctx)
         assert "建议补货 300" in result["answer"] and "最大缺口 50" in result["answer"], result
 
+        decisions = await service.advice_reader("wms_decisions", "W")
+        assert decisions["success"] and decisions["data"]["tenant"] == "T"
+        assert decisions["data"]["rows"][0]["offers"] == []
         from test_health import QUESTION
         health = AgentService(None, advice_reader(settings), ("T","W"))
         answer = await health.chat("c", QUESTION.replace("一号仓","W"), request_context=ctx.model_copy(

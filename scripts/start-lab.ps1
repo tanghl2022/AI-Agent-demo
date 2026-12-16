@@ -61,6 +61,8 @@ if ($Verify) {
     } finally { Pop-Location }
     & .\backend\.venv\Scripts\python.exe backend/tests/check_provider.py
     if ($LASTEXITCODE) { throw 'MCP provider integration failed' }
+    & .\backend\.venv\Scripts\python.exe -m pytest -q --tb=short backend/tests/iteration_lab_check.py
+    if ($LASTEXITCODE) { throw 'Workspace integration failed' }
 } else {
     & .\backend\.venv\Scripts\python.exe -m wms_agent.lab
 }

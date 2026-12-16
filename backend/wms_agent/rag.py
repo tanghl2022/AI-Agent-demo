@@ -52,9 +52,16 @@ def rank(rows, query):
                         f'p{item["page"]} §{item["seq"]}')
             value = row["title"] + " " + item["text"]
             docs.append(Chunk(citation, item["text"], terms(value), terms(value, True)))
+    from .local_retrieval import local_vectors
+    if not docs:
+        return []
+    engine = local_vectors()
+    ranked = index.search("current", query, 20 if engine else 3)
+    if engine:
+        ranked = engine.search(docs, query, ranked)
     vector = terms(query, True)
     return [dict(source=c.citation, text=c.text, similarity=round(cosine(vector, c.vector), 4))
-            for c in index.search("current", query)]
+            for c in ranked]
 
 
 class KnowledgeCenter:
@@ -92,6 +99,8 @@ class KnowledgeCenter:
             refs = re.findall(r"\[(\d+)\]", answer)
             if not refs or any(not 1 <= int(i) <= len(hits) for i in refs):
                 raise ValueError
-        except Exception:
+        except Exception as exc:
+            if getattr(exc, "status_code", None) == 401 or type(exc).__name__ == "OpenAIAuthenticationError":
+                return "模型鉴权失败，以下为检索原文。\n\n" + sources
             answer = "未获得带有效引用的模型回答，以下为检索原文。"
         return answer + "\n\n参考资料\n" + sources

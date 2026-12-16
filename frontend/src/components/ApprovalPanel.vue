@@ -1,5 +1,13 @@
 <template>
   <section class="approval">
+    <h3>{{ approve ? '审批队列' : '我的冻结申请' }}</h3>
+    <button :disabled="busy" @click="list">刷新最近 100 条</button>
+    <p v-if="queue && !queue.length">暂无提案</p>
+    <p v-if="listError">{{ listError }}</p>
+    <div v-for="row in queue" :key="row.id">
+      <button :disabled="busy" @click="id=row.id;reset();submit()">{{ row.material }} × {{ row.qty }}</button>
+      {{ row.requester }} · {{ row.status }}　{{ row.reviewer }} {{ row.remark }}
+    </div>
     <h3>核对冻结提案</h3>
     <label>提案编号 <input v-model.trim="id" @input="reset" /></label>
     <button :disabled="busy || !id" @click="submit()">核对提案</button>
@@ -14,11 +22,21 @@
   </section>
 </template>
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { system } from '../services/system'
 import { apiHeaders } from '../services/agent'
 const id = ref(''), remark = ref(''), note = ref(''), busy = ref(false)
 const item = ref<{id:string; requester:string; material:string; quantity:number; status:string; expires:number}>()
 defineProps<{approve: boolean}>()
+const queue = ref<{id:string;material:string;qty:number;requester:string;status:string;reviewer:string;remark:string}[]>()
+const listError = ref('')
+async function list() {
+  try {
+    queue.value = await system('manage/proposals')
+    listError.value = ''
+  } catch { listError.value = '队列需要账号会话，仍可按编号核对。' }
+}
+onMounted(list)
 function reset() { item.value = undefined; note.value = ''; remark.value = '' }
 async function submit(approved?: boolean) {
   const inspect = approved === undefined
@@ -35,6 +53,7 @@ async function submit(approved?: boolean) {
     const data = await response.json()
     if (key !== id.value) return
     item.value = inspect && data.id === key ? data : undefined
+    if (!inspect) await list()
     note.value = data.message || (inspect ? '' : data.status)
   } catch { reset(); note.value = '查询或审批失败，请核实权限和提案状态。' }
   finally { busy.value = false }

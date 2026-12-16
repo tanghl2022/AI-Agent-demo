@@ -5,7 +5,7 @@ import { system, type Choice, type Login } from '../services/system'
 import { activeMenu, authorizedMenus, icons, type Profile } from '../utils/navigation'
 
 const props = defineProps<{ lab: boolean; loading: boolean }>()
-const emit = defineEmits<{ reset: [] }>()
+const emit = defineEmits<{ reset: []; signedIn: [] }>()
 const token = ref('')
 const tenant = ref(props.lab ? 'sandbox' : '')
 const username = ref(props.lab ? 'admin' : '')
@@ -51,6 +51,7 @@ function accept(data: Login) {
   choices.value = data.choices
   profile.value = data.profile
   emit('reset')
+  if (data.profile.permissions.includes('inventory:read')) emit('signedIn')
   navigate()
 }
 async function switchWarehouse(event: Event) {

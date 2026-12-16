@@ -1,4 +1,7 @@
 import uuid
+import re
+from collections import OrderedDict
+from time import monotonic
 from wms_agent.identity import scoped, principal
 from .advice import advice_command
 from .health import health_command
@@ -15,6 +18,8 @@ class AgentService:
         advice_scope=None,
     ):
         self.rag = None
+        self.capabilities = None
+        self.health_focus = OrderedDict()
         self.investigation = None
         self.advice_reader = advice_reader
         self.advice_scope = advice_scope
@@ -50,15 +55,44 @@ class AgentService:
 
         who = principal.get()
         scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
+        focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
         if self.rag and message.startswith(("/rag ", "知识库问答 ", "查知识库 ")):
+            self.health_focus.pop(focus_key, None)
             try:
                 answer = await self.rag.answer(message.split(" ", 1)[1].strip())
                 return dict(status="SUCCESS", intent="knowledge", answer=answer)
             except Exception:
                 return dict(status="FAILED", intent="knowledge", answer="知识检索失败，请检查授权、问题长度和服务状态。")
+        followup = re.fullmatch(r"(?:那|再|继续)?(?:看看)?(?:这个物料|它|这些物料)?(?:能否调拨|可以调拨吗|怎么补货|如何补货|能调拨吗)[？?。]?", message.strip())
+        if followup:
+            previous = self.health_focus.get(focus_key)
+            if not previous or previous[1] <= monotonic():
+                return dict(intent="INVENTORY_HEALTH", status="CLARIFICATION_REQUIRED",
+                            answer="请先指定物料或查询当前仓库的库存健康。")
+            message = "跨仓调拨建议 " + previous[0]
         health = await health_command(message, self.advice_reader, request_context, scope)
         if health is not None:
+            if request_context and "health" in health:
+                rows = health["health"]["rows"]
+                self.health_focus[focus_key] = (rows[0]["code"] if len(rows)==1 else "", monotonic()+1800)
+                self.health_focus.move_to_end(focus_key)
+                if len(self.health_focus)>500:
+                    self.health_focus.popitem(last=False)
+            else:
+                self.health_focus.pop(focus_key, None)
+            if "health" in health and re.search("制度|规程", message):
+                try:
+                    hits = await self.rag.search(message, kind="answer") if self.rag else []
+                except Exception:
+                    hits = []
+                if hits:
+                    health["answer"] += "\n\n授权制度原文\n" + "\n".join(
+                        f"[{h['source']}] {h['text']}" for h in hits)
+                else:
+                    health["status"] = "PARTIAL"
+                    health["answer"] += "\n未取得相关的授权制度，以上仅为库存测算。"
             return health
+        self.health_focus.pop(focus_key, None)
         if self.investigation:
             report = await self.investigation.run(message,request_context,self.advice_reader,scope)
             if report is not None:

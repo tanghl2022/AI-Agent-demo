@@ -1,8 +1,9 @@
 <template>
-  <WorkspaceShell :lab="isLab" :loading="loading" @reset="resetWorkspace" v-slot="{page,profile,codes}">
+  <WorkspaceShell :lab="isLab" :loading="loading" @reset="resetWorkspace" @signed-in="restoreHistory" v-slot="{page,profile,codes}">
     <HealthPanel v-if="['home','report','alerts','slow','supply'].includes(page)"
       :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
       :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
+    <OperationsPanel v-if="['decisions','inbox','trends','aistatus'].includes(page)" :key="page" :page="page" :user="profile.user" />
     <ApprovalPanel v-if="page==='approval' || page==='request'" :key="page" :approve="page==='approval'" />
     <section v-if="page==='request' && codes.includes('chat')" class="module">
       <p>在智能助手中填写物料和冻结数量，提交后由独立审批人复核。</p>
@@ -22,10 +23,12 @@
     <KnowledgeCenter v-if="['bases','documents','chunks','retrieval','versions','usage'].includes(page)"
       :key="page" :page="page" v-model:base="selectedBase" />
     <section v-if="page==='history'" class="module">
-      <h2>本次访问的会话</h2>
-      <p>保留最近 30 个会话，刷新、切换身份或退出后清空。</p>
+      <h2>历史会话</h2>
+      <p>{{ persistent ? '当前账号最近 100 轮，最多展示 30 个会话' : '临时会话，刷新或退出后清空' }}</p>
+      <p role="status">{{ historyStatus }}</p>
+      <input v-model.trim="historyQuery" placeholder="搜索问题或回答" />
       <p v-if="!history.length">暂无会话</p>
-      <div v-for="item in history" :key="item.id" class="grant">
+      <div v-for="item in history.filter(h=>h.rows.some(r=>r.content.includes(historyQuery)))" :key="item.id" class="grant">
         <span>{{ item.rows[0]?.content.slice(0,60) }} · {{ item.time }}</span>
         <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')" @click="resume(item)">继续会话</button>
       </div>
@@ -60,7 +63,7 @@
         <div class="conversation-row">
 
           <input
-              v-model="conversationId"
+              v-model="conversationId" :disabled="loading"
               class="conversation-input"
           />
 
@@ -125,6 +128,9 @@
                 @click="fillExample('查询 MAT001 的库存')"
             >
               查询 MAT001 的库存
+            </button>
+            <button class="example-button" @click="fillExample('分析库存健康并结合制度给出跨仓调拨建议')">
+              库存健康与跨仓调拨建议
             </button>
 
             <button
@@ -327,11 +333,14 @@ import {
   ref
 } from 'vue'
 
+import { system } from './services/system'
+import { conversations, type Conversation, type Turn } from './utils/history'
 import KnowledgeCenter from './components/KnowledgeCenter.vue'
 import WorkspaceShell from './components/WorkspaceShell.vue'
 import AdminPanel from './components/AdminPanel.vue'
 import OpsPanel from './components/OpsPanel.vue'
 import HealthPanel from './components/HealthPanel.vue'
+import OperationsPanel from './components/OperationsPanel.vue'
 import ApprovalPanel from './components/ApprovalPanel.vue'
 import AgentTimeline from './components/AgentTimeline.vue'
 
@@ -901,9 +910,30 @@ function getDoneStatusText(
 
 const selectedBase = ref('')
 const kbQuery = ref('')
-type Conversation = {id:string; rows:ChatMessage[]; time:string}
+const persistent = ref(false)
+const historyStatus = ref('')
+const historyQuery = ref('')
+let generation = 0
+async function restoreHistory() {
+  const current = generation
+  persistent.value = true
+  historyStatus.value = '正在恢复…'
+  try {
+    const saved = conversations(await system<Turn[]>('manage/history'))
+    if (current !== generation) return
+    const existing = new Set(history.value.map(h=>h.id))
+    history.value = [...history.value,...saved.filter(h=>!existing.has(h.id))].slice(0,30)
+    historyStatus.value = ''
+  } catch {
+    if (current === generation) historyStatus.value = '加载历史失败，请重新登录或检查服务。'
+  }
+}
 const history = ref<Conversation[]>([])
 function resetWorkspace() {
+  generation++
+  persistent.value = false
+  historyStatus.value = historyQuery.value = ''
+  loading.value = false
   history.value = []
   selectedBase.value = kbQuery.value = ''
   topic.value = 'FREEZE'
@@ -968,6 +998,7 @@ async function send(): Promise<void> {
   /**
    * 创建用户消息。
    */
+  const origin = generation
   const userMessage: ChatMessage = {
 
     id: createMessageId(),
@@ -1051,6 +1082,7 @@ async function send(): Promise<void> {
          */
         event => {
 
+          if (origin !== generation) return
           handleAgentEvent(
               event,
               assistantMessage
@@ -1074,10 +1106,18 @@ async function send(): Promise<void> {
             : 'Agent 请求发生未知异常'
 
   } finally {
+    if (origin !== generation) return
     const id = conversationId.value
     history.value = [{id, rows:[...messages.value], time:new Date().toLocaleString()},
       ...history.value.filter(item => item.id !== id)].slice(0,30)
-    loading.value = false
+    if (persistent.value && assistantMessage.content) {
+      try {
+        await system('manage/history',{thread:id,id:userMessage.id,question,answer:assistantMessage.content})
+      } catch {
+        if (origin === generation) historyStatus.value = '部分记录保存失败，当前页面仍可查看。'
+      }
+    }
+    if (origin === generation) loading.value = false
   }
 }
 

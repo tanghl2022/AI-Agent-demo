@@ -61,6 +61,17 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
+@router.post("/capabilities")
+async def capabilities(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
+                       request_context: RequestContext | None = Depends(get_request_context)):
+    from wms_agent.identity import allowed
+    if not request_context or not allowed("admin:ai"):
+        raise HTTPException(403)
+    if not service.capabilities:
+        raise HTTPException(503, "未启用模型与工具监控")
+    return await service.capabilities(body.message == "probe")
+
+
 @router.post("/kb")
 async def knowledge(request: Request, body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
                     request_context: RequestContext | None = Depends(get_request_context)):
@@ -70,7 +81,7 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
         raise HTTPException(403)
     data = await request.json()
     action, payload = data.get("action"), data.get("payload", {})
-    if action not in ("bases", "versions", "chunks", "usage", "create", "toggle", "upload",
+    if action not in ("bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
                       "publish", "withdraw", "edit", "search") or not isinstance(payload, dict):
         raise HTTPException(400)
     try:
@@ -90,5 +101,5 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
 @router.post("/health")
 async def inventory_health(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
                            request_context: RequestContext | None = Depends(get_request_context)):
-    return await service.chat(conversation_id=body.conversation_id, message="库存健康",
+    return await service.chat(conversation_id=body.conversation_id, message="跨仓调拨建议" if body.message == "跨仓调拨建议" else "库存健康",
                               request_context=request_context)

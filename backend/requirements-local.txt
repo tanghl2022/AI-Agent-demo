@@ -1,0 +1,2 @@
+# Optional, for pre-provisioned local embedding and reranking models only
+sentence-transformers>=5,<6

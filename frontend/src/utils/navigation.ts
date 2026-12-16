@@ -5,6 +5,10 @@ export interface Profile {
 }
 
 export const icons: Record<string,string> = {
+  decisions:'M3 7h17l-4-4 M21 17H4l4 4',
+  inbox:'M3 4h18v16H3z M3 13h5l2 3h4l2-3h5',
+  trends:'M3 3v18h18 M6 15l4-5 4 3 7-9',
+  aistatus:'M5 5h14v14H5z M9 9h6v6H9z M9 2v3 M15 2v3 M9 19v3 M15 19v3',
   history:'M3 10a9 9 0 1 1 1 7 M3 4v6h6 M12 7v5l4 2',
   bases:'M3 5h18v15H3z M8 5v15 M13 9h5 M13 13h5',
   documents:'M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h6',

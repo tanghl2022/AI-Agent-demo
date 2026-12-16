@@ -171,6 +171,9 @@ async def main():
         from .knowledge import Index
         from .apps.warehouse.agent.investigation import Investigation
         from .rag import KnowledgeCenter
+        from functools import partial
+        from .integrations.mcp.capabilities import capabilities
+        service.capabilities = partial(capabilities, settings, model)
         service.rag = KnowledgeCenter(settings, model)
         service.investigation = Investigation(Index(ROOT/"backend/evaluations/corpus/lab.json"), reads)
         service.access_settings = settings

@@ -17,6 +17,7 @@ try {
     $report.answer
     $kb=Invoke-WebRequest @common "$base/api/agent/kb" -Method Post -Headers $headers -ContentType application/json -Body '{"conversationId":"knowledge","message":"bases","action":"bases","payload":{}}'
     if($kb.Content.TrimStart() -notlike '`[*'){throw 'Unexpected KB payload'}
+    if(($kb.Content | ConvertFrom-Json).base -contains '模拟立库规程'){throw 'Cross-tenant knowledge leak'}
     'Knowledge list OK'
     if($KnowledgeSamples){
         $handler=[Net.Http.HttpClientHandler]::new()

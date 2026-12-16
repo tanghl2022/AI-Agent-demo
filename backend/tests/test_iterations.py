@@ -65,3 +65,18 @@ def test_local_vectors_never_return_cached_revoked_documents():
     doc = SimpleNamespace(text='盘点')
     assert index.search([doc], '盘库', []) == [doc]
     assert index.search([SimpleNamespace(text='出库')], '盘库', []) == []
+
+
+def test_diagnosis_first_worse_delay_and_transfer_limit():
+    from wms_agent.apps.warehouse.agent.health import diagnosis, Plan, Aging, Risk
+
+    plan = Plan(code="M", value=1, gap=3, remaining=0, offers=[dict(warehouse="B", quantity=3)],
+                scenarios=dict(demand7=10, noOrdersGap=9, expeditedGap=0, delayedGap=5, delayedTransferGap=2),
+                delayCurve=[dict(gap=n, transferGap=n-3) for n in [3, 5, 6, 8, 9, 9, 9]])
+    risk = Risk(code="M", available=1, demand30=42, firstDay=1, peakGap=3, priority="P1",
+                orders=[dict(orderNo="PO1", day=2, quantity=10, confirmed=True)])
+    age = Aging(code="M", oldestDays=10, slowValue=0, slowQty=0, turnover=1)
+    answer = "".join(diagnosis(plan, risk, age))
+    assert "延后2天" in answer and "PO1" in answer and "届时仍缺2件" in answer
+    plan.delayCurve = None
+    assert "延期临界点" not in "".join(diagnosis(plan, risk, age))

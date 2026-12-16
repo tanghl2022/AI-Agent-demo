@@ -3,6 +3,30 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { apiHeaders } from '../services/agent'
 import { csv, pageRows, receipts, selectRows, type Report } from '../utils/health'
 
+import { system } from '../services/system'
+
+type Layout = {total:number;located:number;difference:number;count:number;slots:{
+  area:string;shelf:string;cell:string;row:number;col:number;level:number;box:string;slot:number;lot:string;qty:number
+}[]}
+const layout=ref<Layout>()
+const selectedMaterial=ref('')
+const locationStatus=ref('')
+let lookup=0
+async function locate(code:string) {
+  const id=++lookup
+  selectedMaterial.value=code
+  layout.value=undefined
+  locationStatus.value='查询库位中…'
+  try {
+    const result=await system<Layout>('storage/'+encodeURIComponent(code))
+    if(id!==lookup) return
+    layout.value=result
+    locationStatus.value=''
+  } catch {
+    if(id===lookup) locationStatus.value='库位明细暂不可用，请核实权限或重试。'
+  }
+}
+
 const props = defineProps<{ conversationId: string; disabled: boolean; page: string; codes: string[] }>()
 defineEmits<{ ask: [code: string] }>()
 const report = ref<Report>()
@@ -103,13 +127,27 @@ onUnmounted(() => { controller.abort(); clearTimeout(timer) })
         <button @click="keyword = ''; filter = 'all'">重置</button>
         <button :disabled="!visible.length || busy" @click="download">导出当前结果 CSV</button>
       </div>
+      <section v-if="selectedMaterial" aria-live="polite">
+        <h3>{{ selectedMaterial }} · 立库分布</h3>
+        <button @click="selectedMaterial='';lookup++">关闭明细</button>
+        <p v-if="locationStatus">{{ locationStatus }}</p>
+        <template v-if="layout">
+          <p>库存总账 {{ layout.total }} 件 · 分格记录 {{ layout.located }} 件 · 未核对差额 {{ layout.difference }} 件</p>
+          <p v-if="!layout.count">暂无料箱记录，请核对库位数据。</p>
+          <p v-if="layout.count>100">共 {{ layout.count }} 格，展示前 100 格。合计包含全部分格。</p>
+          <div class="table-wrap"><table><thead><tr><th>库区 / 货架</th><th>库位</th><th>排 / 列 / 层</th><th>料箱 / 格</th><th>批次</th><th>件数</th></tr></thead>
+          <tbody><tr v-for="s in layout.slots" :key="s.box+'-'+s.slot"><td>{{ s.area }} / {{ s.shelf }}</td>
+            <td>{{ s.cell }}</td><td>{{ s.row }} / {{ s.col }} / {{ s.level }}</td><td>{{ s.box }} / {{ s.slot }}</td>
+            <td>{{ s.lot }}</td><td>{{ s.qty }}</td></tr></tbody></table></div>
+        </template>
+      </section>
       <div v-if="visible.length" class="table-wrap">
         <table>
           <thead><tr><th>物料</th><th>优先级</th><th>可用</th><th>首次缺货</th><th>峰值缺口</th>
             <th>处理建议</th><th>七天确认在途</th><th>最长库龄</th><th>呆滞件数</th>
             <th v-if="cost">呆滞金额（元）</th><th>30天周转次数</th><th>30天未预占需求</th></tr></thead>
           <tbody><tr v-for="r in visible" :key="r.code">
-            <th scope="row"><button :disabled="disabled" :aria-label="'追问 '+r.code" @click="$emit('ask', r.code)">{{ r.code }} ↗</button></th>
+            <th scope="row"><button :disabled="disabled" :aria-label="'追问 '+r.code" @click="$emit('ask', r.code)">{{ r.code }} ↗</button><button @click="locate(r.code)">查库位</button></th>
             <td :class="r.priority">{{ r.priority }}</td><td>{{ r.available }}</td>
             <td>{{ r.firstDay ? '第'+r.firstDay+'天' : '—' }}</td><td>{{ r.peakGap }}</td>
             <td>{{ r.action }}</td><td>{{ receipts(r) }}</td><td>{{ r.oldestDays }} 天</td><td>{{ r.slowQty }}</td>

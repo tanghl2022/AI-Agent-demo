@@ -1,0 +1,46 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+\connect std_wms_ai
+\getenv salt SIM_SALT
+\getenv verifier SIM_VERIFIER
+BEGIN;
+INSERT INTO sys_tenant VALUES ('sim37','模拟企业 · 仅供测试',true);
+INSERT INTO sys_user VALUES ('sim37','admin','模拟管理员',true);
+INSERT INTO sys_password(tenant,user_id,salt,verifier) VALUES('sim37','admin',:'salt',:'verifier');
+INSERT INTO sys_warehouse VALUES ('sim37','WH001','模拟一号仓',true),('sim37','WH002','模拟二号仓',true);
+INSERT INTO sys_role SELECT 'sim37',id,label,enabled FROM sys_role WHERE tenant='default';
+INSERT INTO sys_tenant_menu SELECT 'sim37',menu_code FROM sys_tenant_menu WHERE tenant='default';
+INSERT INTO sys_role_menu SELECT 'sim37',role_id,menu_code FROM sys_role_menu WHERE tenant='default';
+INSERT INTO sys_user_role SELECT tenant,id,'admin','platform' FROM sys_warehouse WHERE tenant='sim37';
+CREATE TEMP TABLE samples ON COMMIT DROP AS
+SELECT 'sim37'::varchar t,w.id wh,m.code,
+ CASE WHEN w.id='WH002' THEN m.backup ELSE m.qty END qty,
+ CASE WHEN w.id='WH002' THEN 0 ELSE m.reserved END reserved,
+ CASE WHEN w.id='WH002' THEN 0 ELSE m.frozen END frozen,
+ CASE WHEN w.id='WH002' THEN 2 ELSE m.daily END daily,m.cost,m.age
+FROM sys_warehouse w CROSS JOIN (VALUES
+ ('MAT001',100,20,10,5,36,20,120),
+ ('MAT002',100,80,15,10,85,32,39),
+ ('MAT003',240,0,0,0,125,145,45),
+ ('MAT004',12,2,0,12,65,12,18),
+ ('MAT005',36,0,0,8,15,21,86),
+ ('MAT006',50,10,0,7,240,35,100)
+) m(code,qty,reserved,frozen,daily,cost,age,backup) WHERE w.tenant='sim37';
+INSERT INTO wms_inventory(tenant,warehouse,material_code,total_qty,reserved_qty,frozen_qty)
+ SELECT t,wh,code,qty,reserved,frozen FROM samples;
+INSERT INTO wms_inventory_location SELECT t,wh,code,'A-'||right(code,3),qty FROM samples;
+INSERT INTO wms_health_lot SELECT t,wh,current_date,code,'B-'||code,current_date-age,qty,cost FROM samples;
+INSERT INTO wms_health_day SELECT t,wh,current_date-n,code,daily,daily*cost,qty*cost,daily
+ FROM samples CROSS JOIN generate_series(0,29) n;
+INSERT INTO wms_supply_plan SELECT t,wh,code,current_date,daily,10,7 FROM samples;
+INSERT INTO wms_health_order SELECT 'sim37','WH001',current_date,code,po,current_date+days,qty,confirmed
+ FROM (VALUES ('MAT002','PO-201',2,70,true),('MAT004','PO-401',4,20,true),
+ ('MAT005','PO-501',3,32,true),('MAT006','PO-601',2,50,false)) m(code,po,days,qty,confirmed);
+INSERT INTO wms_supply_receipt SELECT tenant,warehouse,material_code,business_day,due_on-business_day,remaining_qty
+ FROM wms_health_order WHERE tenant='sim37' AND confirmed;
+INSERT INTO wms_activity SELECT t,wh,kind,kind||'-'||code,code,current_date-3,current_date-1,
+ CASE WHEN code='MAT004' THEN NULL ELSE current_date-1 END,20,CASE WHEN code='MAT004' THEN 8 ELSE 20 END
+ FROM samples CROSS JOIN (VALUES('inbound'),('outbound'),('purchase'),('counting')) a(kind);
+INSERT INTO wms_health_release SELECT t,wh,current_date,'SIM37-'||wh,count(*),
+ (SELECT count(*) FROM wms_health_order WHERE tenant=t AND warehouse=wh) FROM samples GROUP BY t,wh;
+COMMIT;

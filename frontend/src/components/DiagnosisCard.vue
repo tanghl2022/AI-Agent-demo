@@ -27,7 +27,7 @@ const scale=computed(()=>Math.max(1,...bars.value.map(b=>b[1])))
       </select>
     </label>
     <p><b>{{ row.firstDay ? '第'+row.firstDay+'天首次缺货' : '七天内按期无缺货' }}</b> · {{ row.action }}</p>
-    <p v-if="row.diagnosis?.length">{{ row.diagnosis[0] }}</p>
+    <p v-for="line in row.diagnosis" :key="line">{{ line }}</p>
     <details open>
       <summary>判断依据 · {{ row.code }}</summary>
       <table><tbody>

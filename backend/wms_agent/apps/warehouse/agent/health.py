@@ -106,6 +106,18 @@ def diagnosis(plan, risk, age):
         lines.append(f"峰值缺口 • 按期{plan.gap}件，全部提前{s.expeditedGap}件，延期两天{s.delayedGap}件，无到货{s.noOrdersGap}件。")
         if plan.offers:
             lines.append(f"按建议调拨后，按期仍缺{plan.remaining}件，延期仍缺{s.delayedTransferGap}件。先比较运费与催交费，避免重复补货。")
+    if plan.delayCurve:
+        trigger = next(((n, d) for n, d in enumerate(plan.delayCurve, 1) if d.gap > plan.gap), None)
+        if trigger:
+            days, scenario = trigger
+            orders = "、".join(o.orderNo for o in sorted(risk.orders, key=lambda o: o.day))
+            lines.append(f"{risk.code} 延期临界点：确认在途统一延后{days}天时，峰值缺口首次从"
+                         f"{plan.gap}件扩大到{scenario.gap}件。优先核实{orders or '在途清单'}的到货承诺。")
+            if plan.offers and not plan.remaining and scenario.transferGap:
+                lines.append(f"原调拨方案只能覆盖按期缺口，届时仍缺{scenario.transferGap}件，需同步准备备用货源。")
+        elif plan.gap and s.noOrdersGap == plan.gap:
+            lines.append(f"{risk.code} 七天内即使没有到货，峰值缺口也不扩大。请先核实"
+                         + ("能否提前到首次缺货前。" if s.expeditedGap < plan.gap else "新增供给或需求调整。"))
     if age.slowQty:
         check = "仍有需求，先核对预占和可用批次" if risk.demand30 else "核实后续订单和替代料，再评估停采或调剂"
         lines.append(f"{age.code} 最长库龄{age.oldestDays}天且近30天无出库，占用{age.slowValue:,.2f}元。{check}。")
@@ -208,6 +220,18 @@ async def health_command(message, read, context, scope):
     rows = [{**a.model_dump(), **by_code[a.code].model_dump(),
              "action": ACTIONS[by_code[a.code].priority]} for a in ages]
     lines = [f"{label} · {date.today()} · 近30天 · {len(rows)}种物料，{len(slow)}种呆滞"]
+    if explain and plans and len(risks) > 1:
+        urgent = [r for r in risks if r.firstDay]
+        if urgent:
+            first = min(urgent, key=lambda r: (r.firstDay, r.code))
+            lines.append(f"优先核实 {first.code}，第{first.firstDay}天最早出现缺口；同日物料还需结合订单优先级。")
+        for title, group in (
+            ("全部提前仍需额外货源", [r.code for r in urgent if plans[r.code].scenarios.expeditedGap]),
+            ("提前到货可覆盖缺口", [r.code for r in urgent if not plans[r.code].scenarios.expeditedGap]),
+            ("按期可覆盖但依赖交期", [r.code for r in risks if not r.firstDay and plans[r.code].scenarios.noOrdersGap]),
+        ):
+            if group:
+                lines.append(title + "：" + "、".join(group[:8]) + ("等" if len(group)>8 else ""))
     if explain and plans:
         lines.append("情景假设：七天内确认订单全部提前至首日用料前，或统一延后两天。仅推演，不代表供应商违约。")
         age_index = {a.code: a for a in ages}

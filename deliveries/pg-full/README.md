@@ -27,7 +27,7 @@ local 目录含密码校验值和当前 Windows 用户绑定的密文，禁止�
 
 runtime.psql 适用于已有 V36 检查点和审计表的 wms_agent。全新 Agent 空库须由所有者先完成 LangGraph setup 和审计表迁移，升级时也由所有者迁移。应用仅检查版本。使用现有权限组，首次运行 ./deliveries/pg-full/Initialize-Runtime.ps1 创建普通登录账号，仅适用于本机 PostgreSQL 16 安装路径。生成的 local/runtime.xml 绑定 Windows 用户，不可提交或跨机复用。服务端和 MCP 共用独立的服务令牌，Agent 与 MCP 共用另一枚访问令牌。启动器覆盖原 .env 数据源，手动运行 Python 入口不会自动加载这些覆盖项。
 
-知识库仍通过 Java 访问 std_wms_ai 的 kb 表。wms_knowledge 尚未接入。无 MySQL 数据迁移或业务写操作验收。
+V37 启动器依赖 [独立知识库安装步骤](../D-037/README.md)，本机已启用 wms_knowledge。
 
 ## 知识库管理页性能回归
 

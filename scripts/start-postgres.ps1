@@ -26,6 +26,8 @@ $py="$root/backend/.venv/Scripts/python.exe"
 if('java' -in $Services){
     $jarPath=(Resolve-Path $Jar).Path
     Start-WmsProcess java 8080 . java "-jar `"$jarPath`"" @{
+        WMS_KB_URL='jdbc:postgresql://127.0.0.1:5432/wms_knowledge'; WMS_KB_USER='wms_kb_login'
+        WMS_KB_PASSWORD=[Net.NetworkCredential]::new('',(Get-Content "$local/knowledge.dpapi" | ConvertTo-SecureString)).Password
         SERVER_ADDRESS='127.0.0.1'; SERVER_PORT='8080'; WMS_ADVICE_TOKEN=(Read-LocalKey service)
         SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:5432/std_wms_ai'
         SPRING_DATASOURCE_USERNAME='wms_java_login'; SPRING_DATASOURCE_PASSWORD=(Read-LocalKey java)

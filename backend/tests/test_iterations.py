@@ -8,7 +8,7 @@ from wms_agent.rag import KnowledgeCenter
 from wms_agent.local_retrieval import LocalVectors
 
 
-@pytest.mark.parametrize('bad', ['', 'gap', 'version', 'self', 'invalid', 'missing'])
+@pytest.mark.parametrize('bad', ['', 'gap', 'version', 'self', 'invalid', 'missing', 'curve'])
 async def test_joint_plan_rejects_unreconciled_suggestions(bad):
     async def read(tool, code):
         row = {
@@ -20,6 +20,8 @@ async def test_joint_plan_rejects_unreconciled_suggestions(bad):
         if tool == 'wms_decisions' and bad != 'missing':
             row['scenarios'] = dict(demand7=7, noOrdersGap=7, expeditedGap=7,
                                     delayedGap=6 if bad=='invalid' else 7, delayedTransferGap=3)
+        if tool == 'wms_decisions' and bad == 'curve':
+            row['delayCurve'] = [dict(gap=7, transferGap=2)] * 7
         stamp = 'old' if bad=='version' and tool=='wms_decisions' else 'v1'
         return dict(success=True, data=dict(day=str(date.today()), version=stamp, tenant='T', warehouse=code,
                                             unavailable=[], rows=[dict(code='M', **row)]))

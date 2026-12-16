@@ -215,9 +215,17 @@
               </div>
 
 
-              <!-- Agent / 用户内容 -->
+              <div v-if="message.evidence" class="steps" aria-live="polite">
+                <span v-for="(state,name) in message.evidence" :key="name">
+                  {{ name }} · {{ state==='读取中' && !message.streaming ? '未完成' : state }}
+                </span>
+              </div>
+              <template v-if="message.health?.rows.length">
+                <DiagnosisCard :report="message.health" :disabled="loading || !!input.trim()" @ask="fillExample" />
+                <details :open="!message.health.rows.some(r=>r.diagnosis?.length) || !!message.activity"><summary>查看完整分析与建议</summary><div class="message-content">{{ message.content }}</div></details>
+              </template>
               <div
-                  v-if="message.content"
+                  v-else-if="message.content"
                   class="message-content"
               >
                 {{ message.content }}
@@ -367,6 +375,7 @@
 
 
 <script setup lang="ts">
+import DiagnosisCard from './components/DiagnosisCard.vue'
 
 import { reactive, ref } from 'vue'
 import BusinessPanel from './components/BusinessPanel.vue'
@@ -658,6 +667,13 @@ function handleAgentEvent(
    *
    * 部分 Event 还需要影响左侧聊天区域。
    */
+  if (event.node==='investigation' && (event.eventType==='tool_start' || event.eventType==='tool_end')) {
+    const step=event.data as {toolName?:string;success?:boolean}
+    if (step.toolName) {
+      assistant.evidence ??= {}
+      assistant.evidence[step.toolName]=event.eventType==='tool_start' ? '读取中' : step.success ? '已返回' : '不可用'
+    }
+  }
   switch (event.eventType) {
 
 
@@ -724,7 +740,7 @@ function handleAgentEvent(
     case 'tool_start':
 
       assistant.status =
-          '正在调用 WMS Tool...'
+          '正在核对 · '+((event.data as {toolName?:string}).toolName || 'WMS 数据')
 
       break
 
@@ -859,6 +875,7 @@ function handleAgentEvent(
       const data =
           event.data as DoneEventData
       assistant.activity=data.activity
+      assistant.health=data.health
 
 
       assistant.streaming = false
@@ -1198,6 +1215,8 @@ async function send(): Promise<void> {
 .module { background:white;padding:24px;border-radius:12px;border:1px solid #eee9e3 }
 .module input { padding:10px;border:1px solid #ddd;border-radius:7px;margin-right:10px;max-width:100% }
 .grant { display:flex;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid #eee }
+.steps { display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px }
+.steps span { font-size:12px;background:#e4edf7;color:#225379;border-radius:4px;padding:3px 7px }
 .activity-chart { padding:12px 0;line-height:2 }
 .activity-chart progress { margin:0 10px;accent-color:#e16d24;max-width:45% }
 .message-actions { display:flex;gap:8px;margin-top:10px }
@@ -1305,7 +1324,7 @@ async function send(): Promise<void> {
 
   grid-template-columns:
     minmax(0, 1fr)
-    minmax(300px, 0.85fr);
+    minmax(290px, 0.55fr);
 
   gap: 16px;
 
@@ -1417,6 +1436,7 @@ async function send(): Promise<void> {
   color: #ffffff;
 }
 
+.message.assistant .message-body:has(.diagnosis) { width:100%; max-width:100%; box-sizing:border-box }
 .message.assistant .message-body {
   background: #f3f4f6;
   color: #111827;

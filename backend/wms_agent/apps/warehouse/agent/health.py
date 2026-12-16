@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 from wms_agent.identity import principal
+from .investigation import specialist
 
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 Count = Annotated[int, Field(ge=0)]
@@ -40,6 +41,11 @@ class Scenarios(BaseModel, strict=True):
     delayedTransferGap: Count
 
 
+class Delay(BaseModel, strict=True):
+    gap: Count
+    transferGap: Count
+
+
 class Plan(BaseModel, strict=True):
     code: Code
     value: float = Field(ge=0, allow_inf_nan=False)
@@ -51,6 +57,7 @@ class Plan(BaseModel, strict=True):
     safety: Count | None = None
     safetyGap: Count | None = None
     scenarios: Scenarios | None = None
+    delayCurve: list[Delay] | None = Field(default=None, min_length=7, max_length=7)
 
 
 class Risk(BaseModel, strict=True):
@@ -146,10 +153,15 @@ async def health_command(message, read, context, scope):
     codes = [explicit[1]] if explicit else re.findall(r"[A-Za-z0-9_-]+", text)
     if len(codes) > 1 or (codes and len(codes[0]) > 64):
         return {**failed, "status": "CLARIFICATION_REQUIRED", "answer": "请一次指定一个物料编码。"}
+    async def evidence(tool, model):
+        data = await read(tool, warehouse)
+        stamp, items = unpack(data, actual, model)
+        return stamp, items, data["data"].get("unavailable")
+
     try:
-        a, b = await asyncio.gather(read("wms_aging", warehouse), read("wms_shortage", warehouse))
-        version, ages = unpack(a, actual, Aging)
-        other, risks = unpack(b, actual, Risk)
+        (version, ages, _), (other, risks, _) = await asyncio.gather(
+            specialist("库龄与周转", evidence("wms_aging", Aging)),
+            specialist("需求与确认在途", evidence("wms_shortage", Risk)))
         by_code = {r.code: r for r in risks}
         if version != other or {a.code for a in ages} != by_code.keys():
             raise ValueError()
@@ -162,8 +174,7 @@ async def health_command(message, read, context, scope):
         decision = True
     if decision:
         try:
-            extra = await read("wms_decisions", warehouse)
-            stamp, items = unpack(extra, actual, Plan)
+            stamp, items, unavailable = await specialist("调拨与到货推演", evidence("wms_decisions", Plan))
             if stamp != version or {p.code for p in items} != by_code.keys():
                 raise ValueError()
             for p in items:
@@ -172,11 +183,15 @@ async def health_command(message, read, context, scope):
                         s.expeditedGap <= p.gap <= s.delayedGap <= s.noOrdersGap <= s.demand7
                         and s.delayedTransferGap == s.delayedGap - (p.gap - p.remaining))):
                     raise ValueError()
+                if p.delayCurve:
+                    gaps = [p.gap] + [d.gap for d in p.delayCurve]
+                    if (not s or gaps != sorted(gaps) or gaps[2] != s.delayedGap or gaps[-1] != s.noOrdersGap
+                            or any(d.gap - d.transferGap != p.gap - p.remaining for d in p.delayCurve)):
+                        raise ValueError()
                 if (p.gap != by_code[p.code].peakGap or sum(x.quantity for x in p.offers)+p.remaining != p.gap
                         or len({x.warehouse for x in p.offers}) != len(p.offers)
                         or any(x.warehouse == warehouse for x in p.offers)):
                     raise ValueError()
-            unavailable = extra["data"]["unavailable"]
             if not isinstance(unavailable, list) or not all(isinstance(x, str) for x in unavailable):
                 raise ValueError()
             plans = {p.code: p for p in items}
@@ -234,6 +249,8 @@ async def health_command(message, read, context, scope):
         for row in rows:
             plan = plans[row["code"]]
             row["plan"] = plan.model_dump()
+            if explain:
+                row["diagnosis"] = diagnosis(plan, by_code[plan.code], age_index[plan.code])
             if plan.category and re.search("ABC分类|安全库存|库存成本", message, re.I):
                 floor = "未配置" if plan.safety is None else f"{plan.safety}件，低于安全线 {plan.safetyGap}件"
                 category = "无成本基数" if plan.category == "N" else plan.category

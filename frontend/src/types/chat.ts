@@ -16,6 +16,8 @@ export type ChatRole =
  */
 export type ActivityRow = {kind:string; lines:number;late:number;pending:number;differences:number}
 export interface ChatMessage {
+  evidence?: Record<string,string>
+  health?: import('../utils/diagnosis').Report
   activity?: ActivityRow[]
 
   /**

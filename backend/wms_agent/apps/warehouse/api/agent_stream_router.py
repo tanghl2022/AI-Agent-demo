@@ -36,6 +36,7 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
                 workflow_instance_id=result.get("workflow_instance_id"),
                 data={"answer": result.get("answer", ""), "intent": result.get("intent"),
                       "errorCode": result.get("error_code"),
+                      **({"health": result["health"]} if result.get("health") else {}),
                       **({"activity": result["activity"]} if result.get("activity") else {})})
         except asyncio.CancelledError:
             raise

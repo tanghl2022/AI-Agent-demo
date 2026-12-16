@@ -45,6 +45,13 @@ async def test_workspace(monkeypatch, tmp_path):
             assert (await client.get(base+"history")).json()[0]["answer"]=="测试"
             assert (await client.get(base+"trends")).json()[0]["items"]==len(sample["items"])
             assert any(row["priority"]=="P1" for row in (await client.get(base+"inbox")).json())
+            stream = await client.post("/api/agent/chat/stream",json=dict(payload,message="经营诊断 MAT002"))
+            events = [json.loads(line[6:]) for line in stream.text.splitlines() if line.startswith("data: ")]
+            assert {e["data"].get("toolName") for e in events} >= {"库龄与周转","需求与确认在途","调拨与到货推演"}
+            card = events[-1]["data"]["health"]["rows"][0]
+            assert "时点错配" in card["diagnosis"][0]
+            assert card["plan"]["delayCurve"][1] == {"gap":35,"transferGap":30}
+            assert card["plan"]["delayCurve"][-1]["gap"] == 65
             report = await client.post("/api/agent/health",json=dict(payload,message="跨仓调拨建议"))
             assert report.json()["health"]["rows"][0]["plan"]["offers"]==[]
             rows = report.json()["health"]["rows"]

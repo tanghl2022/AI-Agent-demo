@@ -5,6 +5,9 @@ export interface Profile {
 }
 
 export const icons: Record<string,string> = {
+  ledger:'M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4',
+  posting:'M4 4h16v16H4z M7 12h10 M12 7v10',
+  verify:'M4 3h16v18H4z M7 12l3 3 7-7',
   activity:'M3 20h18 M6 16V9 M12 16V4 M18 16v-5',
   classification:'M3 5h18 M3 12h13 M3 19h8',
   transfers:'M3 8h17l-4-4 M21 16H4l4 4',

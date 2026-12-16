@@ -65,8 +65,29 @@ class LocalVectors:
         return candidates[:3]
 
 
+class FeatureEncoder:
+    """Offline signed feature hashing; does not require a remote embedding provider."""
+    def get_sentence_embedding_dimension(self):
+        return 1024
+
+    def encode(self, texts, normalize_embeddings=True):
+        from .knowledge import terms
+        result = []
+        for text in texts:
+            vector = [0.0] * self.get_sentence_embedding_dimension()
+            for term, count in terms(text, True).items():
+                digest = sha256(term.encode()).digest()
+                index = int.from_bytes(digest[:2], "big") % len(vector)
+                vector[index] += (1 if digest[2] & 1 else -1) * (1 + math.log(count))
+            norm = math.sqrt(sum(v*v for v in vector)) or 1
+            result.append(tuple(v / norm for v in vector))
+        return result
+
+
 def encoder_id():
     path = os.getenv("WMS_LOCAL_EMBEDDING")
+    if not path and os.getenv("WMS_FEATURE_INDEX") == "true":
+        return sha256(b"wms-feature-1024-v1").hexdigest()
     if not path:
         return ""
     # Use immutable model directories or bump the revision when replacing weights.
@@ -77,6 +98,8 @@ def encoder_id():
 @lru_cache(maxsize=1)
 def local_vectors():
     encoder = os.getenv("WMS_LOCAL_EMBEDDING")
+    if not encoder and os.getenv("WMS_FEATURE_INDEX") == "true":
+        return LocalVectors(FeatureEncoder())
     if not encoder:
         return None
     reranker = os.getenv("WMS_LOCAL_RERANKER")

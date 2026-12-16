@@ -1,0 +1,32 @@
+\set ON_ERROR_STOP on
+\encoding UTF8
+\getenv rows SZ_ROWS
+\getenv admin_salt SZ_ADMIN_SALT
+\getenv admin_hash SZ_ADMIN_HASH
+\getenv review_salt SZ_REVIEW_SALT
+\getenv review_hash SZ_REVIEW_HASH
+BEGIN;
+CREATE TEMP TABLE sample ON COMMIT DROP AS
+ SELECT * FROM json_to_recordset(:'rows'::json) AS s(material text,box text,cell text,qty integer);
+DO $$
+BEGIN
+ IF NOT EXISTS(SELECT FROM sample) OR EXISTS(SELECT FROM sample WHERE qty<=0)
+ THEN RAISE EXCEPTION 'Invalid SZ sample'; END IF;
+END $$;
+INSERT INTO sys_tenant VALUES ('sztrial','SZ 隔离验证 · 非生产',true);
+INSERT INTO sys_warehouse VALUES ('sztrial','WH001','SZ 流程验证仓',true);
+INSERT INTO sys_role SELECT 'sztrial',id,label,enabled FROM sys_role WHERE tenant='sim37' AND id IN ('requester','reviewer');
+INSERT INTO sys_user VALUES ('sztrial','operator','作业申请人',true),('sztrial','reviewer','独立复核人',true);
+INSERT INTO sys_password(tenant,user_id,salt,verifier) VALUES
+ ('sztrial','operator',:'admin_salt',:'admin_hash'),('sztrial','reviewer',:'review_salt',:'review_hash');
+INSERT INTO sys_user_role VALUES ('sztrial','WH001','operator','requester'),('sztrial','WH001','reviewer','reviewer');
+INSERT INTO sys_tenant_menu SELECT 'sztrial',code FROM sys_menu WHERE code IN ('ledger','posting','verify','access');
+INSERT INTO sys_role_menu VALUES ('sztrial','requester','ledger'),('sztrial','reviewer','ledger'),
+ ('sztrial','requester','posting'),('sztrial','reviewer','verify'),('sztrial','requester','access'),('sztrial','reviewer','access');
+INSERT INTO wms_inventory(tenant,warehouse,material_code,total_qty,reserved_qty,frozen_qty)
+ SELECT 'sztrial','WH001',material,sum(qty),0,0 FROM sample GROUP BY material;
+INSERT INTO wms_cell SELECT DISTINCT 'sztrial','WH001',cell,'TEST','R1',1,substring(cell from 2)::int,1 FROM sample;
+INSERT INTO wms_box SELECT DISTINCT 'sztrial','WH001',box,cell FROM sample;
+INSERT INTO wms_box_slot SELECT 'sztrial','WH001',box,row_number() OVER(PARTITION BY box ORDER BY material),material,'OPENING',qty FROM sample;
+INSERT INTO wms_inventory_location SELECT 'sztrial','WH001',material,cell,sum(qty) FROM sample GROUP BY material,cell;
+COMMIT;

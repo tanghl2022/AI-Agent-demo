@@ -1,3 +1,7 @@
+# V43 本机交接 · 2026-12-16
+
+当前使用 PostgreSQL 16 三库。入口见 [V38–43 手册](deliveries/D-038-043/README.md)、[测试记录](deliveries/D-038-043/tasks.md) 和 [V37](deliveries/D-037/README.md)。工作区为 D:\IDEA\AI\wms-agent-demo，相邻 wms-service。已执行升级，禁止重复导入。sztrial 为仅保留源数量的匿名流程样本，sim37 为合成演练，default 未接入真实库存。审批只允许独立人工复核。下面是历史记录，旧 MySQL 步骤不适用。
+
 # WMS AI Agent 新窗口交接 · V36
 
 更新于 2026-12-16。请用简体中文，结论先行。先看本节和根目录 AGENTS.md，再按用户新问题继续。下方旧版记录仅供历史追溯。

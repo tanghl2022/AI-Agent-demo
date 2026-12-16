@@ -1,0 +1,28 @@
+import { createSSRApp } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { expect,it } from 'vitest'
+import Workbench from './Workbench.vue'
+import { authorizedMenus,type Profile } from '../utils/navigation'
+
+it('申请和复核入口独立授权',()=>{
+  const menus=[
+    {code:'ledger',permission:'inventory:read'},
+    {code:'posting',permission:'posting:request'},
+    {code:'verify',permission:'posting:approve'}
+  ]
+  for(const role of menus.slice(1)){
+    const profile={menus,permissions:['inventory:read',role.permission]} as Profile
+    expect(authorizedMenus(profile).map(m=>m.code)).toEqual(['ledger',role.code])
+  }
+})
+
+it('试验租户标明数据边界，复核页不提供申请表单',async()=>{
+  const render=(page:string)=>renderToString(createSSRApp(Workbench,{page,tenant:'sztrial',user:'test',knowledge:false}))
+  const ledger=await render('ledger')
+  expect(ledger).toContain('SZ 隔离验证仓')
+  expect(ledger).toContain('查询目录')
+  expect(ledger).toContain('我的复盘任务')
+  const review=await render('verify')
+  expect(review).not.toContain('查询目录')
+  expect(review).toContain('待复核优先')
+})

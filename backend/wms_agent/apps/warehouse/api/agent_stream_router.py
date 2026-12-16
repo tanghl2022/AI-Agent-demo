@@ -126,3 +126,38 @@ async def inventory_health(body: AgentStreamRequest, service: AgentService = Dep
                            request_context: RequestContext | None = Depends(get_request_context)):
     return await service.chat(conversation_id=body.conversation_id, message=body.message if body.message in ("跨仓调拨建议","作业分析","ABC分类") else "库存健康",
                               request_context=request_context)
+
+
+@router.post("/workbench/{action}")
+async def workbench(action: str, payload: dict, service: AgentService = Depends(get_agent_service)):
+    from wms_agent.identity import principal
+    who = principal.get()
+    if not who or not who.get("_session") or not getattr(service, "workbench", None):
+        raise HTTPException(403)
+    if action not in {"ledger","catalog","jobs","propose","approve","reject","tasks","track","close","compare"}:
+        raise HTTPException(400)
+    if action in {"approve", "reject"} and payload.get("confirmed") is not True:
+        raise HTTPException(400)
+    try:
+        result = await service.workbench(action, payload)
+    except Exception:
+        raise HTTPException(503, "连接中断，请查询当前状态后再操作")
+    if result.get("success") is not True:
+        status = result.get("status")
+        raise HTTPException(status if status in (400,401,403,404,409,422) else 503)
+    return result["data"]
+
+
+@router.post("/investigate")
+async def investigate(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
+                      context: RequestContext | None = Depends(get_request_context)):
+    import re
+    from wms_agent.identity import principal
+    from ..agent.trace_material import trace_material
+    who = principal.get()
+    if not context or not who or not who.get("_session"):
+        raise HTTPException(403)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", body.message):
+        raise HTTPException(400)
+    return await trace_material(body.message, service.advice_reader, context,
+                                (who["tenant"], who["warehouse"]), service.rag)

@@ -76,3 +76,28 @@ def register_advice(server: FastMCP, access_token: str):
     async def wms_shortage(code: Code, ctx: Context) -> dict[str, Any]:
         """仓库七天到货前缺口与已确认在途采购单。"""
         return await query(ctx, "shortage", code)
+
+    async def work(ctx, action, payload):
+        auth = ctx.request_context.request.headers.get("authorization", "")
+        if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
+            return {"success": False, "status": 403}
+        forwarded = headers(ctx)
+        if not forwarded.get("X-Wms-Session"):
+            return {"success": False, "status": 403}
+        client = ctx.request_context.lifespan_context.http_client
+        response = await client.post("api/wms/workbench/" + action, json=payload, headers=forwarded)
+        if response.status_code != 200:
+            return {"success": False, "status": response.status_code}
+        return {"success": True, "data": response.json()}
+
+    @server.tool(annotations=read)
+    async def wms_trace(code: Code, ctx: Context) -> dict[str, Any]:
+        """查询当前仓物料账实差异、异常作业和已复核流水。"""
+        return await work(ctx, "ledger", {"material": code})
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False))
+    async def wms_workbench(action: str, payload: dict[str, Any], ctx: Context) -> dict[str, Any]:
+        """仅供人工工作台，不进入模型工具列表。"""
+        if action not in {"catalog","jobs","propose","approve","reject","tasks","track","close","compare","ledger"}:
+            return {"success": False, "status": 400}
+        return await work(ctx, action, payload)

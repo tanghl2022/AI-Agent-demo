@@ -17,3 +17,13 @@ def advice_reader(settings: McpSettings):
                 return result.structuredContent
         return await gates[tool].read(invoke)
     return read
+
+
+def workbench(settings):
+    async def invoke(action, payload):
+        async with session(settings) as client:
+            reply = await client.call_tool("wms_workbench", {"action": action, "payload": payload})
+            if reply.isError or not isinstance(reply.structuredContent, dict):
+                raise ValueError("无效作业返回")
+            return reply.structuredContent
+    return invoke

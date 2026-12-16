@@ -143,8 +143,8 @@ onMounted(()=>run(refresh))
           <a href="#/chunks">检查切片</a><a href="#/versions">发布版本</a>
         </template>
         <template v-if="page==='retrieval'">
-          <p>仅检索已发布切片，展示前三条。已配置本地语义模型时可持久化向量，未配置时使用 BM25 和稀疏向量。</p>
-          <button class="outline" @click="run(buildIndex)">构建本地语义索引</button>
+          <p>仅检索已发布切片，展示前三条。使用 BM25 和向量混合检索。本机默认采用词项特征向量，可另配本地语义模型。</p>
+          <button class="outline" @click="run(buildIndex)">构建本地向量索引</button>
           <form @submit.prevent="run(async()=>{hits=undefined;hits=await call('search',{query})})">
             <input v-model.trim="query" required maxlength="300" placeholder="输入检索问题" @input="hits=undefined" /><button>测试检索</button>
           </form>

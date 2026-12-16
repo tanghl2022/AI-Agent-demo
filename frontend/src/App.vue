@@ -3,6 +3,7 @@
     <HealthPanel v-if="['home','report','alerts','slow','supply'].includes(page)"
       :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
       :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
+    <Workbench v-if="['ledger','posting','verify'].includes(page)" :key="conversationId+page" :page="page" :tenant="profile.tenant" :user="profile.user" :knowledge="codes.includes('bases')" />
     <BusinessPanel v-if="['activity','classification','transfers','reviews'].includes(page)" :page="page" :key="page" :user="profile.user" />
     <OperationsPanel v-if="['decisions','inbox','trends','aistatus'].includes(page)" :key="page" :page="page" :user="profile.user" />
     <ApprovalPanel v-if="page==='approval' || page==='request'" :key="page" :approve="page==='approval'" />
@@ -386,6 +387,7 @@ import KnowledgeCenter from './components/KnowledgeCenter.vue'
 import WorkspaceShell from './components/WorkspaceShell.vue'
 import AdminPanel from './components/AdminPanel.vue'
 import OpsPanel from './components/OpsPanel.vue'
+import Workbench from './components/Workbench.vue'
 import HealthPanel from './components/HealthPanel.vue'
 import OperationsPanel from './components/OperationsPanel.vue'
 import ApprovalPanel from './components/ApprovalPanel.vue'

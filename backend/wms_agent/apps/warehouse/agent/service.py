@@ -56,6 +56,11 @@ class AgentService:
         who = principal.get()
         scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
         focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
+        trace = re.fullmatch(r"(?:异常调查|调查异常|库存追溯|根因分析)\s*([A-Za-z0-9_-]{1,64})[？?。]?", message.strip())
+        if trace and who and who.get("_session") and self.advice_reader and request_context:
+            from .trace_material import trace_material
+            self.health_focus.pop(focus_key, None)
+            return await trace_material(trace[1], self.advice_reader, request_context, scope, self.rag)
         if self.rag and message.startswith(("/rag ", "知识库问答 ", "查知识库 ")):
             self.health_focus.pop(focus_key, None)
             try:

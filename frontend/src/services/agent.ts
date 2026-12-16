@@ -9,9 +9,9 @@ export function apiHeaders(): Record<string, string> {
 
 export interface ChatStreamRequest { message: string; conversationId: string }
 
-export async function streamAgentChat(request: ChatStreamRequest, onEvent: (event: AgentEvent) => void): Promise<void> {
+export async function streamAgentChat(request: ChatStreamRequest, onEvent: (event: AgentEvent) => void, signal?: AbortSignal): Promise<void> {
   const response = await fetch('/api/agent/chat/stream', {
-    method: 'POST',
+    method: 'POST', signal,
     headers: apiHeaders(),
     body: JSON.stringify(request)
   })

@@ -19,7 +19,7 @@ def register_advice(server: FastMCP, access_token: str):
         auth = ctx.request_context.request.headers.get("authorization", "")
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
             return {"success": False, "status": 403}
-        if action not in {"corpus", "record", "usage", "bases", "create", "toggle", "acl", "roles",
+        if action not in {"corpus", "record", "policies", "policy", "configure", "evaluate", "scores", "index", "usage", "bases", "create", "toggle", "acl", "roles",
                           "versions", "chunks", "edit", "upload", "publish", "withdraw"}:
             return {"success": False, "status": 400}
         client = ctx.request_context.lifespan_context.http_client
@@ -61,6 +61,11 @@ def register_advice(server: FastMCP, access_token: str):
     async def wms_aging(code: Code, ctx: Context) -> dict[str, Any]:
         """仓库30天库龄、呆滞金额和周转。"""
         return await query(ctx, "aging", code)
+
+    @server.tool(annotations=read)
+    async def wms_activity(code: Code, ctx: Context) -> dict[str, Any]:
+        """当前仓库近 30 天入库、出库、采购和盘点单行汇总。"""
+        return await query(ctx, "activity", code)
 
     @server.tool(annotations=read)
     async def wms_decisions(code: Code, ctx: Context) -> dict[str, Any]:

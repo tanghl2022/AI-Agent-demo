@@ -1,0 +1,12 @@
+services:
+  backend:
+    build:
+      args:
+        LOCAL_RETRIEVAL: "true"
+    environment:
+      WMS_LOCAL_EMBEDDING: /models/encoder
+      WMS_LOCAL_RERANKER: ${RERANKER_CONTAINER_PATH:-}
+      WMS_EMBEDDING_REVISION: ${WMS_EMBEDDING_REVISION:-1}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ${WMS_MODEL_DIR:?set a local directory with encoder and optional reranker}:/models:ro

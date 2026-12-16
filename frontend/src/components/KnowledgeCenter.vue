@@ -35,9 +35,13 @@ async function call<T>(action:string, data:object={}):Promise<T> {
 async function run(work:()=>Promise<void>, success='') {
   busy.value=true
   error.value=notice.value=''
-  try { await work(); notice.value=success }
+  try { await work(); if(success) notice.value=success }
   catch(e) { error.value=e instanceof Error ? e.message : '操作失败' }
   finally { busy.value=false }
+}
+async function buildIndex() {
+  const data=await call<{indexed:number}>('build-index')
+  notice.value='已索引 '+data.indexed+' 个已发布切片'
 }
 async function loadChunks() {
   chunks.value=[]
@@ -132,7 +136,8 @@ onMounted(()=>run(refresh))
           <a href="#/chunks">检查切片</a><a href="#/versions">发布版本</a>
         </template>
         <template v-if="page==='retrieval'">
-          <p>仅检索本库已发布内容。按 BM25 与本地稀疏向量融合排序，展示前三条。</p>
+          <p>仅检索已发布切片，展示前三条。已配置本地语义模型时可持久化向量，未配置时使用 BM25 和稀疏向量。</p>
+          <button class="outline" @click="run(buildIndex)">构建本地语义索引</button>
           <form @submit.prevent="run(async()=>{hits=undefined;hits=await call('search',{query})})">
             <input v-model.trim="query" required maxlength="300" placeholder="输入检索问题" @input="hits=undefined" /><button>测试检索</button>
           </form>

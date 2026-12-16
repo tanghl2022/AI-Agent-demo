@@ -5,6 +5,9 @@ from pathlib import Path
 from threading import Lock
 from collections import OrderedDict
 import os
+import base64
+import struct
+import math
 
 
 class LocalVectors:
@@ -14,11 +17,27 @@ class LocalVectors:
         self.cache = OrderedDict()
         self.lock = Lock()
 
-    def search(self, documents, query, sparse):
+    def encode_document(self, chunks):
+        with self.lock:
+            matrix = self.encoder.encode([c["text"] for c in chunks], normalize_embeddings=True)
+        return [base64.b64encode(struct.pack(f"<{len(v)}f", *v)).decode("ascii") for v in matrix]
+
+    def search(self, documents, query, sparse, saved=None):
         # Only score the exact content Java authorized for this request.
         texts = [d.text for d in documents]
         keys = [sha256(t.encode()).digest() for t in texts]
         with self.lock:
+            if saved:
+                for key, blob in zip(keys, saved):
+                    if blob and key not in self.cache:
+                        size = self.encoder.get_sentence_embedding_dimension()
+                        data = base64.b64decode(blob, validate=True)
+                        if not size or len(data) != size * 4:
+                            raise ValueError("向量维度不匹配，需要重建索引")
+                        value = struct.unpack(f"<{size}f", data)
+                        if not all(math.isfinite(x) for x in value):
+                            raise ValueError("本地索引需要重建")
+                        self.cache[key] = value
             missing = {k: t for k, t in zip(keys, texts) if k not in self.cache}
             if missing:
                 vectors = self.encoder.encode(list(missing.values()), normalize_embeddings=True)
@@ -29,7 +48,8 @@ class LocalVectors:
             while len(self.cache) > 4096:
                 self.cache.popitem(last=False)
             vector = self.encoder.encode([query], normalize_embeddings=True)[0]
-        scores = [float(v @ vector) for v in matrix]
+        scores = [float(sum(x*y for x,y in zip(v,vector,strict=True))) if isinstance(v,tuple)
+                  else float(v @ vector) for v in matrix]
         order = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
         dense = [documents[i] for i in order[:20] if scores[i] >= .55]
         weights = {}
@@ -43,6 +63,15 @@ class LocalVectors:
                 values = self.reranker.predict([(query, d.text) for d in candidates])
             candidates = [d for _, d in sorted(zip(values, candidates), key=lambda pair: -float(pair[0]))]
         return candidates[:3]
+
+
+def encoder_id():
+    path = os.getenv("WMS_LOCAL_EMBEDDING")
+    if not path:
+        return ""
+    # Use immutable model directories or bump the revision when replacing weights.
+    identity = str(Path(path).resolve()) + "|" + os.getenv("WMS_EMBEDDING_REVISION", "1")
+    return sha256(identity.encode()).hexdigest()
 
 
 @lru_cache(maxsize=1)

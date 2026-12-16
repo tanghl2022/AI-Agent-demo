@@ -29,3 +29,10 @@ it('知识中心六页只向知识管理员开放，读者可访问历史会话'
   profile.permissions.push('admin:knowledge')
   expect(authorizedMenus(profile).map(m=>m.code)).toEqual(['history',...center])
 })
+
+it('调拨申请和独立复核按权限分别展示',()=>{
+  const menus=[{code:'transfers',permission:'transfer:request'},{code:'reviews',permission:'transfer:approve'},
+    {code:'activity',permission:'inventory:read'},{code:'classification',permission:'inventory:read'}]
+  expect(authorizedMenus({menus,permissions:['inventory:read','transfer:approve']} as Profile).map(x=>x.code))
+    .toEqual(['reviews','activity','classification'])
+})

@@ -4,7 +4,7 @@ from collections import OrderedDict
 from time import monotonic
 from wms_agent.identity import scoped, principal
 from .advice import advice_command
-from .health import health_command
+from .operations import operations_command
 from typing import Any
 from wms_agent.apps.warehouse.models.request_context import RequestContext
 
@@ -70,7 +70,7 @@ class AgentService:
                 return dict(intent="INVENTORY_HEALTH", status="CLARIFICATION_REQUIRED",
                             answer="请先指定物料或查询当前仓库的库存健康。")
             message = "跨仓调拨建议 " + previous[0]
-        health = await health_command(message, self.advice_reader, request_context, scope)
+        health = await operations_command(message, self.advice_reader, request_context, scope)
         if health is not None:
             if request_context and "health" in health:
                 rows = health["health"]["rows"]

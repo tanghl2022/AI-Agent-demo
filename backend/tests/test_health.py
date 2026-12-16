@@ -41,7 +41,7 @@ async def test_health(case):
     else:
         assert "health" not in result and "M1" not in result["answer"]
 
-@pytest.mark.parametrize("tool,path", [("wms_aging","aging"),("wms_shortage","shortage"),("wms_decisions","decisions")])
+@pytest.mark.parametrize("tool,path", [("wms_aging","aging"),("wms_shortage","shortage"),("wms_decisions","decisions"),("wms_activity","activity")])
 async def test_health_contract(tool,path):
     import httpx
     from test_advice import agent

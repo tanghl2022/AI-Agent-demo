@@ -4,6 +4,7 @@ services:
     environment:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
+      WMS_RAG_MODELS: ${WMS_RAG_MODELS:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       CHECKPOINT_DB_URI: ${CHECKPOINT_DB_URI:-}
       AUDIT_DB_URI: ${AUDIT_DB_URI:-}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AiSettings from './AiSettings.vue'
 import { computed, onMounted, ref } from 'vue'
 import { apiHeaders } from '../services/agent'
 import { system } from '../services/system'
@@ -106,7 +107,8 @@ onMounted(()=>refresh())
       </table>
     </template>
     <template v-if="page==='aistatus' && ai">
-      <h3>{{ ai.model }} · {{ ai.state }}</h3>
+      <AiSettings />
+      <h3>默认模型 · {{ ai.model }} · {{ ai.state }}</h3>
       <p>本地语义模型{{ ai.denseConfigured?'已配置，加载状态需实测':'未配置，使用稀疏检索' }}。连接测试将向现有模型发送一次固定短句。</p>
       <table><thead><tr><th>受管工具</th><th>所需权限</th><th>操作类型</th><th>MCP 注册状态</th></tr></thead>
         <tbody><tr v-for="tool in ai.tools" :key="tool.name"><td>{{ tool.name }}</td><td>{{ tool.permission }}</td>

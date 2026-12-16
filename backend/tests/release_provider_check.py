@@ -35,6 +35,8 @@ async def test_real_java(monkeypatch, tmp_path):
         result = await service.chat("c", "/replenish MAT001", request_context=ctx)
         assert "建议补货 300" in result["answer"] and "最大缺口 50" in result["answer"], result
 
+        activity = await service.chat("c","作业分析与库存健康", request_context=ctx)
+        assert activity["status"]=="SUCCESS" and len(activity["activity"])==4 and activity["health"]
         decisions = await service.advice_reader("wms_decisions", "W")
         assert decisions["success"] and decisions["data"]["tenant"] == "T"
         assert decisions["data"]["rows"][0]["offers"] == []

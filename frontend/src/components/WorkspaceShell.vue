@@ -131,7 +131,7 @@ onUnmounted(() => {
   <form v-else class="login" @submit.prevent="connect(false)">
     <h1>智能仓储工作台</h1>
     <template v-if="!external">
-      <p v-if="lab">临时管理库 · 仅模拟数据<br/>sandbox / admin / Demo-Admin-2026</p>
+      <p v-if="lab">临时管理库 · 仅模拟数据<br/>sandbox / admin / Demo-Admin-2026<br/>调拨复核 · sandbox / checker / Demo-Check-2026</p>
       <label>租户编码<input v-model.trim="tenant" required maxlength="64" /></label>
       <label>用户账号<input v-model.trim="username" required maxlength="64" autocomplete="username" /></label>
       <label>密码<input v-model="password" type="password" required maxlength="128" autocomplete="current-password" /></label>

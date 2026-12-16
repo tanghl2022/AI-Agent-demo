@@ -35,7 +35,8 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
             await publisher.publish(AgentEventType.DONE, node="agent_main", status=result.get("status"),
                 workflow_instance_id=result.get("workflow_instance_id"),
                 data={"answer": result.get("answer", ""), "intent": result.get("intent"),
-                      "errorCode": result.get("error_code")})
+                      "errorCode": result.get("error_code"),
+                      **({"activity": result["activity"]} if result.get("activity") else {})})
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -72,6 +73,25 @@ async def capabilities(body: AgentStreamRequest, service: AgentService = Depends
     return await service.capabilities(body.message == "probe")
 
 
+@router.post("/ai-settings")
+async def ai_settings(request: Request, body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
+                      request_context: RequestContext | None = Depends(get_request_context)):
+    from wms_agent.identity import allowed
+    if not request_context or not allowed("admin:ai"):
+        raise HTTPException(403)
+    payload = (await request.json()).get("payload", {})
+    if not isinstance(payload, dict):
+        raise HTTPException(400)
+    try:
+        return await service.rag.administer(body.message, payload)
+    except PermissionError:
+        raise HTTPException(403)
+    except ValueError:
+        raise HTTPException(400, "请核对模型白名单、提示词长度和评估样例")
+    except Exception:
+        raise HTTPException(503, "配置服务暂不可用")
+
+
 @router.post("/kb")
 async def knowledge(request: Request, body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
                     request_context: RequestContext | None = Depends(get_request_context)):
@@ -82,9 +102,11 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
     data = await request.json()
     action, payload = data.get("action"), data.get("payload", {})
     if action not in ("bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
-                      "publish", "withdraw", "edit", "search") or not isinstance(payload, dict):
+                      "publish", "withdraw", "edit", "search", "build-index") or not isinstance(payload, dict):
         raise HTTPException(400)
     try:
+        if action == "build-index":
+            return await service.rag.build_index(payload.get("base"))
         if action == "upload":
             payload = await asyncio.to_thread(ingest, payload)
         if action == "search":
@@ -101,5 +123,5 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
 @router.post("/health")
 async def inventory_health(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
                            request_context: RequestContext | None = Depends(get_request_context)):
-    return await service.chat(conversation_id=body.conversation_id, message="跨仓调拨建议" if body.message == "跨仓调拨建议" else "库存健康",
+    return await service.chat(conversation_id=body.conversation_id, message=body.message if body.message in ("跨仓调拨建议","作业分析","ABC分类") else "库存健康",
                               request_context=request_context)

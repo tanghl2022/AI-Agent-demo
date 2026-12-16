@@ -3,6 +3,7 @@
     <HealthPanel v-if="['home','report','alerts','slow','supply'].includes(page)"
       :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
       :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
+    <BusinessPanel v-if="['activity','classification','transfers','reviews'].includes(page)" :page="page" :key="page" :user="profile.user" />
     <OperationsPanel v-if="['decisions','inbox','trends','aistatus'].includes(page)" :key="page" :page="page" :user="profile.user" />
     <ApprovalPanel v-if="page==='approval' || page==='request'" :key="page" :approve="page==='approval'" />
     <section v-if="page==='request' && codes.includes('chat')" class="module">
@@ -150,6 +151,9 @@
             >
               查询 MAT001 的库存
             </button>
+            <button class="example-button" @click="fillExample('近30天综合运营诊断')">
+              近30天综合运营诊断
+            </button>
             <button class="example-button" @click="fillExample('分析库存健康并结合制度给出跨仓调拨建议')">
               库存健康与跨仓调拨建议
             </button>
@@ -229,6 +233,16 @@
                 Agent 正在处理...
               </div>
 
+              <div v-if="message.activity?.length" class="activity-chart">
+                <b>超期行数 / 总行数</b>
+                <div v-for="r in message.activity" :key="r.kind">
+                  {{ taskNames[r.kind] }} <progress :value="r.late" :max="r.lines" /> {{ r.late }}/{{ r.lines }}
+                </div>
+              </div>
+              <div v-if="message.content && !message.streaming" class="message-actions">
+                <button @click="copyMessage(message)">{{ copyState.id===message.id?copyState.text:'复制' }}</button>
+                <button v-if="message.role==='user'" :disabled="loading || !!input.trim()" @click="fillExample(message.content)">重新编辑</button>
+              </div>
             </div>
 
           </article>
@@ -256,7 +270,8 @@
               Ctrl + Enter 发送
             </div>
 
-            <button
+            <button v-if="loading" class="secondary-button" @click="activeRequest?.abort()">停止接收</button>
+            <button v-else
                 class="primary-button"
                 :disabled="
                 loading ||
@@ -350,9 +365,8 @@
 
 <script setup lang="ts">
 
-import {
-  ref
-} from 'vue'
+import { reactive, ref } from 'vue'
+import BusinessPanel from './components/BusinessPanel.vue'
 
 import { system } from './services/system'
 import { conversations, searchHistory, type Conversation, type Turn } from './utils/history'
@@ -399,6 +413,15 @@ import {
  * 对话消息。
  */
 const messages = ref<ChatMessage[]>([])
+const activeRequest=ref<AbortController>()
+const taskNames:Record<string,string>={inbound:'入库',outbound:'出库',purchase:'采购',counting:'盘点'}
+const copyState=ref({id:'',text:''})
+async function copyMessage(message:ChatMessage) {
+  try {
+    await navigator.clipboard.writeText(message.content)
+    copyState.value={id:message.id,text:'已复制'}
+  } catch { copyState.value={id:message.id,text:'请手动复制'} }
+}
 
 
 /**
@@ -832,6 +855,7 @@ function handleAgentEvent(
 
       const data =
           event.data as DoneEventData
+      assistant.activity=data.activity
 
 
       assistant.streaming = false
@@ -954,6 +978,7 @@ async function restoreHistory() {
 const history = ref<Conversation[]>([])
 function resetWorkspace() {
   generation++
+  activeRequest.value?.abort()
   persistent.value = false
   historyStatus.value = historyQuery.value = chatSearch.value = ''
   loading.value = false
@@ -1050,7 +1075,7 @@ async function send(): Promise<void> {
    *
    * Agent 正在处理...
    */
-  const assistantMessage: ChatMessage = {
+  const assistantMessage = reactive<ChatMessage>({
 
     id: createMessageId(),
 
@@ -1061,7 +1086,7 @@ async function send(): Promise<void> {
     status: '正在连接 Agent...',
 
     streaming: true
-  }
+  })
 
 
   /**
@@ -1090,6 +1115,8 @@ async function send(): Promise<void> {
   currentWorkflowInstanceId.value = null
 
 
+  const controller = new AbortController()
+  activeRequest.value = controller
   loading.value = true
 
 
@@ -1116,7 +1143,7 @@ async function send(): Promise<void> {
               event,
               assistantMessage
           )
-        }
+        }, controller.signal
     )
 
 
@@ -1125,6 +1152,11 @@ async function send(): Promise<void> {
     assistantMessage.streaming =
         false
 
+    if (controller.signal.aborted) {
+      assistantMessage.status='已停止接收'
+      assistantMessage.content+='\n已停止接收，已提交的业务操作请在审批记录中核对。'
+      return
+    }
     assistantMessage.status =
         '请求失败'
 
@@ -1136,6 +1168,7 @@ async function send(): Promise<void> {
 
   } finally {
     if (origin !== generation) return
+    activeRequest.value = undefined
     const id = conversationId.value
     history.value = [{id, rows:[...messages.value], time:new Date().toLocaleString()},
       ...history.value.filter(item => item.id !== id)].slice(0,30)
@@ -1162,6 +1195,10 @@ async function send(): Promise<void> {
 .module { background:white;padding:24px;border-radius:12px;border:1px solid #eee9e3 }
 .module input { padding:10px;border:1px solid #ddd;border-radius:7px;margin-right:10px;max-width:100% }
 .grant { display:flex;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid #eee }
+.activity-chart { padding:12px 0;line-height:2 }
+.activity-chart progress { margin:0 10px;accent-color:#e16d24;max-width:45% }
+.message-actions { display:flex;gap:8px;margin-top:10px }
+.message-actions button { background:transparent;border:1px solid currentColor;border-radius:6px;color:inherit;font-size:12px;cursor:pointer;padding:4px 8px }
 .app-page {
   min-height: 650px;
   height: calc(100vh - 165px);

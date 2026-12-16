@@ -1,0 +1,26 @@
+name: wms-synthetic-lab
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: wms_synthetic
+      MYSQL_USER: wms_lab
+      MYSQL_PASSWORD: ${LAB_DB_PASSWORD:?set a dedicated lab password}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    command: ["--character-set-server=utf8mb4","--collation-server=utf8mb4_bin"]
+    ports:
+      - "127.0.0.1:13316:3306"
+    volumes:
+      - mysql-lab:/var/lib/mysql
+      - ../wms-service/src/main/resources/db/release/V6_fresh.sql:/docker-entrypoint-initdb.d/06.sql:ro
+      - ../wms-service/src/main/resources/db/release/V7_admin.sql:/docker-entrypoint-initdb.d/07.sql:ro
+      - ../wms-service/src/main/resources/db/release/V8_knowledge.sql:/docker-entrypoint-initdb.d/08.sql:ro
+      - ../wms-service/src/main/resources/db/release/V9_health.sql:/docker-entrypoint-initdb.d/09.sql:ro
+      - ../wms-service/src/main/resources/db/release/V10_history.sql:/docker-entrypoint-initdb.d/10.sql:ro
+      - ../wms-service/src/main/resources/db/release/V11_knowledge_access.sql:/docker-entrypoint-initdb.d/11.sql:ro
+      - ../wms-service/src/main/resources/db/release/V14_operations.sql:/docker-entrypoint-initdb.d/14.sql:ro
+      - ../wms-service/src/main/resources/db/release/V19_ai.sql:/docker-entrypoint-initdb.d/19.sql:ro
+      - ../wms-service/src/main/resources/db/release/V24_business.sql:/docker-entrypoint-initdb.d/24.sql:ro
+      - ./scripts/mysql-synthetic.sql:/docker-entrypoint-initdb.d/90.sql:ro
+volumes:
+  mysql-lab:

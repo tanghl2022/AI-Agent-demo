@@ -48,7 +48,10 @@ $scopes = if ($Verify) { 'T-W' } else { 'lab-demo','sandbox-A','sandbox-B' }
 foreach ($scope in $scopes) {
     $t,$w = $scope.Split('-')
     $items = $sample.items
-    if ($w -eq 'B') { $items = @($sample.items[1]) }
+    if ($w -eq 'B') {
+        $items = @(@{code='MAT002';available=5;outbound30=0;outboundCost30=0;stockValueSum30=60000;demand30=0;
+            lots=@(@{ageDays=100;quantity=100;unitCost=20});receipts=@()})
+    }
     @{tenant=$t;warehouse=$w;day=(Get-Date -Format 'yyyy-MM-dd');version=$sample.version;items=$items} |
         ConvertTo-Json -Depth 10 | Set-Content "$build/$scope.json" -Encoding ascii
 }

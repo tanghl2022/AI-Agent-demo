@@ -38,6 +38,10 @@ class Plan(BaseModel, strict=True):
     gap: Count
     offers: list[Offer]
     remaining: Count
+    cost30: Amount | None = None
+    category: Literal["A","B","C","N"] | None = None
+    safety: Count | None = None
+    safetyGap: Count | None = None
 
 
 class Risk(BaseModel, strict=True):
@@ -71,7 +75,7 @@ ACTIONS = {
 
 
 async def health_command(message, read, context, scope):
-    decision = bool(re.search("跨仓调拨建议|跨仓调剂|跨仓调拨分析|智能补货|跨仓调拨", message))
+    decision = bool(re.search("跨仓调拨建议|跨仓调剂|跨仓调拨分析|智能补货|跨仓调拨|ABC分类|安全库存|库存成本", message, re.I))
     if not decision and not re.search("库存健康|呆滞|库龄|库存周转|缺货预测|库存预警|可能缺货", message):
         return None
     failed = {"intent": "INVENTORY_HEALTH", "status": "FAILED"}
@@ -95,6 +99,7 @@ async def health_command(message, read, context, scope):
         text = re.sub(r"(?<![零一二三四五六七八九十0-9])(?:一|1)号仓", "", text)
     text = re.sub(r"(?<![A-Za-z0-9_-])" + re.escape(warehouse) + r"(?![A-Za-z0-9_-])", "", text)
     if decision:
+        text = re.sub("ABC分类", "", text, flags=re.I)
         text = re.sub("跨仓调拨建议|跨仓调剂|跨仓调拨分析|跨仓调拨", "", text)
         if re.search("执行|确认|提交|创建|发起|下发|审批", text):
             return {**failed, "status": "CLARIFICATION_REQUIRED", "answer": "当前仅提供跨仓调拨测算，不执行调拨。"}
@@ -117,6 +122,8 @@ async def health_command(message, read, context, scope):
     plans = {}
     unavailable = []
     plan_failed = False
+    if "综合运营诊断" in message and any(r.firstDay for r in risks):
+        decision = True
     if decision:
         try:
             extra = await read("wms_decisions", warehouse)
@@ -125,6 +132,7 @@ async def health_command(message, read, context, scope):
                 raise ValueError()
             for p in items:
                 if (p.gap != by_code[p.code].peakGap or sum(x.quantity for x in p.offers)+p.remaining != p.gap
+                        or len({x.warehouse for x in p.offers}) != len(p.offers)
                         or any(x.warehouse == warehouse for x in p.offers)):
                     raise ValueError()
             unavailable = extra["data"]["unavailable"]
@@ -178,6 +186,10 @@ async def health_command(message, read, context, scope):
         for row in rows:
             plan = plans[row["code"]]
             row["plan"] = plan.model_dump()
+            if plan.category and re.search("ABC分类|安全库存|库存成本", message, re.I):
+                floor = "未配置" if plan.safety is None else f"{plan.safety}件，低于安全线 {plan.safetyGap}件"
+                category = "无成本基数" if plan.category == "N" else plan.category
+                lines.append(f"{plan.code} {category} 类，库存金额 {plan.value:.2f} 元，安全库存{floor}。")
             if plan.gap:
                 offers = "、".join(f"{o.warehouse}仓 {o.quantity}件" for o in plan.offers)
                 lines.append(f"{plan.code} 调剂候选 {offers or '无'}，剩余需补 {plan.remaining}件。")

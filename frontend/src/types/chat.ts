@@ -14,7 +14,9 @@ export type ChatRole =
  * Agent 执行轨迹已经独立到右侧，
  * 所以这里不再保存 executions。
  */
+export type ActivityRow = {kind:string; lines:number;late:number;pending:number;differences:number}
 export interface ChatMessage {
+  activity?: ActivityRow[]
 
   /**
    * 前端消息唯一 ID。

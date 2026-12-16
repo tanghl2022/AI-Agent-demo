@@ -518,6 +518,7 @@ export interface SystemFailedEventData {
  * done 是当前一次 Agent 请求的最终事件。
  */
 export interface DoneEventData {
+  activity?: import('./chat').ActivityRow[]
 
   /**
    * Agent 最终回答。

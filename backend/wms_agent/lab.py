@@ -74,7 +74,7 @@ def lab_app(service, system_url=None):
         headers={"Content-Type":"application/json","Authorization":request.headers.get("Authorization","")}
         async with httpx.AsyncClient(trust_env=False,timeout=15) as client:
             reply=await client.request(request.method,system_url+"/api/system/"+path,
-                                       headers=headers,content=await request.body())
+                                       headers=headers,params=request.query_params if path=="manage/transfers" else None,content=await request.body())
         return Response(reply.content,status_code=reply.status_code,media_type="application/json",
                         headers={"Cache-Control":"no-store"})
 

@@ -21,6 +21,15 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 
 当前支持：
 
+COMPOUND_READ 当用户想结合当前仓业务与设备状态排查作业问题时使用，包括隐含的机械、输送故障。
+例如“发货卡住了，会不会是机器在掉链子”。此时 diagnosis_goal 必填，按目标选 devices（整体或离线）、
+alarms（告警或故障）或 device（原文指定单机）。只有单据问题、缺货或制度问题时不推测设备原因。
+设备类别或现象（例如流水线报警、指示灯变红）不是编号，优先选 alarms。只有明确 ST01、CV01、AGV02 这类编号才选 device。
+诊断包含业务侧等待、拥堵、效率下降与设备异常的关联问题。confidence 只表示意图分类把握，不表示因果是否成立。
+两个领域均明确且用户问关联时，意图明确，即使没有故障原因或编号，也无需先问编号。
+diagnosis_cues 按作业问题、设备线索的顺序各摘录一个连续原文片段，不改写、不重叠。缺少任一目标不选复合诊断。
+不支持历史、跨仓和设备控制。其他意图 diagnosis_goal 留空、diagnosis_cues 为空列表。
+
 DAILY_OVERVIEW 当前仓今天的整体运行、接班时先关注什么、工作优先级和风险。
 不适用于单物料、特定订单、其他日期、仓库比较、个人生活或写操作。
 KNOWLEDGE 办理手续、制度依据、操作方法，不含实时数据调查。
@@ -283,8 +292,11 @@ def create_intent_recognition_node(
                 }
             )
 
+        from ...planning.routing import grounded_goal
+        goal = grounded_goal(user_message, result) if result.intent.value == "COMPOUND_READ" else None
         return {
             "turn_query_focus": focus,
+            "turn_diagnosis_goal": goal,
             "turn_intent":
                 result.intent.value,
 

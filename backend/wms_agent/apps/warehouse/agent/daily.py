@@ -27,7 +27,7 @@ def matches(text):
     return bool((today and warehouse and overview) or priority)
 
 
-async def overview(reader, warehouse, permissions, *, signals=None):
+async def overview(reader, warehouse, permissions, *, signals=None, facts=None):
     today = date.today().isoformat()
     day = {"from":today, "to":today}
     checks = [
@@ -55,6 +55,8 @@ async def overview(reader, warehouse, permissions, *, signals=None):
     results = await asyncio.gather(*(check(*c) for c in checks),return_exceptions=True)
     values = {c[0]:r for c,r in zip(checks,results) if isinstance(r,tuple)}
     missing = [c[0] for c in checks if c[0] not in values]
+    if facts is not None:
+        facts.update({name: value[0] for name, value in values.items()})
     if not values:
         return dict(intent="OPERATIONS",status="FAILED",answer="今日作业数据暂不可用，请检查仓库授权和数据同步。")
     lines = [f"**{warehouse} · {today} 仓库运行概览**","今日业务日记录（按单据物料行统计）"]

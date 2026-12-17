@@ -1,4 +1,8 @@
-# WMS AI Agent 新窗口交接（V63）
+# WMS AI Agent 新窗口交接（V64）
+
+先读 AGENTS.md、architecture/BASELINE.md、[V64 交付](deliveries/D-064/README.md) 和 [源码导航](backend/wms_agent/README.md)。设备与运营联合诊断已启用，VCS 仍为可选演练，禁止现场归因。无新增 SQL。模型在明确预算内选择补查。
+
+## V63 交接存档
 
 V63 按职责整理 Agent 源码。先读 AGENTS.md 第 11 节、architecture/BASELINE.md、[源码导航](backend/wms_agent/README.md) 和 [交付说明](deliveries/D-063/README.md)。对外接口、启动命令和数据库不变。早期交接记录的文件路径以新导航为准。
 

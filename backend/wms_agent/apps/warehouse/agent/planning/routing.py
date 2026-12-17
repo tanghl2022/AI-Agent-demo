@@ -3,6 +3,7 @@ import re
 from ..devices import CONTROL, IDENTIFIER
 from ..order_inquiry import MATERIAL
 from .contracts import VCS
+from ...models.diagnosis import CUE_COUNT, MAX_CUE_LENGTH, MIN_DIAGNOSIS_CONFIDENCE
 
 
 TODAY = re.compile("今天|今日|本日|当天")
@@ -10,6 +11,32 @@ WAREHOUSE = re.compile("仓库|本仓|全仓|仓储|库房|当前仓")
 EQUIPMENT = re.compile("设备|堆垛机|输送线|传送带|活动告警|AGV|VCS|PLC", re.I)
 IMPACT = re.compile("影响|导致|造成|拖慢|拖累|关联|原因|效率|为什么|是否有关")
 JOIN = re.compile("顺便|同时|并且|另外|以及|再查|再看|还想|一起|[？?。；;，,]")
+
+
+def grounded_goal(text, result):
+    """模型必须给出两个独立原文片段。片段只用于核对，绝不作为工具参数。"""
+    cues = result.diagnosis_cues
+    if result.confidence < MIN_DIAGNOSIS_CONFIDENCE or not result.diagnosis_goal or len(cues) != CUE_COUNT:
+        return None
+    first, second = (cue.strip() for cue in cues)
+    if not all(2 <= len(cue) <= MAX_CUE_LENGTH and cue in text for cue in (first, second)):
+        return None
+    if first in second or second in first:
+        return None
+    if not (text.index(first) + len(first) <= text.index(second)
+            or text.index(second) + len(second) <= text.index(first)):
+        return None
+    # 设备类别不是单机编号，禁止由模型补造 ID。
+    if result.diagnosis_goal == "device" and not IDENTIFIER.search(text):
+        return None
+    return result.diagnosis_goal.value
+
+
+def semantic_candidate(text):
+    """仅把有歧义的业务请求交给语义分类，不在这里推断目标或发起查询。"""
+    return bool(re.search("发货|出货|出库|发运|入库|收货|作业|吞吐", text)
+                and re.search("机器|机台|硬件|自动化|流水线|输送|传送|堵点|卡在哪", text)
+                and not re.search("制度|流程|操作方法|知识库|/rag", text))
 
 
 def compound(text):
@@ -43,7 +70,7 @@ def order_filter(text, key):
     return " " + flag[0] if flag else ""
 
 
-def candidates(text, access):
+def candidates(text, access, semantic_goal=None):
     choices, required, notes = [], [], []
     codes = set(MATERIAL.findall(text))
     ids = set(IDENTIFIER.findall(text.upper()))
@@ -52,11 +79,18 @@ def candidates(text, access):
     if re.search(r"[0-9]|(?<![a-zA-Z])(?:OUT|IN|CK|PO|MV)-", unbound, re.I):
         return [], [], ["存在无法安全绑定的单号、日期或数量，请分开查询。"]
     if len(text) > 1200 or re.search(
-            r"跨仓|各仓|所有仓|全部仓|其他仓|全公司|每个仓|号仓|WH[0-9]|昨天|昨日|前天|明天|上周|本周|月|季度|去年|最近|过去|近.{1,3}天|\d{4}[-年]",text,re.I):
+            r"历史|上次|前日|昨日|明日|上季度|跨仓|各仓|所有仓|全部仓|其他仓|全公司|每个仓|号仓|WH[0-9]|昨天|昨日|前天|明天|上周|本周|月|季度|去年|最近|过去|近.{1,3}天|\d{4}[-年]",text,re.I):
         return [], [], ["请限定当前仓、今日业务或当前状态，其他日期和跨仓查询请分开提出。"]
     if CONTROL.search(text) or re.search("释放|冻结|解冻|扣减|过账|提交|审批|移库|确认出库|调整库存|发起调拨",text):
         return [], [], ["复合分析只读，不发送设备指令或办理库存操作。请单独说明查询目标。"]
-    if TODAY.search(text) and WAREHOUSE.search(text) and re.search("概览|运行|整体|情况|风险|怎么样|运营", text):
+    if semantic_goal:
+        if (codes or len(ids) > 1 or bool(ids) != (semantic_goal == "device")
+                or semantic_goal not in VCS
+                or re.search("比较|制度|流程|知识库|/rag|操作方法", text)):
+            return [], [], ["请确认是否需要核查当前仓今日作业与演练设备状态。"]
+        required.append("warehouse")
+        has_devices = True
+    elif TODAY.search(text) and WAREHOUSE.search(text) and re.search("概览|运行|整体|情况|风险|怎么样|运营", text):
         required.append("warehouse")
     elif has_devices and re.search("效率|延误|延迟|影响|拖慢", text) and re.search("出库|发货|入库|收货",text):
         choices.append("warehouse")
@@ -79,7 +113,10 @@ def candidates(text, access):
         elif ids:
             required.append("device")
         else:
-            choices.extend(["devices","alarms"])
+            if semantic_goal:
+                required.append(semantic_goal)
+            else:
+                choices.extend(["devices","alarms"])
     if not access.documents and any(t in choices+required for t in ("warehouse","receipts","shipments","holds")):
         notes.append("当前未启用仓库单据查询。")
         choices = [k for k in choices if k!="warehouse"]

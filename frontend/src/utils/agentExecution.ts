@@ -304,7 +304,7 @@ function handleToolStart(
 
     type: 'TOOL',
 
-    title: getToolTitle(data.toolName),
+    title: data.specialist ? data.specialist + " · " + data.toolName : getToolTitle(data.toolName),
 
     status: 'RUNNING',
 
@@ -361,12 +361,9 @@ function handleToolEnd(
 
       type: 'TOOL',
 
-      title: getToolTitle(data.toolName),
+      title: data.specialist ? data.specialist + " · " + data.toolName : getToolTitle(data.toolName),
 
-      status:
-          data.success === false
-              ? 'FAILED'
-              : 'SUCCESS',
+      status: event.status === 'PARTIAL' ? 'PARTIAL' : data.success === false ? 'FAILED' : 'SUCCESS',
 
       description:
           data.summary ||
@@ -392,10 +389,7 @@ function handleToolEnd(
   }
 
 
-  item.status =
-      data.success === false
-          ? 'FAILED'
-          : 'SUCCESS'
+  item.status = event.status === 'PARTIAL' ? 'PARTIAL' : data.success === false ? 'FAILED' : 'SUCCESS'
 
   item.endTime = event.timestamp
 
@@ -410,7 +404,7 @@ function handleToolEnd(
 
   item.description =
       data.summary ||
-      buildToolEndDescription(data)
+      (event.status === 'PARTIAL' ? '部分证据已返回，缺失项未按零计入' : buildToolEndDescription(data))
 
   item.rawData = event.data
 }

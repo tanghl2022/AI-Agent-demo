@@ -89,3 +89,13 @@ test.each(['CLARIFICATION_REQUIRED','WAITING_APPROVAL','SUCCESS','FAILED'])('保
   applyAgentEvent(items,{...envelope('done',1,{}),status})
   expect(items[0].status).toBe(status)
 })
+
+test('专业任务显示分工，部分返回不标记为失败',()=>{
+  const items: AgentExecutionItem[]=[]
+  const task={toolName:'今日仓库概览',specialist:'仓库运营'}
+  applyAgentEvent(items,envelope('tool_start',1,task))
+  applyAgentEvent(items,{...envelope('tool_end',2,{...task,success:false}),status:'PARTIAL'})
+  expect(items).toHaveLength(1)
+  expect(items[0].title).toBe('仓库运营 · 今日仓库概览')
+  expect(items[0].status).toBe('PARTIAL')
+})

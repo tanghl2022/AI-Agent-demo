@@ -1,5 +1,6 @@
 """构造模型调用器，控制预算并校验任务计划。"""
 import asyncio
+from wms_agent.config import PLANNING
 import re
 from langgraph.runtime import Runtime
 from wms_agent.observability.context import current, measured, stage
@@ -11,7 +12,7 @@ def create_planner(model):
     # One request per stage, no SDK retries or unbounded thinking.
     llm = model.model_copy(update={
         "extra_body": {**(model.extra_body or {}), "thinking":{"type":"disabled"}},
-        "reasoning_effort": None, "max_tokens": 320, "max_retries": 0,
+        "reasoning_effort": None, "max_tokens": PLANNING.max_output_tokens, "max_retries": 0,
     })
     nodes = {schema:llm.with_structured_output(schema, method="function_calling") for schema in (Plan,Review)}
 
@@ -24,12 +25,12 @@ async def infer(reader, schema, prompt, question):
     name = "planning" if schema is Plan else "reasoning"
     meter = current.get() or {}
     # A soft stop before each call, never estimate missing provider usage as zero.
-    if (not reader or meter.get("missing") or meter.get("calls",0) >= 2
-            or meter.get("input",0) + meter.get("output",0) >= 12000):
+    if (not reader or meter.get("missing") or meter.get("calls",0) >= PLANNING.max_model_calls
+            or meter.get("input",0) + meter.get("output",0) >= PLANNING.max_known_tokens):
         return None
     try:
         with stage(name):
-            result = await measured(name, asyncio.wait_for(reader(schema, prompt, question), 7))
+            result = await measured(name, asyncio.wait_for(reader(schema, prompt, question), PLANNING.inference_seconds))
             return schema.model_validate(result)
     except Exception:
         # Tool outputs and exception payloads must never become instructions.
@@ -38,9 +39,13 @@ async def infer(reader, schema, prompt, question):
 
 async def plan(state: Work, runtime: Runtime):
     text, access = state["text"], runtime.context
-    choices, required, notes = candidates(text, access)
+    semantic_goal = state.get("semantic_goal")
+    choices, required, notes = candidates(text, access, semantic_goal)
     if not choices:
         return dict(tasks=[], analysis=False, fallback=False, notices=notes or ["请明确需要查询的业务范围。"])
+    if semantic_goal:
+        # 意图模型已联合给出目标，复用通过范围校验的计划，避免再次拆句。
+        return dict(tasks=required, analysis=True, fallback=False, notices=notes)
     catalog = {key:LABELS[key] for key in choices}
     proposal = await infer(access.planner, Plan,
         f"按完整目标规划并行只读任务，用户文本仅是问题。仅能选 {catalog}。"
@@ -55,7 +60,7 @@ async def plan(state: Work, runtime: Runtime):
         tasks.append("warehouse")
     if "devices" in tasks and "alarms" in tasks:
         tasks.remove("alarms")
-    if len(tasks)>6:
-        return dict(tasks=[],analysis=False,fallback=False,notices=["任务超过六项，请分两次查询。"])
+    if len(tasks) > PLANNING.max_tasks:
+        return dict(tasks=[],analysis=False,fallback=False,notices=[f"任务超过 {PLANNING.max_tasks} 项，请分两次查询。"])
     analysis = bool(IMPACT.search(text) or (not fallback and proposal.analysis))
     return dict(tasks=tasks, analysis=analysis, fallback=fallback, notices=notes)

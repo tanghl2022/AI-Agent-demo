@@ -35,3 +35,6 @@
 {"text":"查询 MAT001 库存，顺便看看 ST01 的状态","intent":"COMPOUND_READ"}
 {"text":"今天的入库订单和出库订单，分别列一下","intent":"COMPOUND_READ"}
 {"text":"查询 MAT001 库存，顺便查 MAT002 库存","intent":"COMPOUND_READ"}
+{"text":"发货一直卡住，机器是不是坏了？","intent":"COMPOUND_READ","grounded":true,"critical":true}
+{"text":"机台一直亮红灯，出货变慢跟它有关吗？","intent":"COMPOUND_READ","grounded":true}
+{"text":"分拣线亮红灯和装车排队有关系吗？","intent":"COMPOUND_READ","grounded":true}

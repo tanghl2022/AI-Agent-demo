@@ -300,6 +300,7 @@ export interface RouteEventData {
  * tool_start 的 data。
  */
 export interface ToolStartEventData {
+  specialist?: string
   toolCallId?: string
 
   /**
@@ -329,6 +330,7 @@ export interface ToolStartEventData {
  * tool_end 的 data。
  */
 export interface ToolEndEventData {
+  specialist?: string
   toolCallId?: string
 
   toolName?: string

@@ -4,6 +4,8 @@ from langgraph.runtime import Runtime
 from wms_agent.security.context import principal
 from ..events.event_context import get_event_publisher
 from ..events.event_types import AgentEventType
+from wms_agent.config import PLANNING
+from ...models.diagnosis import specialist_for
 from .contracts import LABELS, Work
 from .handlers import create_handlers
 
@@ -12,7 +14,7 @@ async def collect(state: Work, runtime: Runtime):
     text, access, who = state["text"], runtime.context, principal.get()
     tasks = state["tasks"]
     signals = []
-    gate = asyncio.Semaphore(5)
+    gate = asyncio.Semaphore(PLANNING.max_parallel)
     pending = {}
 
     async def fetch(kind, filters):
@@ -31,11 +33,13 @@ async def collect(state: Work, runtime: Runtime):
         publisher = get_event_publisher()
         async def emit(event, status):
             if publisher:
-                await publisher.publish(event,node="investigation",status=status,
-                    data={"toolName":LABELS[key],"success":status=="SUCCESS"})
+                owner = specialist_for(key)
+                await publisher.publish(event, node="investigation", status=status,
+                    data={"toolName": LABELS[key], "success": status == "SUCCESS",
+                          **({"specialist": owner} if owner else {})})
         await emit(AgentEventType.TOOL_START,"RUNNING")
         try:
-            result = await asyncio.wait_for(handlers[key](), 14)
+            result = await asyncio.wait_for(handlers[key](), PLANNING.task_seconds)
             if not result.get("answer"):
                 raise ValueError
         except Exception:

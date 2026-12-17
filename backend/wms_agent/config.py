@@ -8,6 +8,21 @@ from wms_agent.integrations.mcp.config import McpSettings
 
 
 @dataclass(frozen=True, slots=True)
+class PlanningLimits:
+    """复合规划与诊断共享同一请求预算，包含条件补查。"""
+    max_tasks: int = 6
+    max_parallel: int = 5
+    task_seconds: int = 14
+    inference_seconds: int = 7
+    max_model_calls: int = 2
+    max_known_tokens: int = 12000
+    max_output_tokens: int = 320
+
+
+PLANNING = PlanningLimits()
+
+
+@dataclass(frozen=True, slots=True)
 class Settings:
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = field(default="", repr=False)

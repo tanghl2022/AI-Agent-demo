@@ -5,9 +5,11 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 from wms_agent.security.context import principal
-from .devices import answer_devices, device_question
+from .devices import device_question
+from ..subagents.device_analysis.agent import DeviceAnalysisSubAgent
+from ..subagents.warehouse_operation.agent import WarehouseOperationSubAgent
 from .inventory_records import answer_records
-from .daily import overview, supported_scope
+from .daily import supported_scope
 from .documents import WRITE, analyze
 from .order_inquiry import MATERIAL
 
@@ -44,14 +46,19 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
         return clarify("请登录并选择当前仓库。")
     if intent == "COMPOUND_READ":
         from .planning import compound, workflow
+        goal = None
         if not compound(text):
-            return clarify("请分别说明需要查询的业务对象和范围。")
-        result = await workflow.ainvoke({"text":text}, context=access)
+            goal = state.get("turn_diagnosis_goal")
+            if not goal:
+                return clarify("请确认是否需要同时核查今日仓库作业和演练设备。")
+        result = await workflow.ainvoke({"text": text, "semantic_goal": goal}, context=access)
         return dict(**reset, status=result["status"], answer=result["answer"])
     if intent == "VCS_DEMO":
         if not device_question(text):
             return clarify("请说明需要查看的演练设备。")
-        return {**reset, **await answer_devices(text, access.devices)}
+        result = await DeviceAnalysisSubAgent(access.devices).analyze(text)
+        result.pop("evidence", None)
+        return {**reset, **result}
     if intent == "INVENTORY_RECORDS":
         if not who.get("_session") or not access.records:
             return clarify("请使用已授权的仓库会话查询库存记录。")
@@ -68,7 +75,9 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
     if intent == "DAILY_OVERVIEW":
         if not supported_scope(text) or WRITE.search(text):
             return clarify("概览仅支持当前仓今日运行情况。请单独说明查询范围或业务问题。")
-        result = await overview(access.documents, who["warehouse"], who.get("permissions", ()))
+        specialist = WarehouseOperationSubAgent(access.documents, who["warehouse"], tuple(who.get("permissions", ())))
+        result = await specialist.analyze()
+        result.pop("evidence", None)
         return {**reset, **result}
     if WRITE.search(text) or re.search(
             "释放|冻结|过账|扣减|执行|跨仓|各仓|全部仓|明天|昨日|本月|上月|其他仓|多仓|每个仓|上季度|去年|前天|最近", text):

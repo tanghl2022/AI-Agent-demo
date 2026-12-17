@@ -1,5 +1,7 @@
 """只读任务白名单、结构化模型契约和图状态。"""
 from typing import Literal, TypedDict
+from wms_agent.config import PLANNING
+from ...models.diagnosis import DeviceGoal, FollowUp
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -7,7 +9,7 @@ Capability = Literal["warehouse","stock","locations","receipts","shipments","hol
 LABELS = {"warehouse":"今日仓库概览", "stock":"物料库存", "locations":"物料库位",
           "receipts":"今日入库订单", "shipments":"今日出库订单", "holds":"物料预占明细",
           "devices":"演练设备概览", "alarms":"演练活动告警", "device":"演练单机状态"}
-VCS = {"devices","alarms","device"}
+VCS = frozenset(DeviceGoal)
 CHECKS = {
     "timeline":"核对真实设备故障起止时间与订单等待时段是否重叠。",
     "tasks":"通过出库单号、搬运任务号和设备编号核对受影响的订单。",
@@ -20,11 +22,12 @@ CHECKS = {
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    tasks: list[Capability] = Field(min_length=1, max_length=6)
+    tasks: list[Capability] = Field(min_length=1, max_length=PLANNING.max_tasks)
     analysis: bool
 
 
 class Review(BaseModel):
+    follow_up: FollowUp = Field(default=FollowUp.STOP, strict=False)
     model_config = ConfigDict(extra="forbid", strict=True)
     checks: list[Literal["timeline","tasks","throughput","shortage","receiving","counts"]] = Field(
         min_length=1, max_length=3)
@@ -32,6 +35,7 @@ class Review(BaseModel):
 
 class Work(TypedDict, total=False):
     text: str
+    semantic_goal: str | None
     tasks: list[str]
     analysis: bool
     fallback: bool
@@ -39,5 +43,7 @@ class Work(TypedDict, total=False):
     results: dict
     signals: list[str]
     review: list[str]
+    diagnosis: dict
+    follow_up: str
     answer: str
     status: str

@@ -3,21 +3,25 @@ import asyncio
 import re
 from functools import partial
 
-from ..daily import overview
-from ..devices import IDENTIFIER, answer_devices
+from ...subagents.device_analysis.agent import DeviceAnalysisSubAgent
+from ...subagents.warehouse_operation.agent import WarehouseOperationSubAgent
 from ..documents import analyze
 from ..order_inquiry import MATERIAL
 from .routing import order_filter
+from ...models.diagnosis import DeviceGoal
 
 
 def create_handlers(text, access, who, documents, signals, gate):
     """每次请求独立绑定已授权的读取器，注册表不缓存身份或结果。"""
     async def warehouse():
-        return await overview(documents, who["warehouse"], who.get("permissions", ()), signals=signals)
+        specialist = WarehouseOperationSubAgent(documents, who["warehouse"], tuple(who.get("permissions", ())))
+        result = await specialist.analyze()
+        signals.extend(result.get("evidence", {}).get("signals", []))
+        return result
 
-    async def device(query=None):
+    async def device(goal):
         async with gate:
-            return await answer_devices(query or IDENTIFIER.search(text.upper())[0], access.devices)
+            return await DeviceAnalysisSubAgent(access.devices).analyze(text, goal)
 
     async def document(key, arg):
         if key in {"receipts", "shipments"}:
@@ -46,9 +50,7 @@ def create_handlers(text, access, who, documents, signals, gate):
 
     return {
         "warehouse": warehouse,
-        "devices": partial(device, "设备概览"),
-        "alarms": partial(device, "活动告警"),
-        "device": device,
+        **{goal.value: partial(device, goal) for goal in DeviceGoal},
         "receipts": partial(document, "receipts", "今日入库订单"),
         "shipments": partial(document, "shipments", "今日出库订单"),
         "holds": partial(document, "holds", "预占明细"),

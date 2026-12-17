@@ -1,4 +1,5 @@
 from enum import Enum
+from ...models.diagnosis import DeviceGoal, CUE_COUNT
 
 from pydantic import BaseModel, Field
 
@@ -40,6 +41,9 @@ class IntentResult(BaseModel):
     """
 
     intent: IntentType
+    diagnosis_goal: DeviceGoal | None = None
+
+    diagnosis_cues: list[str] = Field(default_factory=list, max_length=CUE_COUNT)
 
     confidence: float = Field(
         ge=0.0,

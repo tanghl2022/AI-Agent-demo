@@ -20,12 +20,20 @@ def device_question(text):
         r"(?:哪些|所有|异常|离线|在线|告警|故障|演练)设备|设备.*(?:告警|报警|故障|离线|异常)", text, re.I))
 
 
+MAX_SAMPLE_AGE_SECONDS = 60
+
+
+def current_sample(row, now):
+    """过期、未来或离线采样均不能作为当前告警与任务的证据。"""
+    age = (now - datetime.fromisoformat(row["collectedAt"])).total_seconds()
+    return row["state"] != "OFFLINE" and 0 <= age <= MAX_SAMPLE_AGE_SECONDS
+
+
 def describe(row, now):
     name = TYPE[row["type"]] + " " + row["id"]
     sampled = datetime.fromisoformat(row["collectedAt"])
-    age = now - sampled
     stamp = sampled.astimezone(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
-    if row["state"] == "OFFLINE" or not 0 <= age.total_seconds() <= 60:
+    if not current_sample(row, now):
         reason = "离线" if row["state"] == "OFFLINE" else "采集时间无效或已过期"
         return f"{name} · {reason}，不能确认当前位置和任务。上次采集 {stamp}"
     fields = [name, STATE[row["state"]], MODE[row["mode"]] + "模式"]
@@ -37,7 +45,7 @@ def describe(row, now):
     return " · ".join([*fields, "采集 " + stamp])
 
 
-async def answer_devices(text, read):
+async def answer_devices(text, read, *, observations=None):
     def result(message, status="CLARIFICATION_REQUIRED"):
         return dict(intent="VCS_DEMO", status=status, answer=LABEL + "\n" + message)
 
@@ -77,6 +85,14 @@ async def answer_devices(text, read):
                 rows = [r for r in rows if r["state"] in {"OFFLINE","ALARM"}]
         now = datetime.now(timezone.utc)
         lines = [describe(row, now) for row in rows]
+        if observations is not None:
+            for row in rows:
+                if not current_sample(row, now):
+                    observations.append("unavailable")
+                elif row["state"] == "ALARM" or row.get("alarm"):
+                    observations.append({"E301":"blocked","E201":"position"}.get(row.get("alarm"), "alarm"))
+                    if row.get("task"):
+                        observations.append("task_alarm")
         title = "活动告警" if alarms else "设备状态"
         return result(f"{title} · {len(lines)} 台（北京时间）\n" + "\n".join(lines), "SUCCESS")
     except (KeyError, ValueError, TypeError, AttributeError, TimeoutError):

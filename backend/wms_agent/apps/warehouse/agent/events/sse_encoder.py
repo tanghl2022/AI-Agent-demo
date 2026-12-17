@@ -1,4 +1,5 @@
 import json
+from wms_agent.security.publication import public
 
 from wms_agent.apps.warehouse.agent.events.agent_event import AgentEvent
 
@@ -23,7 +24,7 @@ def encode_sse(
     )
 
     json_text = json.dumps(
-        payload,
+        public(payload),
         ensure_ascii=False
     )
 

@@ -28,7 +28,7 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
         token = set_event_publisher(publisher)
         try:
             await publisher.publish(AgentEventType.AGENT_START, node="agent_main", status="RUNNING",
-                                    data={"message": body.message})
+                                    data={})
             result = await service.chat(conversation_id=body.conversation_id, message=body.message,
                                         request_id=request_id, request_context=request_context)
             await publisher.publish(AgentEventType.DONE, node="agent_main", status=result.get("status"),
@@ -52,10 +52,11 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
         try:
             while (event := await publisher.queue.get()) is not None:
                 from wms_agent.observability.context import answer
+                # 仅流式发布执行进展，正文等完整终答过滤后再交付，禁止分片绕过过滤。
+                if event.event_type == AgentEventType.TOKEN:
+                    continue
                 if event.event_type == AgentEventType.DONE:
                     answer(event.status, event.data.get("intent"), bool(event.data.get("answer")))
-                elif event.event_type == AgentEventType.TOKEN and event.data.get("token"):
-                    answer(None, visible=True)
                 elif event.event_type in (AgentEventType.SYSTEM_FAILED, AgentEventType.BUSINESS_FAILED):
                     answer("FAILED")
                 yield encode_sse(event)

@@ -1,3 +1,4 @@
+from wms_agent.security.publication import public
 from fastapi import APIRouter, Depends, HTTPException
 from .dependencies import get_agent_service, get_request_context
 from wms_agent.apps.warehouse.models.request_context import RequestContext
@@ -20,7 +21,7 @@ async def chat(body: ChatRequest, service: AgentService = Depends(get_agent_serv
     answer(result.get("status"), result.get("intent"), bool(result.get("answer")))
     return ChatResponse(conversationId=body.conversation_id,
         workflowInstanceId=result.get("workflow_instance_id"), intent=result.get("intent"),
-        status=result.get("status", "UNKNOWN"), answer=result.get("answer", ""),
+        status=result.get("status", "UNKNOWN"), answer=public(result.get("answer", "")),
         errorCode=result.get("error_code"), activeWorkflow=result.get("active_workflow"))
 
 

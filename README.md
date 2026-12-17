@@ -1,5 +1,7 @@
 # WMS Agent Demo
 
+开发与交接从 [技术架构基线](architecture/BASELINE.md) 开始。另见 [Word 评审版](architecture/WMS-Architecture.docx)、[工程规则](AGENTS.md) 和 [当前交接](HANDOFF.md)。
+
 新增：库存分析支持 MCP 只读查询、证据清单和调用轨迹。启动与配置见 [MCP 接入说明](mcp-server/README.md)。
 
 > 后端已迁移为业务应用与外部系统接入分离的结构。当前目录、启动配置、数据库初始化和测试方式以 [backend/README.md](backend/README.md) 为准；下文保留早期学习示例。

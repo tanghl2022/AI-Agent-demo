@@ -1,3 +1,7 @@
+# V57 架构与交接
+
+接手先读 [技术架构基线](architecture/BASELINE.md) 和 [工程规则](AGENTS.md)。[Word 副本](architecture/WMS-Architecture.docx) 供评审。V57 增加今日全仓分析和订单行办理入库，详见 [本轮交付](deliveries/D-057/architecture.md)。历史交付记录按版本保留。
+
 # V56 本机交接 · 2026-12-17
 
 [菜单调整、预占调查与测算](deliveries/D-056/README.md) 已部署。Java 9a21da4。重新登录后按权限显示菜单。向量回填移至知识中心的向量化任务。库存健康需当日快照，实时模拟不依赖日结。

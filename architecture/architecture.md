@@ -1,5 +1,7 @@
 # WMS Agent Architecture
 
+当前架构及迭代边界见 [技术架构基线](BASELINE.md)。下文保留早期设计，数据库访问禁令针对直连业务库与知识库。Agent 自身检查点和技术审计使用独立运行库。
+
 ## Overall Architecture
 
 User

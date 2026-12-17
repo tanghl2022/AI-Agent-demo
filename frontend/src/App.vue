@@ -181,7 +181,7 @@
 
           <!-- 对话记录 -->
           <article
-              v-for="message in messages"
+              v-for="(message,index) in messages"
               :key="message.id"
               :class="[
               'message',
@@ -194,6 +194,10 @@
                 ? '用户'
                 : 'WMS Agent'
               }}
+              <ChatTools v-if="message.content && !message.streaming" :user="message.role==='user'"
+                :busy="loading" :draft="!!input.trim()" :feedback="copyState.id===message.id?copyState.text:''"
+                :can-retry="!!originalQuestion(index)" @copy="copyMessage(message)"
+                @edit="editQuestion(message.content)" @retry="regenerate(index)" />
             </div>
 
 
@@ -203,7 +207,7 @@
               <div
                   v-if="
                   message.role === 'assistant' &&
-                  message.status
+                  message.status && !['执行完成','Agent 执行结束'].includes(message.status)
                 "
                   class="message-status"
               >
@@ -218,8 +222,9 @@
               </div>
               <template v-if="message.health?.rows.length">
                 <DiagnosisCard :report="message.health" :disabled="loading || !!input.trim()" @ask="fillExample" />
-                <details :open="!message.health.rows.some(r=>r.diagnosis?.length) || !!message.activity"><summary>查看完整分析与建议</summary><div class="message-content">{{ message.content }}</div></details>
+                <details :open="!message.health.rows.some(r=>r.diagnosis?.length) || !!message.activity"><summary>查看完整分析与建议</summary><ChatAnswer :text="message.content" /></details>
               </template>
+              <ChatAnswer v-else-if="message.role==='assistant' && message.content && !message.streaming" :text="message.content" />
               <div
                   v-else-if="message.content"
                   class="message-content"
@@ -246,10 +251,6 @@
                   {{ taskNames[r.kind] }} <progress :value="r.late" :max="r.lines" /> {{ r.late }}/{{ r.lines }}
                 </div>
               </div>
-              <div v-if="message.content && !message.streaming" class="message-actions">
-                <button @click="copyMessage(message)">{{ copyState.id===message.id?copyState.text:'复制' }}</button>
-                <button v-if="message.role==='user'" :disabled="loading || !!input.trim()" @click="fillExample(message.content)">重新编辑</button>
-              </div>
             </div>
 
           </article>
@@ -263,6 +264,7 @@
         <div class="composer">
 
           <textarea
+              ref="composer"
               v-model="input"
               class="composer-input"
               placeholder="例如：查询 MAT001 的库存，或入库上架流程是什么？"
@@ -372,6 +374,8 @@
 
 <script setup lang="ts">
 import DiagnosisCard from './components/DiagnosisCard.vue'
+import ChatAnswer from './components/ChatAnswer.vue'
+import ChatTools from './components/ChatTools.vue'
 
 import { reactive, ref } from 'vue'
 import BusinessPanel from './components/BusinessPanel.vue'
@@ -429,11 +433,30 @@ const messages = ref<ChatMessage[]>([])
 const activeRequest=ref<AbortController>()
 const taskNames:Record<string,string>={inbound:'入库',outbound:'出库',purchase:'采购',counting:'盘点'}
 const copyState=ref({id:'',text:''})
+const composer=ref<HTMLTextAreaElement>()
+function editQuestion(question:string) {
+  if (loading.value || input.value.trim()) return
+  input.value=question
+  composer.value?.focus()
+}
+function originalQuestion(index:number) {
+  const previous=messages.value[index-1]
+  return previous?.role==='user' ? previous.content : ''
+}
+function regenerate(index:number) {
+  const question=originalQuestion(index)
+  if (!question || loading.value || input.value.trim()) return
+  input.value=question
+  void send()
+}
+let copyTimer:ReturnType<typeof setTimeout>
 async function copyMessage(message:ChatMessage) {
   try {
     await navigator.clipboard.writeText(message.content)
     copyState.value={id:message.id,text:'已复制'}
   } catch { copyState.value={id:message.id,text:'请手动复制'} }
+  clearTimeout(copyTimer)
+  copyTimer=setTimeout(()=>{copyState.value={id:'',text:''}},1800)
 }
 
 
@@ -1220,8 +1243,9 @@ async function send(): Promise<void> {
 .steps span { font-size:12px;background:#e4edf7;color:#225379;border-radius:4px;padding:3px 7px }
 .activity-chart { padding:12px 0;line-height:2 }
 .activity-chart progress { margin:0 10px;accent-color:#e16d24;max-width:45% }
-.message-actions { display:flex;gap:8px;margin-top:10px }
-.message-actions button { background:transparent;border:1px solid currentColor;border-radius:6px;color:inherit;font-size:12px;cursor:pointer;padding:4px 8px }
+@media (hover:hover) and (pointer:fine) {
+  .message:not(:hover):not(:focus-within) .chat-tools { opacity:0;pointer-events:none }
+}
 .app-page {
   min-height: 650px;
   height: calc(100vh - 165px);
@@ -1393,6 +1417,7 @@ async function send(): Promise<void> {
    ============================================================ */
 
 .messages {
+  gap:0;
   flex: 1;
 
   min-height: 0;
@@ -1403,11 +1428,17 @@ async function send(): Promise<void> {
 }
 
 .message {
-  margin-bottom: 18px;
+  margin:0 0 10px;
+  padding:0;
+  background:transparent;
 }
 
 .message-role {
-  margin-bottom: 6px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:26px;
+  margin-bottom:2px;
 
   font-size: 11px;
   font-weight: 600;
@@ -1416,9 +1447,11 @@ async function send(): Promise<void> {
 }
 
 .message-body {
+  box-sizing:border-box;
+  width:fit-content;
   max-width: 82%;
 
-  padding: 12px 14px;
+  padding: 9px 13px;
 
   border-radius: 12px;
 
@@ -1427,6 +1460,8 @@ async function send(): Promise<void> {
 }
 
 .message.user {
+  margin-left:0;
+  background:transparent;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

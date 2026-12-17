@@ -32,8 +32,16 @@ def pages(path):
     elif path.suffix.lower() == ".docx":
         from docx import Document as Word
         doc = Word(path)
-        yield "\n".join([p.text for p in doc.paragraphs]+[
-            " ".join(c.text for c in r.cells) for t in doc.tables for r in t.rows])
+        from docx.table import Table
+        lines = []
+        for block in doc.iter_inner_content():
+            if isinstance(block, Table):
+                for row in block.rows:
+                    lines.append("| "+" | ".join(c.text.replace("\n"," ") for c in row.cells)+" |")
+            else:
+                heading = re.match(r"Heading ([1-6])", block.style.name if block.style else "")
+                lines.append(("#"*int(heading[1])+" " if heading else "")+block.text)
+        yield "\n".join(lines)
     elif path.suffix.lower() in {".md",".txt"}:
         yield path.read_text(encoding="utf-8-sig")
     else:

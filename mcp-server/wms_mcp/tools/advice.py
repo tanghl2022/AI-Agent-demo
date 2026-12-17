@@ -20,7 +20,8 @@ def register_advice(server: FastMCP, access_token: str):
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
             return {"success": False, "status": 403}
         if action not in {"corpus", "record", "policies", "policy", "configure", "evaluate", "scores", "index", "usage", "bases", "create", "toggle", "acl", "roles",
-                          "versions", "chunks", "edit", "upload", "publish", "withdraw"}:
+                          "versions", "chunks", "edit", "upload", "publish", "withdraw",
+                          "strategies", "save-strategy", "source"}:
             return {"success": False, "status": 400}
         client = ctx.request_context.lifespan_context.http_client
         response = await client.post(f"api/wms/knowledge/{action}", json=payload, headers=headers(ctx))

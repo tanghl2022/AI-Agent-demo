@@ -2,10 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import { apiHeaders } from '../services/agent'
 
+import StrategyStudio from './StrategyStudio.vue'
 const props = defineProps<{ page:string }>()
 const base = defineModel<string>('base', { required:true })
 type Version = {title:string;rev:number;state:'live'|'draft'|'archived';author:string;created:string;count:number}
-type Chunk = {page:number;text:string;enabled:boolean}
+type Chunk = {page:number;text:string;enabled:boolean;section?:string;parent?:number;kind?:string}
 const labels = {live:'已发布',draft:'草稿',archived:'已归档'}
 const roles = ref<string[]>([])
 const bases = ref<{base:string;enabled:boolean;roles:string[]}[]>([])
@@ -16,8 +17,6 @@ const hits = ref<{text:string;source:string;similarity:number}[]>()
 const selected = ref(0)
 const current = computed(()=>versions.value[selected.value])
 const name = ref('')
-const title = ref('')
-const file = ref<File>()
 const query = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -64,7 +63,7 @@ async function refresh() {
     bases.value=await call('bases')
   }
   if(!bases.value.some(b=>b.base===base.value)) base.value=bases.value[0]?.base || ''
-  if(base.value && ['documents','versions','chunks'].includes(props.page)) {
+  if(base.value && ['documents','versions','chunks','comparison'].includes(props.page)) {
     versions.value=await call('versions')
     if(props.page==='chunks') await loadChunks()
   }
@@ -75,22 +74,6 @@ function change(action:string,data:object) {
     if(action==='create') { base.value=name.value; name.value='' }
     await refresh()
   },'已保存')
-}
-function choose(event:Event) {
-  file.value=(event.target as HTMLInputElement).files?.[0]
-  if(file.value) title.value=file.value.name.replace(/\.[^.]+$/,'')
-}
-async function upload() {
-  const doc=file.value
-  if(!doc || doc.size>4194304) throw new Error('请选择 4 MB 以内的文档')
-  const content=await new Promise<string>((resolve,reject)=>{
-    const reader=new FileReader()
-    reader.onload=()=>resolve(String(reader.result).split(',')[1] || '')
-    reader.onerror=()=>reject(new Error('文件读取失败'))
-    reader.readAsDataURL(doc)
-  })
-  await call('upload',{filename:doc.name,title:title.value,content})
-  await refresh()
 }
 function release(v:Version) {
   const action=v.state==='live'?'withdraw':'publish'
@@ -136,13 +119,11 @@ onMounted(()=>run(refresh))
         </select></label>
         <template v-if="page==='documents'">
           <p>支持 PDF、DOCX、UTF-8 TXT / MD，最大 4 MB。相同标题生成新草稿，发布前不参与问答。</p>
-          <form @submit.prevent="run(upload,'草稿已生成，请在切片管理核对后前往版本管理发布')">
-            <input type="file" required accept=".txt,.md,.docx,.pdf" @change="choose"/>
-            <input v-model.trim="title" required maxlength="100" placeholder="文档标题" /><button>上传并切片</button>
-          </form>
           <a href="#/chunks">检查切片</a><a href="#/versions">发布版本</a>
         </template>
-        <template v-if="page==='retrieval'">
+        <StrategyStudio v-if="['documents','strategies','comparison'].includes(page)" :key="base" :page="page" :versions="versions" :refresh="refresh" :call="call" v-model:busy="busy"/>
+        <template v-if="page==='strategies'||page==='comparison'"></template>
+        <template v-else-if="page==='retrieval'">
           <p>仅检索已发布切片，展示前三条。使用 BM25 和向量混合检索。本机默认采用词项特征向量，可另配本地语义模型。</p>
           <button class="outline" @click="run(buildIndex)">构建本地向量索引</button>
           <form @submit.prevent="run(async()=>{hits=undefined;hits=await call('search',{query})})">
@@ -161,7 +142,7 @@ onMounted(()=>run(refresh))
           </select>
           <p>仅草稿可编辑，停用的切片不参与检索。</p>
           <article v-for="(c,index) in chunks" :key="index">
-            第 {{ c.page }} 页 · 切片 {{ index+1 }}
+            第 {{ c.page }} 页 · 切片 {{ index+1 }} <span v-if="c.kind">{{c.kind}} {{c.section}} {{c.parent?' · 父段 '+c.parent:''}}</span>
             <label><input type="checkbox" v-model="c.enabled" :disabled="current?.state!=='draft'"/>启用</label>
             <textarea v-model="c.text" maxlength="1000" :readonly="current?.state!=='draft'" />
             <button v-if="current?.state==='draft'" @click="run(async()=>{await call('edit',{title:current?.title,rev:current?.rev,index,...c})},'切片已保存')">保存切片</button>

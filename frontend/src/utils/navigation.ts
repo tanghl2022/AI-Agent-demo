@@ -51,6 +51,8 @@ export const icons: Record<string,string> = {
   approval:'M4 3h16v18H4z M8 12l3 3 6-7'
 }
 
+icons.strategies=icons.chunks
+icons.comparison=icons.retrieval
 for(const [code,parent] of Object.entries(viewSources)) icons[code]=icons[parent]
 
 export function authorizedMenus(profile: Profile) {

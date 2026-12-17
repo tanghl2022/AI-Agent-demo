@@ -21,7 +21,7 @@
     </section>
     <AdminPanel v-if="['tenants','users','roles','warehouses','menus','dictionary','operations','logins'].includes(page)"
       :key="page" :page="page" :profile="profile" />
-    <KnowledgeCenter v-if="['bases','documents','chunks','retrieval','versions','usage'].includes(page)"
+    <KnowledgeCenter v-if="['bases','documents','chunks','retrieval','versions','usage','strategies','comparison'].includes(page)"
       :key="page" :page="page" v-model:base="selectedBase" />
     <section v-if="page==='history'" class="module">
       <h2>历史会话</h2>

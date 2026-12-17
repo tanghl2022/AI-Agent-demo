@@ -196,6 +196,7 @@
                   {{ name }} · {{ state==='读取中' && !message.streaming ? '未完成' : state }}
                 </span>
               </div>
+              <ExecutionCard v-if="message.summary" :summary="message.summary" />
               <template v-if="message.health?.rows.length">
                 <DiagnosisCard :report="message.health" :disabled="loading || !!input.trim()" @ask="fillExample" />
                 <details :open="!message.health.rows.some(r=>r.diagnosis?.length) || !!message.activity"><summary>查看完整分析与建议</summary><ChatAnswer :text="message.content" /></details>
@@ -352,6 +353,7 @@
 import AiSettings from './components/AiSettings.vue'
 import SimulationPanel from './components/SimulationPanel.vue'
 import DiagnosisCard from './components/DiagnosisCard.vue'
+import ExecutionCard from './components/ExecutionCard.vue'
 import ChatAnswer from './components/ChatAnswer.vue'
 import ChatTools from './components/ChatTools.vue'
 
@@ -877,6 +879,9 @@ function handleAgentEvent(
 
       const data =
           event.data as DoneEventData
+      if(data.card?.version===1 && data.card.type==='execution' && Array.isArray(data.execution?.steps)){
+        assistant.summary=data.execution
+      }
       assistant.activity=data.activity
       assistant.health=data.health
 

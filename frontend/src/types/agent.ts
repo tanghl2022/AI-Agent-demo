@@ -520,6 +520,7 @@ export interface SystemFailedEventData {
  * done 是当前一次 Agent 请求的最终事件。
  */
 export interface DoneEventData {
+  card?: {version:number;type:string}
   execution?: {
     calls: number
     tools: number

@@ -82,14 +82,11 @@ class AgentService:
         if who and request_context and (request_context.tenant_id, request_context.warehouse_id,
                                         request_context.user_id) != (*scope, who["sub"]):
             return dict(intent="UNKNOWN", status="CLARIFICATION_REQUIRED", answer="当前身份或仓库已变化，请重新登录。")
-        # 仅对明确的代词追问复用物料。原始记录通过当前身份重新查询。
-        from .inventory_records import TOPICS
-        follow = re.fullmatch(r"(?:那|再查)?(?:它|这个物料)的?(.+?)(?:呢)?[？?。]?", message.strip())
-        if follow and follow[1] in TOPICS:
-            focus = self.health_focus.get(focus_key)
-            if not focus or not focus.material:
-                return dict(intent="INVENTORY_RECORDS", status="CLARIFICATION_REQUIRED", answer="请指定物料编码。")
-            message = f"{focus.material} {follow[1]}"
+        if who and request_context:
+            from .state.reference import resolve
+            message, clarification = resolve(message, self.health_focus, focus_key)
+            if clarification:
+                return clarification
         from .devices import device_question
         from .planning import compound
         from .planning.routing import requires_interpretation
@@ -227,7 +224,7 @@ class AgentService:
             if len(codes) == 1:
                 if reply.get("turn_intent") == "HOLD_DETAILS" and reply.get("material_code") == codes[0]:
                     self.health_focus.remember(focus_key, codes[0], "holds")
-                elif (reply.get("turn_intent") == "INVENTORY_RECORDS"
+                elif (reply.get("turn_intent") in {"INVENTORY_RECORDS", "QUERY_LOCATION", "QUERY_STOCK", "COMPOUND_READ"}
                       or ("库存" in message and reply.get("turn_intent") not in READ_INTENTS)):
                     self.health_focus.remember(focus_key, codes[0], "inventory")
         return reply

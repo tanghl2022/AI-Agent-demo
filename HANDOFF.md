@@ -1,6 +1,43 @@
-# V57 架构与交接
+# WMS AI Agent 新窗口交接（V57）
 
-接手先读 [技术架构基线](architecture/BASELINE.md) 和 [工程规则](AGENTS.md)。[Word 副本](architecture/WMS-Architecture.docx) 供评审。V57 增加今日全仓分析和订单行办理入库，详见 [本轮交付](deliveries/D-057/architecture.md)。历史交付记录按版本保留。
+更新于 2026-12-17，上海时间。新窗口先用简体中文回答用户的问题。用户尚未指定下一项开发任务，不要自行启动 V58、重启服务、执行迁移或回填数据。
+
+## 接手顺序
+
+1. 阅读 [工程规则](AGENTS.md)、[架构基线](architecture/BASELINE.md) 和 [V57 交付记录](deliveries/D-057/architecture.md)。[Word 评审版](architecture/WMS-Architecture.docx) 与基线正文一致。
+2. 两个仓库分别检查 `git status --short --branch` 和 `git log -3 --oneline`。共同分支为 `codex/inventory-analysis`。下表列的是本次交接文档提交前的状态。
+3. 开发前阅读相关 ADR 和对应迭代的 behaviors.md、decisions.md、contracts.md、tasks.md。复用现有页面、工具和 Java 规则。功能改动按影响范围同步前后端、验证性能、提供适用的数据库脚本、提交并推送。仅问答时无需修改项目。
+
+| 仓库 | 本机路径 | 已推送的版本与注意事项 |
+| --- | --- | --- |
+| Agent、MCP、前端 | `D:\IDEA\AI\wms-agent-demo` | V57 功能 `536ebad`，架构基线 `3bc5f5a`。交接前工作区干净。 |
+| Java WMS | `D:\IDEA\AI\wms-service` | `9a21da4`。工作区原有 `src/test/resources/db/demo_inventory.sql` 修改标记，未纳入本轮提交，不要覆盖或顺带提交。 |
+
+参考项目为 `E:\IDEA\SZJH\treasury-brain` 和 `D:\IDEA\std_xwms_develop`。旧记录中的 D:\AI 路径、MySQL 主库和早期演示启动方式不适用于当前部署。
+
+## 运行与权限边界
+
+- 11:37 核对本机端口均在监听。前端 http://127.0.0.1:5173，Agent 8000，MCP 8001，Java 8080，PostgreSQL 5432，Ollama 11434。监听状态只代表检查时点。按需使用 PowerShell 7.4 和 [启动脚本](scripts/start-postgres.ps1)，默认 Java 包位于 deliveries/pg-full/local，修改源码后须核对实际部署的包。
+- 人工业务操作从前端经 Java 确认、授权和事务处理。聊天助手仅分析与模拟，不发起审批、不执行库存变更。业务和知识访问走 Agent → MCP → Java，Java 连接 std_wms_ai 和 wms_knowledge。Agent 仅为检查点、技术审计访问 wms_agent。
+- 模型配置在本机 backend/.env，勿输出或提交密钥。当前 pgvector 启用，线上 text-embedding-v4，1024 维。切换 local 后使用 Ollama 的 qwen3-embedding:4b。新资料外发需核对授权，过去的 14 片授权仅限当次，草稿与归档不得线上回填。精排尚未启用。
+- sim37 / WH001 为已有演练数据范围，勿将其作为生产数据。sim37/admin 没有 monitor:read，运行监控仅对已授权角色显示。菜单变更后重新登录。不得用虚拟记录填补正式业务数据。
+
+## 已交付和待核实
+
+| 主题 | 当前状态 | 后续核查入口 |
+| --- | --- | --- |
+| 全仓概览 | “帮我分析一下今天仓库的运行情况，看看有没有需要我重点关注的问题。”已通过真实接口，单次 242 ms。今日业务和历史未结风险分开，不再追问物料。 | backend/wms_agent/apps/warehouse/agent/daily.py、service.py |
+| 入库办理 | 有库存作业权限时，入库订单的未完成行可点“办理入库”。读取订单和台账，支持分次收货。已验证单号 10001 的读取，未实际过账，尚未做浏览器点击验收。 | frontend/src/components/DocumentBrowser.vue、Workbench.vue，Java 的 WorkbenchService、OrderLines |
+| 分析与决策 | 支持预占追问、跨单据调查、超期预占释放模拟。部分请求先由 Python 分流，其余进入 LangGraph。统一自主规划、多 Agent 协作和长期记忆仍属待确认方向。 | [V56 说明](deliveries/D-056/README.md)、order_inquiry.py |
+| 知识问答 | 已有切片分行存储、BM25、pgvector、HNSW、RRF 和引用。向量回填入口在知识中心的“向量化任务”，当前由页面手动发起。 | [配置说明](deliveries/D-055/README.md)、backend/wms_agent/semantic.py、rag.py |
+
+**优先关注健康快照。** 交接时只读核实 sim37 的 WH001、WH002 最新 wms_health_release 均为 2026-12-16。12 月 17 日七天预测缺少当日有效快照。若用户要求修复，先查 Java HealthData、InventoryHealth 与上游日结来源，核对连续 30 天明细、批次、在途和总账。不要改日期冒充新快照。实时单据查询和预占模拟可独立使用。
+
+V57 上次验证通过后端 248 项、Agent 评测 151 项、前端 37 项及生产构建。V57 无新增数据库迁移。新窗口如有改动，请重新验证，不能沿用旧成绩作为本轮结果。
+
+## 以下为各版本历史记录
+
+下文仅供追溯。若与当前基线冲突，以最新用户指示、已确认的架构决策和核验后的运行状态为准。
 
 # V56 本机交接 · 2026-12-17
 

@@ -53,6 +53,9 @@ async def evaluate(live):
         if case.get("grounded"):
             expected.append(True)
             actual.append(not direct and bool(result.get("turn_diagnosis_goal")))
+        if case.get("material_pair"):
+            expected.append(True)
+            actual.append(not direct and bool(result.get("turn_material_pair")))
         if "focus" in case:
             expected.append(case["focus"])
             actual.append([f.value for f in direct.query_focus] if direct else result["turn_query_focus"])

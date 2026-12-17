@@ -43,6 +43,7 @@ class Review(BaseModel):
 
 class Work(TypedDict, total=False):
     text: str
+    material_pair: bool
     semantic_goal: str | None
     tasks: list[str]
     labels: dict[str, str]

@@ -46,3 +46,4 @@
 {"text":"取消","intent":"CANCEL"}
 {"text":"查 MAT001 库存流水，同时查库位","intent":"COMPOUND_READ","critical":true}
 {"text":"查 MAT001 库存流水和库位","intent":"COMPOUND_READ","critical":true}
+{"text":"MAT001 手头有几件，去哪儿取？","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}

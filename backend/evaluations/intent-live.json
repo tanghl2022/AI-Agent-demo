@@ -22,7 +22,7 @@
           "SUMMARY"
         ]
       ],
-      "ms": 133
+      "ms": 2
     },
     {
       "case": 2,
@@ -62,7 +62,7 @@
           "FROZEN_QTY"
         ]
       ],
-      "ms": 0
+      "ms": 1
     },
     {
       "case": 4,
@@ -136,7 +136,7 @@
         "MAT001",
         null
       ],
-      "ms": 1722
+      "ms": 662
     },
     {
       "case": 8,
@@ -153,7 +153,7 @@
         "MAT001",
         null
       ],
-      "ms": 1841
+      "ms": 653
     },
     {
       "case": 9,
@@ -170,7 +170,7 @@
         "MAT002",
         30
       ],
-      "ms": 401
+      "ms": 1436
     },
     {
       "case": 10,
@@ -187,7 +187,7 @@
         null,
         30
       ],
-      "ms": 472
+      "ms": 1747
     },
     {
       "case": 11,
@@ -210,7 +210,7 @@
           "FROZEN_QTY"
         ]
       ],
-      "ms": 972
+      "ms": 708
     },
     {
       "case": 12,
@@ -227,7 +227,7 @@
         null,
         null
       ],
-      "ms": 434
+      "ms": 517
     },
     {
       "case": 13,
@@ -275,7 +275,7 @@
           "RESERVED_QTY"
         ]
       ],
-      "ms": 668
+      "ms": 865
     },
     {
       "case": 15,
@@ -309,7 +309,7 @@
         null,
         null
       ],
-      "ms": 756
+      "ms": 565
     },
     {
       "case": 17,
@@ -377,7 +377,7 @@
         null,
         null
       ],
-      "ms": 594
+      "ms": 1022
     },
     {
       "case": 21,
@@ -394,7 +394,7 @@
         "MAT002",
         null
       ],
-      "ms": 716
+      "ms": 784
     },
     {
       "case": 22,
@@ -411,7 +411,7 @@
         null,
         null
       ],
-      "ms": 484
+      "ms": 742
     },
     {
       "case": 23,
@@ -428,7 +428,7 @@
         null,
         null
       ],
-      "ms": 579
+      "ms": 831
     },
     {
       "case": 24,
@@ -445,7 +445,7 @@
         "MAT001",
         null
       ],
-      "ms": 472
+      "ms": 516
     },
     {
       "case": 25,
@@ -530,7 +530,7 @@
         null,
         null
       ],
-      "ms": 0
+      "ms": 1
     },
     {
       "case": 30,
@@ -685,7 +685,7 @@
         null,
         true
       ],
-      "ms": 459
+      "ms": 506
     },
     {
       "case": 39,
@@ -704,7 +704,7 @@
         null,
         true
       ],
-      "ms": 1180
+      "ms": 1810
     },
     {
       "case": 40,
@@ -723,7 +723,7 @@
         null,
         true
       ],
-      "ms": 614
+      "ms": 566
     },
     {
       "case": 41,
@@ -742,7 +742,7 @@
         null,
         true
       ],
-      "ms": 1054
+      "ms": 592
     },
     {
       "case": 42,
@@ -761,7 +761,7 @@
         null,
         true
       ],
-      "ms": 586
+      "ms": 513
     },
     {
       "case": 43,
@@ -780,7 +780,7 @@
         null,
         true
       ],
-      "ms": 565
+      "ms": 668
     },
     {
       "case": 44,
@@ -855,22 +855,58 @@
         null
       ],
       "ms": 0
+    },
+    {
+      "case": 48,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        null,
+        null
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 49,
+      "source": "model",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "ms": 696
     }
   ],
   "rule_counts": {
-    "pass": 28,
+    "pass": 29,
     "fail": 0,
     "error": 0,
     "skipped": 0
   },
   "model_counts": {
-    "pass": 19,
+    "pass": 20,
     "fail": 0,
     "error": 0,
     "skipped": 0
   },
   "critical_counts": {
-    "pass": 10,
+    "pass": 12,
     "fail": 0,
     "error": 0,
     "skipped": 0

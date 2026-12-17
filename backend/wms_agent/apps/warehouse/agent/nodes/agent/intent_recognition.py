@@ -23,9 +23,10 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 - QUERY_LOCATION 查库位。INVENTORY_ANALYSIS 分析具体物料异常、库存组成或有货却无法出库的原因。
 - FREEZE_INVENTORY 仅识别冻结命令，询问已冻结量是只读查询。
 - DAILY_OVERVIEW 今日当前仓概况或接班优先事项。SHIPMENT_OPEN 发不走，RECEIPT_OPEN 收货卡住，HOLD_DETAILS 查占用单据。
-- KNOWLEDGE 制度手续和操作方法。VCS_DEMO 仅问演练设备。
+- KNOWLEDGE 制度手续和操作方法，含现金业务所需材料、证件等口语咨询。VCS_DEMO 仅问演练设备。
 优先识别完整目标：只查发货、收货进展才选单据意图。若还问机器、输送、自动化异常与作业的关联，必须选 COMPOUND_READ，即便故障只是假设。
-COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。
+单个 MAT 编码同时问剩余数量和存储位置时也选 COMPOUND_READ，填 material_code，diagnosis_goal=null，diagnosis_cues 逐字摘录两个目标（不含编码）。
+设备与作业的 COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。
 示例：“机械出问题了吗？货都发不走” → COMPOUND_READ，alarms，["货都发不走","机械出问题"]。
 两个目标明确时分类把握高，confidence 只反映意图，不能因故障原因不明而降低。其他意图不填目标和线索。禁止生成工具参数。
 """.strip()
@@ -203,11 +204,12 @@ def create_intent_recognition_node(
                 }
             )
 
-        from ...planning.routing import grounded_goal
+        from ...planning.routing import grounded_goal, material_pair
         goal = grounded_goal(user_message, result) if result.intent.value == "COMPOUND_READ" else None
         return {
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
+            "turn_material_pair": result.intent.value == "COMPOUND_READ" and material_pair(user_message, result),
             "turn_intent":
                 result.intent.value,
 

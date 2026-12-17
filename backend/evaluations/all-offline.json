@@ -22,7 +22,7 @@
           "SUMMARY"
         ]
       ],
-      "ms": 1145
+      "ms": 1
     },
     {
       "case": 2,
@@ -622,10 +622,33 @@
         null
       ],
       "ms": 0
+    },
+    {
+      "case": 48,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        null,
+        null
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 49,
+      "source": "model",
+      "critical": true,
+      "status": "skipped"
     }
   ],
   "rule_counts": {
-    "pass": 28,
+    "pass": 29,
     "fail": 0,
     "error": 0,
     "skipped": 0
@@ -634,13 +657,13 @@
     "pass": 0,
     "fail": 0,
     "error": 0,
-    "skipped": 19
+    "skipped": 20
   },
   "critical_counts": {
-    "pass": 7,
+    "pass": 8,
     "fail": 0,
     "error": 0,
-    "skipped": 3
+    "skipped": 4
   },
   "answers": [
     {
@@ -1531,5 +1554,364 @@
     "macro_f1": 1.0,
     "grounded": 55
   },
+  "regressions": [
+    {
+      "id": "V66-records",
+      "actual": "COMPOUND_READ",
+      "candidates": [
+        "locations",
+        "wms_inventory_records"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "passed": true
+    },
+    {
+      "id": "V67-join",
+      "actual": "COMPOUND_READ",
+      "candidates": [
+        "locations",
+        "wms_inventory_records"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "passed": true
+    },
+    {
+      "id": "V67-fast",
+      "actual": "INVENTORY_RECORDS",
+      "candidates": [],
+      "missing": [],
+      "forbidden": [],
+      "passed": true
+    },
+    {
+      "id": "V67-scope",
+      "actual": "COMPOUND_READ",
+      "candidates": [],
+      "missing": [],
+      "forbidden": [],
+      "passed": true
+    }
+  ],
+  "retrieval": [
+    {
+      "cases": [
+        {
+          "query": "锁库",
+          "expected": "FREEZE",
+          "hits": [],
+          "rank": null,
+          "passed": false
+        },
+        {
+          "query": "冻结明细",
+          "expected": "DETAIL",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "采购建议",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "移仓",
+          "expected": "MOVE",
+          "hits": [],
+          "rank": null,
+          "passed": false
+        },
+        {
+          "query": "盘库",
+          "expected": "COUNT",
+          "hits": [],
+          "rank": null,
+          "passed": false
+        },
+        {
+          "query": "库位",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "补货",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "薪资",
+          "expected": null,
+          "hits": [],
+          "rank": null,
+          "passed": true
+        }
+      ],
+      "strategy": "bm25",
+      "ndcg3": 0.5714285714285714,
+      "no_answer": 1,
+      "recall3": 0.5714285714285714,
+      "mrr": 0.5714285714285714
+    },
+    {
+      "cases": [
+        {
+          "query": "锁库",
+          "expected": "FREEZE",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 2,
+          "passed": true
+        },
+        {
+          "query": "冻结明细",
+          "expected": "DETAIL",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "采购建议",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "移仓",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "盘库",
+          "expected": "COUNT",
+          "hits": [
+            "COUNT"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "库位",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "补货",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "薪资",
+          "expected": null,
+          "hits": [],
+          "rank": null,
+          "passed": true
+        }
+      ],
+      "strategy": "vector",
+      "ndcg3": 0.9472756790816368,
+      "no_answer": 1,
+      "recall3": 1.0,
+      "mrr": 0.9285714285714286
+    },
+    {
+      "cases": [
+        {
+          "query": "锁库",
+          "expected": "FREEZE",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 2,
+          "passed": true
+        },
+        {
+          "query": "冻结明细",
+          "expected": "DETAIL",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "采购建议",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "移仓",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "盘库",
+          "expected": "COUNT",
+          "hits": [
+            "COUNT"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "库位",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "补货",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "薪资",
+          "expected": null,
+          "hits": [],
+          "rank": null,
+          "passed": true
+        }
+      ],
+      "strategy": "hybrid",
+      "ndcg3": 0.9472756790816368,
+      "no_answer": 1,
+      "recall3": 1.0,
+      "mrr": 0.9285714285714286
+    },
+    {
+      "cases": [
+        {
+          "query": "锁库",
+          "expected": "FREEZE",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 2,
+          "passed": true
+        },
+        {
+          "query": "冻结明细",
+          "expected": "DETAIL",
+          "hits": [
+            "DETAIL",
+            "FREEZE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "采购建议",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "移仓",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "盘库",
+          "expected": "COUNT",
+          "hits": [
+            "COUNT"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "库位",
+          "expected": "MOVE",
+          "hits": [
+            "MOVE"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "补货",
+          "expected": "SUPPLY",
+          "hits": [
+            "SUPPLY"
+          ],
+          "rank": 1,
+          "passed": true
+        },
+        {
+          "query": "薪资",
+          "expected": null,
+          "hits": [],
+          "rank": null,
+          "passed": true
+        }
+      ],
+      "strategy": "rerank",
+      "ndcg3": 0.9472756790816368,
+      "no_answer": 1,
+      "recall3": 1.0,
+      "mrr": 0.9285714285714286
+    }
+  ],
   "agent_exit": 0
 }

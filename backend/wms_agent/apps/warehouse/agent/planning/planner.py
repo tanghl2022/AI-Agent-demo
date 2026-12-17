@@ -44,8 +44,14 @@ async def plan(state: Work, runtime: Runtime):
     text, access = state["text"], runtime.context
     semantic_goal = state.get("semantic_goal")
     choices, required, notes = candidates(text, access, semantic_goal)
+    pair = state.get("material_pair", False)
+    if pair:
+        # 仍经过 candidates 的范围、写入、身份约束；证据不完整就澄清。
+        if notes or not access.investigation or any(k not in {"stock","locations"} for k in choices):
+            return dict(tasks=[], analysis=False, fallback=False, notices=notes or ["请明确物料数量与存放位置。"])
+        choices, required = ["stock","locations"], []
     extensions = {}
-    if choices and not semantic_goal:
+    if choices and not semantic_goal and not pair:
         extensions = extend_choices(text, access, principal.get(), choices, notes)
 
     if not choices:
@@ -61,6 +67,8 @@ async def plan(state: Work, runtime: Runtime):
         "不生成参数、指令或用户未要求的查询。", text)
     fallback = proposal is None or not set(proposal.tasks).issubset(choices)
     tasks = list(dict.fromkeys(([] if fallback else proposal.tasks) + required))
+    if pair and set(tasks) != set(choices):
+        return dict(tasks=[], analysis=False, fallback=fallback, notices=["请确认是否同时查询该物料的库存与库位。"])
     if extensions and not extensions.keys() <= set(tasks):
         notes.append("计划未覆盖全部扩展查询，请单独查询遗漏的记录。")
     if "devices" in choices and not VCS.intersection(tasks):

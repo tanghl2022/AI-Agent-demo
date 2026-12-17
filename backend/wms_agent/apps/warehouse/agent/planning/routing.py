@@ -14,10 +14,10 @@ IMPACT = re.compile("影响|导致|造成|拖慢|拖累|关联|原因|效率|为
 JOIN = re.compile("顺便|同时|并且|另外|以及|再查|再看|还想|一起|[？?。；;，,]")
 
 
-def grounded_goal(text, result):
+def grounded_pair(text, result):
     """模型必须给出两个独立原文片段。片段只用于核对，绝不作为工具参数。"""
     cues = result.diagnosis_cues
-    if result.confidence < MIN_DIAGNOSIS_CONFIDENCE or not result.diagnosis_goal or len(cues) != CUE_COUNT:
+    if result.confidence < MIN_DIAGNOSIS_CONFIDENCE or len(cues) != CUE_COUNT:
         return None
     first, second = (cue.strip() for cue in cues)
     if not all(2 <= len(cue) <= MAX_CUE_LENGTH and cue in text for cue in (first, second)):
@@ -27,10 +27,25 @@ def grounded_goal(text, result):
     if not (text.index(first) + len(first) <= text.index(second)
             or text.index(second) + len(second) <= text.index(first)):
         return None
+    return first, second
+
+
+def grounded_goal(text, result):
+    if not result.diagnosis_goal or not grounded_pair(text, result):
+        return None
     # 设备类别不是单机编号，禁止由模型补造 ID。
     if result.diagnosis_goal == "device" and not IDENTIFIER.search(text):
         return None
     return result.diagnosis_goal.value
+
+
+def material_pair(text, result):
+    """双目标原文锚点只允许触发受限的物料视图选择，不直接授权任何动作。"""
+    pair = grounded_pair(text, result)
+    codes = MATERIAL.findall(text)
+    return bool(pair and not result.diagnosis_goal and len(codes)==1
+                and codes[0] == result.material_code and not IDENTIFIER.search(text)
+                and all(not MATERIAL.search(cue) for cue in pair))
 
 
 def requires_interpretation(text):

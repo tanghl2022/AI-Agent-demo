@@ -22,7 +22,7 @@
 2. planning/routing.py 识别复合目标和允许范围。contracts.py 定义白名单、结构化模型和图状态。
 3. planner.py 创建模型调用器，限制预算、补全明确目标。graph.py 只装配 plan → collect → verify → compose。
 4. collection.py 负责并发限额、查询去重、取消和事件。handlers.py 的 create_handlers 为本次请求绑定读取器，调用前不会查询数据。处理器之间不共享不同请求的身份。
-5. 设备与仓库运营联合诊断由 workflows/cross_domain_diagnosis/graph.py 组织，分别调用 subagents/device_analysis 和 subagents/warehouse_operation。诊断仅在证据满足条件时允许模型选择停止，或补查一次今日未完成入库或出库。
+5. 设备与仓库运营联合诊断由 workflows/cross_domain_diagnosis/graph.py 组织，分别调用 subagents/device_analysis 和 subagents/warehouse_operation。诊断仅在证据满足条件时允许模型选择停止，或核对今日未完成入库或出库，首查有新增证据时可复核另一方向，每个方向最多一次。
 6. synthesis.py 核验证据并合成回答。SSE 结束事件仅用本次执行记录生成摘要。
 
 ## 扩展示例

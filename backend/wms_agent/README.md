@@ -1,0 +1,35 @@
+# Agent 源码导航
+
+从 application.py 找 HTTP 装配，从 bootstrap.py 找运行时依赖。生产入口为 python -m wms_agent.run。lab.py 只保留旧的隔离联调命令，实际实现位于 development/。
+
+| 要改的内容 | 首选位置 | 责任边界 |
+|---|---|---|
+| HTTP 路由汇总、运行监控 | api/router.py、api/monitoring.py | 提取参数、检查访问范围、返回 DTO |
+| 仓库 API | apps/warehouse/api/ | router.py 组合普通聊天、流式聊天、模型、知识、查询路由 |
+| 仓库问答 | apps/warehouse/agent/ | service.py 进入已有流程，read_intent.py 分发只读查询 |
+| 复合任务 | apps/warehouse/agent/planning/ | 根据下表定位节点和处理器 |
+| 知识能力 | apps/knowledge/ | index.py 索引，splitting.py 切分，local_retrieval.py 本地检索，semantic.py 语义检索，rag.py 引用与问答 |
+| 访问控制 | security/ | context.py 隔离当前身份，identity.py 处理认证与请求上下文，最终授权由 Java 返回 |
+| 运行观测 | observability/ | context.py 请求范围，usage.py 用量和费用，middleware.py 采集，reports.py 聚合 |
+| 运行库 | infrastructure/monitoring/repository.py | 按租户、仓库和时间存取技术记录 |
+| 外部调用 | integrations/mcp/ | 客户端会话、工具调用、超时、结果转换。access.py 和 knowledge.py 分别适配授权和知识工具 |
+| 工具供给 | 仓库根目录 mcp-server/、vcs-mcp-server/ | 在各自工程内注册工具并适配 Java API，禁止在 Agent 里再实现一份 |
+| 业务权限、库存事务和设备模拟 | 独立 wms-service 工程 | Java 校验业务规则。VCS 演练结果始终标明来源 |
+
+## 跟一遍复合问答
+
+1. agent_stream_router.py 创建 SSE 会话，交给 AgentService。权限来自本次请求。
+2. planning/routing.py 识别复合目标和允许范围。contracts.py 定义白名单、结构化模型和图状态。
+3. planner.py 创建模型调用器，限制预算、补全明确目标。graph.py 只装配 plan → collect → verify → compose。
+4. collection.py 负责并发限额、查询去重、取消和事件。handlers.py 的 create_handlers 为本次请求绑定读取器，调用前不会查询数据。处理器之间不共享不同请求的身份。
+5. synthesis.py 核验证据并合成回答。SSE 结束事件仅用本次执行记录生成摘要。
+
+## 扩展示例
+
+新增一种只读任务时，先检查能否复用现有工具和处理器。需要新能力时同步更新 contracts.py 的允许值和标签、routing.py 的候选条件、handlers.py 的注册项。保持调度循环稳定。新读取器通过现有容器或 bootstrap.py 注入。测试至少覆盖正常、未授权、工具失败和未注册任务。
+
+修改知识来源时按 KnowledgePort 提供 call 实现，在组合根注入 KnowledgeCenter。当前实现为 integrations/mcp/knowledge.py 的 KnowledgeClient。应用层不自行构造连接或读取令牌。
+
+## 检查入口
+
+在项目根运行 `backend/.venv/Scripts/python.exe -m pytest -q backend/tests/test_architecture.py backend/tests/test_structure63.py`。完整交付还需执行 AGENTS.md 规定的回归与评测。

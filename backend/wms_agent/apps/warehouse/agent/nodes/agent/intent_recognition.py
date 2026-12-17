@@ -3,7 +3,7 @@ from typing import Any
 from ...daily import matches
 from ...devices import device_question
 from ...inventory_records import parse_records
-from wms_agent.telemetry import measured, stage
+from wms_agent.observability.context import measured, stage
 
 from wms_agent.apps.warehouse.agent.events.event_context import get_event_publisher
 from wms_agent.apps.warehouse.agent.events.event_types import AgentEventType

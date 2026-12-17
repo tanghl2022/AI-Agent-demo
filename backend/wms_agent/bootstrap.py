@@ -38,24 +38,25 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             analysis_tools=analysis_tools,
         )
         if analysis_tools:
-            from .knowledge import Index
-            from .apps.warehouse.agent.investigation import Investigation
-            from .apps.warehouse.services.mcp_queries import McpQueries
-            from .rag import KnowledgeCenter
+            from wms_agent.apps.knowledge.index import Index
+            from wms_agent.apps.warehouse.agent.investigation import Investigation
+            from wms_agent.apps.warehouse.services.mcp_queries import McpQueries
+            from wms_agent.integrations.mcp.knowledge import KnowledgeClient
+            from wms_agent.apps.knowledge.rag import KnowledgeCenter
             from functools import partial
-            from .integrations.mcp.capabilities import capabilities
+            from wms_agent.integrations.mcp.capabilities import capabilities
             warehouse.agent_service.capabilities = partial(capabilities, settings.mcp, infrastructure.chat_model, vcs=settings.vcs)
-            warehouse.agent_service.rag = KnowledgeCenter(settings.mcp, infrastructure.chat_model)
+            warehouse.agent_service.rag = KnowledgeCenter(KnowledgeClient(settings.mcp), infrastructure.chat_model)
             warehouse.agent_service.investigation = Investigation(Index(settings.knowledge_manifest), McpQueries(analysis_tools))
         if analysis_tools and settings.mcp.token:
             warehouse.agent_service.records = records_reader(settings.mcp)
             warehouse.agent_service.documents = document_reader(settings.mcp)
             warehouse.agent_service.advice_reader = advice_reader(settings.mcp)
             warehouse.agent_service.advice_scope = (settings.advice_tenant, settings.advice_warehouse)
-        from .apps.warehouse.agent.planning import create_planner
+        from wms_agent.apps.warehouse.agent.planning import create_planner
         warehouse.agent_service.planner = create_planner(infrastructure.chat_model)
         if settings.vcs:
-            from .integrations.mcp.devices import device_reader
+            from wms_agent.integrations.mcp.devices import device_reader
             warehouse.agent_service.devices = device_reader(settings.vcs)
         yield ApplicationRuntime(warehouse, infrastructure.audit_pool)
 

@@ -1,31 +1,12 @@
 """Verify JWT and consume the current WMS authorization without caching grants."""
-from contextvars import ContextVar
-from hashlib import sha256
-import json
 import re
 import time
 import jwt
-from fastapi import HTTPException, Request
+from fastapi import Request
 from starlette.responses import JSONResponse
 
-principal = ContextVar("identity", default=None)
-
-
-
-async def access_profile(settings, who):
-    from .integrations.mcp.client import session
-    async with session(settings) as client:
-        reply = await client.call_tool("wms_access", {})
-        result = reply.structuredContent
-        if reply.isError or not result or result.get("success") is not True:
-            return None
-        profile = result["data"]
-        if not who.get("_session") and any(profile.get(k) != who[v] for k,v in (
-            ("tenant","tenant"),("warehouse","warehouse"),("user","sub"),("role","role"))):
-            return None
-        if not isinstance(profile.get("permissions"), list):
-            return None
-        return profile
+from .context import allowed, principal
+from wms_agent.integrations.mcp.access import access_profile
 
 
 async def session_identity(settings, token):
@@ -41,19 +22,6 @@ async def session_identity(settings, token):
                     _session=token), profile
     finally:
         principal.reset(marker)
-
-
-def allowed(permission):
-    who = principal.get()
-    return permission in who.get("permissions", ()) if who else permission == "inventory:read"
-
-
-def scoped(thread):
-    who = principal.get()
-    if not who:
-        return thread
-    parts = [who[k] for k in ("tenant","warehouse","sub","role")] + [thread]
-    return "jwt-"+sha256(json.dumps(parts).encode()).hexdigest()
 
 
 class Authenticate:
@@ -98,7 +66,7 @@ class Authenticate:
             if not profile:
                 return await JSONResponse({"detail":"当前仓库未授权"}, 403)(scope,receive,send)
             who["permissions"] = profile["permissions"]
-            from .telemetry import current
+            from wms_agent.observability.context import current
             if current.get() is not None:
                 current.get()["user"] = who["sub"]
                 current.get()["scope"] = (who["tenant"], who["warehouse"])
@@ -112,10 +80,10 @@ class Authenticate:
 
 
 def install_identity(app, cfg):
-    from .apps.warehouse.api.dependencies import get_request_context
-    from .apps.warehouse.api.dto.chat import ChatRequest
-    from .apps.warehouse.models.request_context import RequestContext
-    from .telemetry import trace_id, summary
+    from wms_agent.apps.warehouse.api.dependencies import get_request_context
+    from wms_agent.apps.warehouse.api.dto.chat import ChatRequest
+    from wms_agent.apps.warehouse.models.request_context import RequestContext
+    from wms_agent.observability.context import trace_id
     if (cfg.dev_auth_enabled or len(cfg.jwt_key.encode()) < 32 or cfg.inventory_tool_source != "mcp" or not cfg.mcp.token):
         raise ValueError("JWT 需要独立密钥、实例范围、MCP 认证并关闭开发身份")
     if cfg.proposal_key and cfg.proposal_key == cfg.jwt_key:
@@ -127,28 +95,3 @@ def install_identity(app, cfg):
         return RequestContext(user_id=who["sub"], tenant_id=who["tenant"], warehouse_id=who["warehouse"],
                               conversation_id=body.conversation_id, request_id=trace_id())
     app.dependency_overrides[get_request_context] = context
-
-    @app.get("/api/ops/activity")
-    async def activity(start: int, end: int, page: int = 1, user: str = "", path: str = "",
-                       trace: str = "", model: str = "", intent: str = "",
-                       called: bool | None = None, success: bool | None = None):
-        from .activity import history, report
-        from asyncio import to_thread
-        if not allowed("monitor:read"):
-            raise HTTPException(403)
-        if not 0 <= start < end <= 4102444800000 or end-start > 31*86400000 or page < 1:
-            raise HTTPException(422, "请选择 31 天以内的有效时间范围")
-        who = principal.get()
-        pool = getattr(getattr(app.state, "runtime", None), "activity_pool", None)
-        rows, storage = await history(pool, app.state.traces, (who["tenant"], who["warehouse"]), start, end)
-        data = await to_thread(report, rows, page, end-start <= 86400000, user=user, path=path,
-                               trace=trace, model=model, intent=intent, called=called, success=success)
-        return JSONResponse(dict(data, storage=storage), headers={"Cache-Control":"no-store"})
-
-    @app.get("/api/ops/metrics")
-    def metrics():
-        if not allowed("monitor:read"):
-            raise HTTPException(403)
-        who = principal.get()
-        scope = (who["tenant"], who["warehouse"])
-        return summary(row for row in app.state.traces if row.get("scope") == scope)

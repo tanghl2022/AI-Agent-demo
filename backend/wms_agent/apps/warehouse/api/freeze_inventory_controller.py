@@ -32,7 +32,7 @@ async def start_freeze_inventory(body: FreezeInventoryStartRequest,
 async def resume_freeze_inventory(body: FreezeInventoryResumeRequest,
                                   service: FreezeWorkflowService = Depends(get_freeze_service)):
     try:
-        from wms_agent.identity import principal
+        from wms_agent.security.context import principal
         actor = body.approverId or (principal.get() or {}).get("sub")
         if not actor:
             raise ValueError("缺少审批人")

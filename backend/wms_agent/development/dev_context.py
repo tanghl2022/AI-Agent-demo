@@ -3,10 +3,10 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 
-from .apps.warehouse.api.dependencies import get_request_context
-from .apps.warehouse.api.dto.chat import ChatRequest
-from .apps.warehouse.models.request_context import RequestContext
-from .config import Settings
+from wms_agent.apps.warehouse.api.dependencies import get_request_context
+from wms_agent.apps.warehouse.api.dto.chat import ChatRequest
+from wms_agent.apps.warehouse.models.request_context import RequestContext
+from wms_agent.config import Settings
 
 
 def install_dev_context(app: FastAPI, settings: Settings):

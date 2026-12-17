@@ -1,12 +1,13 @@
 from types import SimpleNamespace as N
 from unittest.mock import AsyncMock
 import pytest
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.apps.warehouse.agent.state.agent_intent import IntentResult
 from wms_agent.apps.warehouse.models.request_context import RequestContext
-from wms_agent import semantic, telemetry
-from wms_agent.rag import KnowledgeCenter
+from wms_agent.apps.knowledge import semantic
+from wms_agent.observability import reports
+from wms_agent.apps.knowledge.rag import KnowledgeCenter
 
 
 async def test_scoped_hold_investigation():
@@ -63,4 +64,4 @@ async def test_eval_unique_and_safe_settings(monkeypatch):
 
 def test_tool_p95():
     row=dict(ms=100,status=200,tools=[dict(name="read",ms=i,ok=i>1) for i in range(1,21)])
-    assert telemetry.summary([row])["breakdown"]==[dict(name="read",count=20,failed=1,p95=19)]
+    assert reports.summary([row])["breakdown"]==[dict(name="read",count=20,failed=1,p95=19)]

@@ -12,15 +12,17 @@ def create_app(settings: Settings | None = None, *, runtime_factory: RuntimeFact
                   lifespan=create_lifespan(settings, runtime_factory))
 
     if settings.jwt_key:
-        from .identity import install_identity
+        from wms_agent.security.identity import install_identity
+        from .api.monitoring import install_monitoring_routes
         install_identity(app, settings)
+        install_monitoring_routes(app)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
                        allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
     if settings.dev_auth_enabled:
-        from wms_agent.dev_context import install_dev_context
+        from wms_agent.development.dev_context import install_dev_context
         install_dev_context(app, settings)
-    from .telemetry import install_monitor
+    from wms_agent.observability.middleware import install_monitor
     install_monitor(app)
     app.include_router(router)
     if runtime_factory is not create_runtime:

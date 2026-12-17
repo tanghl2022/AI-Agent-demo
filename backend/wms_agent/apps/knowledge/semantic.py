@@ -9,8 +9,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 import httpx
-from .knowledge import ALIASES
-from .telemetry import measured
+from wms_agent.apps.knowledge.index import ALIASES
+from wms_agent.observability.context import measured
 
 log=logging.getLogger(__name__)
 _jobs=set()
@@ -101,7 +101,8 @@ async def remote(entry,payload):
     key=os.getenv(entry.get("keyEnv",""),"")
     headers={"Authorization":"Bearer "+key} if key else {}
     async with httpx.AsyncClient(timeout=entry.get("timeoutSeconds",60),trust_env=False) as client:
-        from .telemetry import now, _record
+        from wms_agent.observability.context import now
+        from wms_agent.observability.usage import record_usage
         start = now()
         data = None
         try:
@@ -115,7 +116,7 @@ async def remote(entry,payload):
             counts = None
             if isinstance(usage, dict) and embedding:
                 counts = dict(input_tokens=usage.get("prompt_tokens", usage.get("total_tokens")), output_tokens=0)
-            _record(counts, entry.get("model"), start, data is not None, "embedding" if embedding else "rerank")
+            record_usage(counts, entry.get("model"), start, data is not None, "embedding" if embedding else "rerank")
 
 
 def validate(vectors,n):

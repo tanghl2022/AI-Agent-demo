@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from wms_agent.application import create_app
 from wms_agent.config import Settings, McpSettings
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 
 
 def test_wms_session_is_verified_by_java(monkeypatch):
@@ -10,7 +10,7 @@ def test_wms_session_is_verified_by_java(monkeypatch):
     async def profile(cfg, who):
         assert principal.get()["_session"] == token
         return dict(tenant="T",warehouse="A",user="bob",role="worker",permissions=["inventory:read"])
-    monkeypatch.setattr("wms_agent.identity.access_profile",profile)
+    monkeypatch.setattr("wms_agent.security.identity.access_profile",profile)
     app = create_app(Settings(jwt_key="b"*32, mcp=McpSettings(token="fixture")))
     client = TestClient(app)
     result = client.get("/api/agent/access",headers={"Authorization":"Bearer "+token,"X-Wms-Tenant":"other"})
@@ -19,7 +19,7 @@ def test_wms_session_is_verified_by_java(monkeypatch):
     assert client.get("/api/agent/access",headers={"Authorization":"Bearer ws_bad"}).status_code==401
     async def revoked(*args):
         return None
-    monkeypatch.setattr("wms_agent.identity.access_profile",revoked)
+    monkeypatch.setattr("wms_agent.security.identity.access_profile",revoked)
     assert client.get("/api/agent/access",headers={"Authorization":"Bearer "+token}).status_code==401
 
 

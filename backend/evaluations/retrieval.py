@@ -1,6 +1,6 @@
 from pathlib import Path
 import json
-from wms_agent.knowledge import Index
+from wms_agent.apps.knowledge.index import Index
 
 
 def evaluate():

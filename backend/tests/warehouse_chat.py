@@ -3,7 +3,7 @@ from types import SimpleNamespace as N
 from unittest.mock import AsyncMock
 import pytest
 
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 from wms_agent.apps.warehouse.agent.graph.builder import create_agent_main_graph
 from wms_agent.apps.warehouse.agent.nodes.agent.context_merge import merge_agent_context
 from wms_agent.apps.warehouse.agent.nodes.agent.intent_recognition import create_intent_recognition_node

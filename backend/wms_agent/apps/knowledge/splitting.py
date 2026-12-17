@@ -2,8 +2,8 @@
 import re
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
-from .knowledge import cosine, terms
-from .local_retrieval import local_vectors, FeatureEncoder
+from wms_agent.apps.knowledge.index import cosine, terms
+from wms_agent.apps.knowledge.local_retrieval import local_vectors, FeatureEncoder
 
 
 class Strategy(BaseModel):

@@ -2,7 +2,7 @@ import uuid
 import re
 from collections import OrderedDict
 from time import monotonic
-from wms_agent.identity import scoped, principal
+from wms_agent.security.context import scoped, principal
 from .advice import advice_command
 from .operations import operations_command
 from typing import Any

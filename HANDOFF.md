@@ -1,4 +1,8 @@
-# WMS AI Agent 新窗口交接（V62）
+# WMS AI Agent 新窗口交接（V63）
+
+V63 按职责整理 Agent 源码。先读 AGENTS.md 第 11 节、architecture/BASELINE.md、[源码导航](backend/wms_agent/README.md) 和 [交付说明](deliveries/D-063/README.md)。对外接口、启动命令和数据库不变。早期交接记录的文件路径以新导航为准。
+
+## V62 交接存档
 
 V62 运行监控见 [交付说明](deliveries/D-062/README.md)。在 wms_agent 运行库执行升级脚本并重启 Agent 后可查历史，保留 monitor:read 和当前仓隔离。未迁移时支持内存降级。Java 和 MCP Server 无需变更。
 

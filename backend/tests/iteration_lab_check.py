@@ -7,7 +7,7 @@ import httpx
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.integrations.mcp.advice import advice_reader
 from wms_agent.integrations.mcp.capabilities import capabilities
-from wms_agent.lab import fixture_mcp, lab_app, ORIGIN
+from wms_agent.development.lab import fixture_mcp, lab_app, ORIGIN
 
 
 async def test_workspace(monkeypatch, tmp_path):
@@ -23,10 +23,11 @@ async def test_workspace(monkeypatch, tmp_path):
         (tmp_path / f"{tenant}-{warehouse}.json").write_text(json.dumps(data))
     async with fixture_mcp(include_java=True) as (settings, system):
         service = AgentService(None, advice_reader(settings))
-        from wms_agent.rag import KnowledgeCenter
+        from wms_agent.integrations.mcp.knowledge import KnowledgeClient
+        from wms_agent.apps.knowledge.rag import KnowledgeCenter
         service.access_settings = settings
         model = SimpleNamespace(model_name="offline", ainvoke=AsyncMock(return_value=SimpleNamespace(content="OK")))
-        service.rag = KnowledgeCenter(settings, model)
+        service.rag = KnowledgeCenter(KnowledgeClient(settings), model)
         service.capabilities = partial(capabilities, settings, model)
         transport = httpx.ASGITransport(app=lab_app(service, system))
         async with httpx.AsyncClient(transport=transport, base_url=ORIGIN, headers={"Origin":ORIGIN}) as client:
@@ -63,14 +64,14 @@ async def test_workspace(monkeypatch, tmp_path):
             assert (await client.post(settings_api,json=policy)).json()["policies"][0]["guidance"]=="简短"
             bad = dict(policy,payload={"model":"unlisted","guidance":""})
             assert (await client.post(settings_api,json=bad)).status_code==400
-            from wms_agent.local_retrieval import LocalVectors
+            from wms_agent.apps.knowledge.local_retrieval import LocalVectors
             class OfflineEncoder:
                 def encode(self, texts, **kwargs):
                     return [[1.0,0.0] for text in texts]
                 def get_sentence_embedding_dimension(self):
                     return 2
-            monkeypatch.setattr("wms_agent.rag.encoder_id", lambda: "a"*64)
-            monkeypatch.setattr("wms_agent.rag.local_vectors", lambda: LocalVectors(OfflineEncoder()))
+            monkeypatch.setattr("wms_agent.apps.knowledge.rag.encoder_id", lambda: "a"*64)
+            monkeypatch.setattr("wms_agent.apps.knowledge.rag.local_vectors", lambda: LocalVectors(OfflineEncoder()))
             indexing=dict(payload,action="build-index",payload={"base":"仓储制度"})
             assert (await client.post("/api/agent/kb",json=indexing)).json()["indexed"]==1
             cases = dict(payload, message="evaluate", payload={"cases":[dict(query="盘点差异",expected="双人复核")]})

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from wms_agent.rag import KnowledgeCenter, ingest, rank
+from wms_agent.apps.knowledge.rag import KnowledgeCenter, ingest, rank
 from wms_agent.apps.warehouse.agent.service import AgentService
 
 
@@ -49,7 +49,7 @@ async def test_answer_only_sends_hits_and_validates_citations(monkeypatch):
     ("请帮我确认出库", None),
 ])
 async def test_assistant_knowledge_before_document_guard(message, expected):
-    from wms_agent.identity import principal
+    from wms_agent.security.context import principal
     token = principal.set(dict(tenant="T",warehouse="W",sub="u",role="reader"))
     try:
         agent = AgentService(None)

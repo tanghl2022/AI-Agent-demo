@@ -71,7 +71,7 @@ class FeatureEncoder:
         return 1024
 
     def encode(self, texts, normalize_embeddings=True):
-        from .knowledge import terms
+        from wms_agent.apps.knowledge.index import terms
         result = []
         for text in texts:
             vector = [0.0] * self.get_sentence_embedding_dimension()

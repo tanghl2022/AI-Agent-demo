@@ -19,7 +19,7 @@ async def test_real_java(monkeypatch, tmp_path):
     register_proposal(mcp, "fixture")
     async with serve(mcp.streamable_http_app()) as url:
         settings = McpSettings(url=url, token="fixture")
-        from wms_agent.identity import principal
+        from wms_agent.security.context import principal
         principal.set(dict(tenant="T",warehouse="W",sub="u",role="reader",permissions=["inventory:read"]))
         tools = {t.name: t for t in await discover_wms_tools(settings)}
         from wms_agent.integrations.mcp.client import session
@@ -84,7 +84,7 @@ async def test_real_java(monkeypatch, tmp_path):
         import json
         from pathlib import Path
         from wms_agent.application import create_app
-        from wms_agent.knowledge import Index
+        from wms_agent.apps.knowledge.index import Index
         from wms_agent.apps.warehouse.agent.investigation import Investigation
         from wms_agent.apps.warehouse.services.mcp_queries import McpQueries
         from wms_agent.apps.warehouse.api.dependencies import get_agent_service, get_freeze_service

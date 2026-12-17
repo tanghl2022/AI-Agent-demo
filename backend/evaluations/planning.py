@@ -8,8 +8,10 @@ from types import SimpleNamespace as N
 
 from langchain_openai import ChatOpenAI
 from wms_agent.config import load_settings
-from wms_agent.identity import principal
-from wms_agent.telemetry import Usage, current, totals
+from wms_agent.security.context import principal
+from wms_agent.observability.usage import Usage
+from wms_agent.observability.context import current
+from wms_agent.observability.reports import totals
 from wms_agent.apps.warehouse.agent.planning import create_planner, workflow
 from wms_agent.apps.warehouse.agent.read_intent import ReadAccess
 

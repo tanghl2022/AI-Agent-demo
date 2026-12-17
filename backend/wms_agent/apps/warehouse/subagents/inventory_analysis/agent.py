@@ -90,7 +90,7 @@ class InventoryAnalysisSubAgent:
         for _ in range(self._max_iterations):
             try:
                 async with asyncio.timeout(self._model_timeout):
-                    from wms_agent.telemetry import stage
+                    from wms_agent.observability.context import stage
                     with stage("inventory"):
                         response = await model.ainvoke(messages)
             except Exception:

@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from warehouse_chat import chat
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 from wms_agent.apps.warehouse.agent.nodes.agent.intent_recognition import rule_intent
 from wms_agent.apps.warehouse.agent.state.agent_intent import IntentResult
 
@@ -90,7 +90,7 @@ async def test_stock_metric_beats_document_route(chat):
 
 
 async def test_one_timed_classification(chat):
-    from wms_agent.telemetry import current
+    from wms_agent.observability.context import current
     ask, agent, model = chat
     model.ainvoke.return_value = IntentResult(intent="SHIPMENT_OPEN", confidence=.9)
     record = {"tools": []}

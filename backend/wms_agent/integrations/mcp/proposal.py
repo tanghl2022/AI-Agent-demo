@@ -2,7 +2,7 @@ import asyncio
 import hmac
 import json
 import time
-from wms_agent.identity import principal, allowed
+from wms_agent.security.context import principal, allowed
 from .client import session
 from .registry import REGISTRY
 
@@ -21,7 +21,7 @@ class ProposalService:
         return await self.send("decide", thread_id, approved=approved, remark=remark)
 
     async def send(self, action, identifier, **fields):
-        from wms_agent.telemetry import current, now
+        from wms_agent.observability.context import current, now
         start_ms = now()
         started = time.monotonic()
         result = await self._send(action,identifier,**fields)

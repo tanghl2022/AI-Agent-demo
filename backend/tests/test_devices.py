@@ -43,7 +43,7 @@ async def test_stale_positions_hidden():
 
 async def test_mcp_identity_isolation(monkeypatch):
     from contextlib import asynccontextmanager
-    from wms_agent.identity import principal
+    from wms_agent.security.context import principal
     from wms_agent.integrations.mcp import client
     from wms_agent.integrations.mcp.config import McpSettings
     from wms_agent.integrations.mcp.devices import device_reader

@@ -1,7 +1,9 @@
 from types import SimpleNamespace as N
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from wms_agent.telemetry import Usage, install_monitor, summary
+from wms_agent.observability.usage import Usage
+from wms_agent.observability.middleware import install_monitor
+from wms_agent.observability.reports import summary
 
 
 def test_trace(monkeypatch):
@@ -24,7 +26,7 @@ def test_trace(monkeypatch):
 
 
 def test_tokens_per_stage_and_missing():
-    from wms_agent.telemetry import current, stage
+    from wms_agent.observability.context import current, stage
     row = dict(input=0,output=0,calls=0,missing=0,tools=[],status=200,ms=3)
     mark = current.set(row)
     try:

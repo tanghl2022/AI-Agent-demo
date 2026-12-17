@@ -1,9 +1,9 @@
 from fastapi.testclient import TestClient
-from wms_agent.lab import lab_app, ORIGIN, ReadOnly
+from wms_agent.development.lab import lab_app, ORIGIN, ReadOnly
 
 
 def test_lab_scope_and_denial(tmp_path, monkeypatch):
-    import wms_agent.lab as lab
+    import wms_agent.development.lab as lab
     monkeypatch.setattr(lab, "DIST", tmp_path)
     (tmp_path / "index.html").write_text("<head></head>")
     (tmp_path / "assets").mkdir()

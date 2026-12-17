@@ -3,7 +3,7 @@ from importlib.util import find_spec
 from os import getenv
 from pathlib import Path
 from urllib.parse import urlsplit
-from .config import load_settings
+from wms_agent.config import load_settings
 
 
 def issues(config):

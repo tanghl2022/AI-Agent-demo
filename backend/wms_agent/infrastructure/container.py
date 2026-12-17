@@ -42,7 +42,7 @@ async def create_infrastructure_container(settings: Settings) -> AsyncIterator[I
         # 同步与异步模型客户端均由本模块管理，避免 SDK 隐式资源泄漏。
         sync_http = stack.enter_context(httpx.Client(timeout=60))
         async_http = await stack.enter_async_context(httpx.AsyncClient(timeout=60))
-        from wms_agent.telemetry import Usage
+        from wms_agent.observability.usage import Usage
         model = ChatOpenAI(callbacks=[Usage()], model=settings.llm_model, api_key=settings.llm_api_key,
                            base_url=settings.llm_base_url, http_client=sync_http,
                            http_async_client=async_http)

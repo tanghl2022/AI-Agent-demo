@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock
 import pytest
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.apps.warehouse.models.request_context import RequestContext
-from wms_agent.rag import KnowledgeCenter
-from wms_agent.local_retrieval import LocalVectors
+from wms_agent.apps.knowledge.rag import KnowledgeCenter
+from wms_agent.apps.knowledge.local_retrieval import LocalVectors
 
 
 @pytest.mark.parametrize('bad', ['', 'gap', 'version', 'self', 'invalid', 'missing', 'curve'])

@@ -1,53 +1,36 @@
-"""Warehouse-scoped technical history. No prompts or business payloads."""
-import asyncio
+"""独立于 HTTP 和数据库的调用统计。"""
 from collections import defaultdict
+from datetime import timedelta, timezone
 from math import ceil
-from datetime import datetime, timezone
-from psycopg.types.json import Jsonb
 
-from .telemetry import totals
-
-LIMIT = 10000
+from .context import instant, LIMIT
 
 
-def instant(ms):
-    return datetime.fromtimestamp(ms / 1000, timezone.utc)
+def totals(rows):
+    counts = {key: sum(r.get(key, 0) for r in rows) for key in ("calls","input","output","missing")}
+    return dict(counts, total=counts["input"] + counts["output"])
 
 
-def is_ai(row):
-    return (row.get("path", "").startswith("/api/agent/chat") or row["calls"] or
-            any(t["name"] != "wms_knowledge" for t in row["tools"]))
-
-
-async def save(pool, row):
-    if not pool:
-        return False
-    try:
-        async with asyncio.timeout(1), pool.connection() as conn:
-            await conn.execute(
-                """INSERT INTO public.agent_activity (trace, tenant, warehouse, started_at, payload)
-                   VALUES (%s,%s,%s,%s,%s)""",
-                (row["trace"], *row["scope"], instant(row["start"]),
-                 Jsonb({k:v for k,v in row.items() if k != "scope"})))
-        return True
-    except Exception:
-        return False  # telemetry must never break chat
-
-
-async def history(pool, memory, scope, start, end):
-    local = [r for r in memory if r.get("scope") == scope and start <= r["start"] < end and is_ai(r)]
-    try:
-        async with asyncio.timeout(4), pool.connection() as conn:
-            cursor = await conn.execute(
-                """SELECT payload FROM public.agent_activity
-                   WHERE tenant=%s AND warehouse=%s AND started_at >= %s AND started_at < %s
-                   ORDER BY started_at DESC LIMIT %s""", (*scope, instant(start), instant(end), LIMIT+1))
-            rows = {r["trace"]:r async for (r,) in cursor}
-        pending = [r for r in local if r["trace"] not in rows and not r.get("saved")]
-        rows.update((r["trace"], r) for r in pending)
-        return list(rows.values()), "mixed" if pending else "postgres"
-    except Exception:
-        return local, "memory"
+def summary(rows):
+    items = list(rows)
+    times = sorted(r["ms"] for r in items)
+    tools = {}
+    for row in items:
+        for tool in row["tools"]:
+            tools.setdefault(tool["name"], []).append(tool)
+    breakdown = []
+    for name, calls in tools.items():
+        durations = sorted(call["ms"] for call in calls)
+        breakdown.append(dict(name=name, count=len(calls), failed=sum(not c["ok"] for c in calls),
+                              p95=durations[ceil(len(calls)*.95)-1]))
+    stages = {}
+    for row in items:
+        for name, usage in row.get("stages", {}).items():
+            stages.setdefault(name, []).append(usage)
+    return dict(tokens=totals(items), stages={name: totals(group) for name, group in stages.items()},
+                breakdown=sorted(breakdown,key=lambda item:-item["p95"]), failed_tools=sum(not t["ok"] for r in items for t in r["tools"]),
+                count=len(items), p95_ms=times[ceil(len(times)*.95)-1] if times else None,
+                errors=sum(r["status"] >= 400 for r in items), recent=items[-30:])
 
 
 def stats(rows):
@@ -58,7 +41,6 @@ def stats(rows):
 
 
 def report(rows, page, hourly, **filters):
-    from datetime import timedelta
     zone = timezone(timedelta(hours=8))
     groups = {key:defaultdict(list) for key in ("interfaces","models","phases","mcp","trend")}
     items = []

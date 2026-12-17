@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from wms_agent.local_retrieval import FeatureEncoder, LocalVectors
+from wms_agent.apps.knowledge.local_retrieval import FeatureEncoder, LocalVectors
 from wms_agent.apps.warehouse.agent.trace_material import trace_material
 
 
@@ -31,7 +31,7 @@ async def test_missing_ledger_never_suggests_posting(monkeypatch):
 async def test_workbench_contract():
     from contextlib import asynccontextmanager
     from test_mcp_inventory import serve
-    from wms_agent.identity import principal
+    from wms_agent.security.context import principal
     from wms_agent.integrations.mcp.config import McpSettings
     from wms_agent.integrations.mcp.client import session
     from wms_mcp.server import create_server
@@ -74,7 +74,7 @@ async def test_workbench_contract():
 async def test_records_streamable_http():
     from contextlib import asynccontextmanager
     from test_mcp_inventory import serve
-    from wms_agent.identity import principal
+    from wms_agent.security.context import principal
     from wms_agent.integrations.mcp.config import McpSettings
     from wms_agent.integrations.mcp.advice import records_reader
     from wms_agent.apps.warehouse.agent.inventory_records import answer_records

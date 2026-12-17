@@ -1,7 +1,9 @@
 import asyncio
 from types import SimpleNamespace as NS
-from wms_agent.activity import report, history, save
-from wms_agent.telemetry import current, stage, Usage, answer
+from wms_agent.observability.reports import report
+from wms_agent.infrastructure.monitoring.repository import history, save
+from wms_agent.observability.context import current, stage, answer
+from wms_agent.observability.usage import Usage
 from wms_agent.integrations.mcp.registry import Executor
 
 

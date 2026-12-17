@@ -1,6 +1,6 @@
 import pytest
-from wms_agent.splitting import split
-from wms_agent.rag import prepare, rank
+from wms_agent.apps.knowledge.splitting import split
+from wms_agent.apps.knowledge.rag import prepare, rank
 
 
 def test_structural_boundaries():
@@ -22,7 +22,7 @@ def test_parent_retrieval_excludes_disabled():
 
 
 def test_semantic_fallback_and_limits(monkeypatch):
-    monkeypatch.setattr("wms_agent.splitting.local_vectors",lambda:None)
+    monkeypatch.setattr("wms_agent.apps.knowledge.splitting.local_vectors",lambda:None)
     rows,settings=split(["检查入库订单。运输车辆调度。"],dict(mode="semantic",minimum=2,overlap=0))
     assert len(rows)==2 and settings["engine"]=="词项近似"
     for bad in (dict(size=12),dict(overlap=401),dict(mode="missing"),dict(parent=1)):
@@ -44,8 +44,8 @@ async def test_preview_revision_and_changed_options():
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
     from fastapi import HTTPException
-    from wms_agent.identity import principal
-    from wms_agent.apps.warehouse.api.agent_stream_router import knowledge
+    from wms_agent.security.context import principal
+    from wms_agent.apps.warehouse.api.knowledge_router import knowledge
     call=AsyncMock()
     service=SimpleNamespace(rag=SimpleNamespace(call=call))
     source=[{"pages":["# 上架\n"+"核对箱格"*100]}]

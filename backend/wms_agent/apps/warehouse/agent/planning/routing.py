@@ -1,0 +1,94 @@
+"""识别复合目标、绑定范围并限制可选能力。"""
+import re
+from ..devices import CONTROL, IDENTIFIER
+from ..order_inquiry import MATERIAL
+from .contracts import VCS
+
+
+TODAY = re.compile("今天|今日|本日|当天")
+WAREHOUSE = re.compile("仓库|本仓|全仓|仓储|库房|当前仓")
+EQUIPMENT = re.compile("设备|堆垛机|输送线|传送带|活动告警|AGV|VCS|PLC", re.I)
+IMPACT = re.compile("影响|导致|造成|拖慢|拖累|关联|原因|效率|为什么|是否有关")
+JOIN = re.compile("顺便|同时|并且|另外|以及|再查|再看|还想|一起|[？?。；;，,]")
+
+
+def compound(text):
+    if text.strip().startswith(("/rag ", "查知识库", "知识库问答", "知识库：")):
+        return False
+    device = EQUIPMENT.search(text) or IDENTIFIER.search(text)
+    warehouse = TODAY.search(text) and WAREHOUSE.search(text)
+    material = MATERIAL.search(text) and re.search("库存|库位|预占", text)
+    if len(set(MATERIAL.findall(text)))>1 and "库存" in text:
+        return True
+    if device and (warehouse or material or re.search("入库|出库|发货|收货", text)):
+        return True
+    if TODAY.search(text) and "入库订单" in text and "出库订单" in text:
+        return True
+    return bool(JOIN.search(text.rstrip("？?。")) and (
+        warehouse and material or material and "库存" in text and "库位" in text
+        or warehouse and re.search("概览|运行|整体|运营",text) and re.search("入库订单|出库订单",text)))
+
+
+def order_filter(text, key):
+    """Only share a modifier if it precedes a coordinated list of orders."""
+    label = "入库订单" if key == "receipts" else "出库订单"
+    each = re.split(r"[，,。；;？?]|顺便|同时|另外", text)
+    fragment = next((part for part in each if label in part), "")
+    if "入库订单" in fragment and "出库订单" in fragment:
+        parts = re.split("和|与|以及|、", fragment)
+        own = next((part for part in parts if label in part), "")
+        if re.search("未完成|已完成|缺货|库存不足", own) or re.search("订单.*(?:未完成|已完成|缺货|库存不足)",fragment):
+            fragment = own
+    flag = re.search("未完成|已完成|缺货|库存不足", fragment)
+    return " " + flag[0] if flag else ""
+
+
+def candidates(text, access):
+    choices, required, notes = [], [], []
+    codes = set(MATERIAL.findall(text))
+    ids = set(IDENTIFIER.findall(text.upper()))
+    has_devices = EQUIPMENT.search(text) or ids
+    unbound = IDENTIFIER.sub("", MATERIAL.sub("", text))
+    if re.search(r"[0-9]|(?<![a-zA-Z])(?:OUT|IN|CK|PO|MV)-", unbound, re.I):
+        return [], [], ["存在无法安全绑定的单号、日期或数量，请分开查询。"]
+    if len(text) > 1200 or re.search(
+            r"跨仓|各仓|所有仓|全部仓|其他仓|全公司|每个仓|号仓|WH[0-9]|昨天|昨日|前天|明天|上周|本周|月|季度|去年|最近|过去|近.{1,3}天|\d{4}[-年]",text,re.I):
+        return [], [], ["请限定当前仓、今日业务或当前状态，其他日期和跨仓查询请分开提出。"]
+    if CONTROL.search(text) or re.search("释放|冻结|解冻|扣减|过账|提交|审批|移库|确认出库|调整库存|发起调拨",text):
+        return [], [], ["复合分析只读，不发送设备指令或办理库存操作。请单独说明查询目标。"]
+    if TODAY.search(text) and WAREHOUSE.search(text) and re.search("概览|运行|整体|情况|风险|怎么样|运营", text):
+        required.append("warehouse")
+    elif has_devices and re.search("效率|延误|延迟|影响|拖慢", text) and re.search("出库|发货|入库|收货",text):
+        choices.append("warehouse")
+    if re.search("入库订单|入库单|收货单",text):
+        required.append("receipts")
+    if re.search("出库订单|出库单|发货单",text):
+        required.append("shipments")
+    if codes:
+        if len(codes)>1:
+            if len(codes)>3 or re.search("库位|预占|批次|订单|流水|冻结",text):
+                return [], [], ["多物料请求支持最多三种物料的库存查询，请将其他查询分开。"]
+            required.append("stock")
+        else:
+            for label, key in [("库存","stock"),("库位","locations"),("预占","holds")]:
+                if label in text:
+                    required.append(key)
+    if has_devices:
+        if len(ids)>1:
+            notes.append("请一次指定一台设备或查询设备概览。")
+        elif ids:
+            required.append("device")
+        else:
+            choices.extend(["devices","alarms"])
+    if not access.documents and any(t in choices+required for t in ("warehouse","receipts","shipments","holds")):
+        notes.append("当前未启用仓库单据查询。")
+        choices = [k for k in choices if k!="warehouse"]
+        required = [k for k in required if k not in {"warehouse","receipts","shipments","holds"}]
+    if not access.investigation and any(k in required for k in ("stock","locations")):
+        notes.append("当前未启用物料查询。")
+        required = [k for k in required if k not in {"stock","locations"}]
+    if not access.devices and VCS.intersection(choices+required):
+        notes.append("当前未启用 VCS 设备演练，未取得现场设备数据。")
+        choices = [k for k in choices if k not in VCS]
+        required = [k for k in required if k not in VCS]
+    return choices+required, required, notes

@@ -24,14 +24,14 @@ ALLOWED_TOOLS = tuple(k for k, v in REGISTRY.items() if v.group == "inventory")
 @asynccontextmanager
 async def session(settings: McpSettings, *, forward_identity=True):
     headers = {"Authorization": f"Bearer {settings.token}"} if settings.token else {}
-    from wms_agent.identity import principal
+    from wms_agent.security.context import principal
     who = principal.get() if forward_identity else None
     if who and who.get("_session"):
         headers["X-Wms-Session"] = who["_session"]
     elif who:
         for header, key in (("Tenant","tenant"), ("Warehouse","warehouse"), ("User","sub"), ("Role","role")):
             headers["X-Wms-" + header] = who[key]
-    from wms_agent.telemetry import trace_id
+    from wms_agent.observability.context import trace_id
     headers["X-Trace-Id"] = trace_id()
     async with httpx.AsyncClient(headers=headers, timeout=settings.timeout, trust_env=False, verify=_TLS_CONTEXT) as http:
         async with streamable_http_client(settings.url, http_client=http) as (read, write, _):

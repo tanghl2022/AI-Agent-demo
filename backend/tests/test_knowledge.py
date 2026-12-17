@@ -4,7 +4,7 @@ from types import SimpleNamespace as N
 from pathlib import Path
 import pytest
 from evaluations.retrieval import evaluate
-from wms_agent.knowledge import Index, pages
+from wms_agent.apps.knowledge.index import Index, pages
 from wms_agent.apps.warehouse.agent.investigation import Investigation
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.apps.warehouse.models.request_context import RequestContext

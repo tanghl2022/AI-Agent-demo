@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from langgraph.runtime import Runtime
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 from .devices import answer_devices, device_question
 from .inventory_records import answer_records
 from .daily import overview, supported_scope

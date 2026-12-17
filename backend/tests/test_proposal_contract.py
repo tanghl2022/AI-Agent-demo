@@ -8,7 +8,7 @@ from test_mcp_inventory import serve
 from wms_mcp.server import create_server
 from wms_mcp.config import ServerSettings
 from wms_agent.config import Settings, McpSettings
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 from wms_agent.integrations.mcp.client import discover_wms_tools
 from wms_agent.integrations.mcp.proposal import ProposalService
 

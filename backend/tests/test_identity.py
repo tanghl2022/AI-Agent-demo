@@ -3,7 +3,7 @@ import jwt
 from fastapi.testclient import TestClient
 from fastapi import Depends
 from wms_agent.config import Settings, McpSettings
-from wms_agent.identity import scoped
+from wms_agent.security.context import scoped
 from wms_agent.application import create_app
 from wms_agent.apps.warehouse.api.dependencies import get_request_context
 
@@ -20,7 +20,7 @@ def test_scope(monkeypatch):
         if who["tenant"]!="T" or who["warehouse"] not in {"W","W2"} or who["role"] not in {"reader","auditor"}:
             return None
         return {"permissions":["monitor:read" if who["role"]=="auditor" else "inventory:read"]}
-    monkeypatch.setattr("wms_agent.identity.access_profile", grants)
+    monkeypatch.setattr("wms_agent.security.identity.access_profile", grants)
     app = create_app(Settings(jwt_key=KEY, inventory_tool_source="mcp", mcp=McpSettings(token="secret"),
                               advice_tenant="T",advice_warehouse="W"))
     @app.post("/test")
@@ -45,10 +45,10 @@ def test_scope(monkeypatch):
     assert client.get(url+"&page=-1",headers=auth(role="auditor")).status_code==422
 
     from wms_agent.apps.warehouse.api.dependencies import get_agent_service
-    from wms_agent.telemetry import _record
+    from wms_agent.observability.usage import record_usage
     class Chat:
         async def chat(self, **kwargs):
-            _record(dict(input_tokens=42, output_tokens=7), "model")
+            record_usage(dict(input_tokens=42, output_tokens=7), "model")
             return dict(status="SUCCESS",intent="READ",answer="private answer")
     app.dependency_overrides[get_agent_service]=Chat
     stream=client.post("/api/agent/chat/stream",headers=auth(),json=dict(conversationId="c",message="private question"))

@@ -39,7 +39,7 @@ async def operations_command(message, read, context, scope):
     if not TOPIC.search(message):
         return await health_command(message, read, context, scope)
     failed = dict(intent="OPERATIONS",status="FAILED",answer="当前仓作业明细不可用，请核对权限和同步状态。")
-    from wms_agent.identity import principal
+    from wms_agent.security.context import principal
     who = principal.get()
     if (not context or not read or (context.tenant_id,context.warehouse_id) != scope
             or (who and (who["tenant"],who["warehouse"]) != scope)):

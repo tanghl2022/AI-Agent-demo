@@ -1,0 +1,57 @@
+"""只读任务处理器工厂。仅绑定依赖，不发起预查询。"""
+import asyncio
+import re
+from functools import partial
+
+from ..daily import overview
+from ..devices import IDENTIFIER, answer_devices
+from ..documents import analyze
+from ..order_inquiry import MATERIAL
+from .routing import order_filter
+
+
+def create_handlers(text, access, who, documents, signals, gate):
+    """每次请求独立绑定已授权的读取器，注册表不缓存身份或结果。"""
+    async def warehouse():
+        return await overview(documents, who["warehouse"], who.get("permissions", ()), signals=signals)
+
+    async def device(query=None):
+        async with gate:
+            return await answer_devices(query or IDENTIFIER.search(text.upper())[0], access.devices)
+
+    async def document(key, arg):
+        if key in {"receipts", "shipments"}:
+            arg += order_filter(text, key)
+        material = MATERIAL.search(text)
+        if material:
+            arg += " " + material[0]
+        if key == "holds" and re.search("超期|逾期", text):
+            arg += " 超期"
+        result, _ = await analyze(arg, documents, who["warehouse"])
+        return result
+
+    async def inventory(reader_factory):
+        reader = reader_factory()
+        codes = list(dict.fromkeys(MATERIAL.findall(text)))
+
+        async def lookup(code):
+            async with gate:
+                return await reader(code)
+
+        replies = await asyncio.gather(*(lookup(code) for code in codes), return_exceptions=True)
+        valid = sum(isinstance(r, str) for r in replies)
+        lines = [r if isinstance(r, str) else code+" 未取得数据。" for code,r in zip(codes, replies)]
+        return dict(status="SUCCESS" if valid == len(codes) else "PARTIAL" if valid else "FAILED",
+                    answer="\n".join(lines))
+
+    return {
+        "warehouse": warehouse,
+        "devices": partial(device, "设备概览"),
+        "alarms": partial(device, "活动告警"),
+        "device": device,
+        "receipts": partial(document, "receipts", "今日入库订单"),
+        "shipments": partial(document, "shipments", "今日出库订单"),
+        "holds": partial(document, "holds", "预占明细"),
+        "stock": partial(inventory, lambda: access.investigation.stock),
+        "locations": partial(inventory, lambda: access.investigation.locations),
+    }

@@ -90,7 +90,7 @@ async def test_compound_no_duplicate_daily_reads(chat):
 
 
 async def test_token_budget_skip_review(chat):
-    from wms_agent.telemetry import current
+    from wms_agent.observability.context import current
     from wms_agent.apps.warehouse.agent.planning import Plan
     ask, agent, _ = chat
     agent.planner = AsyncMock(return_value=Plan(tasks=["warehouse"],analysis=True))

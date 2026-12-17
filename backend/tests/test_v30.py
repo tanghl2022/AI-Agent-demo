@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from wms_agent.apps.warehouse.agent.service import AgentService
 from wms_agent.apps.warehouse.models.request_context import RequestContext
-from wms_agent.rag import KnowledgeCenter
-from wms_agent.local_retrieval import LocalVectors
+from wms_agent.apps.knowledge.rag import KnowledgeCenter
+from wms_agent.apps.knowledge.local_retrieval import LocalVectors
 
 
 CTX = RequestContext(request_id="r", conversation_id="c", tenant_id="t", warehouse_id="W", user_id="u")

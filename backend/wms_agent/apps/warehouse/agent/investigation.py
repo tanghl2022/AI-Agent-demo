@@ -3,7 +3,7 @@ import asyncio
 from collections import OrderedDict
 import re
 from time import monotonic
-from wms_agent.identity import principal
+from wms_agent.security.context import principal
 from .advice import advice_command
 from .events.event_context import get_event_publisher
 from .events.event_types import AgentEventType

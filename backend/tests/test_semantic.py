@@ -1,7 +1,7 @@
 import json
 from unittest.mock import AsyncMock
 import pytest
-from wms_agent import semantic as sem
+from wms_agent.apps.knowledge import semantic as sem
 
 
 @pytest.fixture

@@ -50,7 +50,7 @@ class Executor:
         self.clock = clock
 
     async def read(self, invoke):
-        from wms_agent.telemetry import current, now
+        from wms_agent.observability.context import current, now
 
         async def attempt():
             start = now()
@@ -67,7 +67,7 @@ class Executor:
         return await self._read(attempt)
 
     async def _read(self, invoke):
-        from wms_agent.identity import allowed
+        from wms_agent.security.context import allowed
         if self.policy.risk != "READ" or not allowed(self.policy.permission):
             return failure("FORBIDDEN", "不允许调用此工具")
         try:

@@ -50,6 +50,9 @@ async def evaluate(live):
                 rows.append(dict(row, status="error", error=type(exc).__name__))
                 continue
         expected = [case["intent"], case.get("material"), case.get("quantity")]
+        if "targets" in case:
+            expected.append(case["targets"])
+            actual.append(0 if direct else len(result["turn_targets"]))
         if case.get("grounded"):
             expected.append(True)
             actual.append(not direct and bool(result.get("turn_diagnosis_goal")))

@@ -49,11 +49,12 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
         from .planning import compound, workflow
         goal = None
         pair = state.get("turn_material_pair", False)
-        if not compound(text) and not pair:
+        targets = state.get("turn_targets", [])
+        if not compound(text) and not pair and not targets:
             goal = state.get("turn_diagnosis_goal")
             if not goal:
                 return clarify("请确认是否需要同时核查今日仓库作业和演练设备。")
-        result = await workflow.ainvoke({"text": text, "semantic_goal": goal, "material_pair":pair}, context=access)
+        result = await workflow.ainvoke({"text": text, "semantic_goal": goal, "material_pair": pair, "targets": targets}, context=access)
         return dict(**reset, status=result["status"], answer=result["answer"])
     if intent == "VCS_DEMO":
         if not device_question(text):

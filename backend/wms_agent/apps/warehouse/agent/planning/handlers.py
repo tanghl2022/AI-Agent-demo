@@ -12,7 +12,7 @@ from .routing import order_filter
 from ...models.diagnosis import DeviceGoal
 
 
-def create_handlers(text, access, who, documents, signals, gate):
+def create_handlers(text, access, who, documents, signals, gate, unfinished=()):
     """每次请求独立绑定已授权的读取器，注册表不缓存身份或结果。"""
     async def warehouse():
         specialist = WarehouseOperationSubAgent(documents, who["warehouse"], tuple(who.get("permissions", ())))
@@ -26,7 +26,7 @@ def create_handlers(text, access, who, documents, signals, gate):
 
     async def document(key, arg):
         if key in {"receipts", "shipments"}:
-            arg += order_filter(text, key)
+            arg += " 未完成" if key in unfinished else order_filter(text, key)
         material = MATERIAL.search(text)
         if material:
             arg += " " + material[0]

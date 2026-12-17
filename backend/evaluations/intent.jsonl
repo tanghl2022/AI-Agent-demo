@@ -47,3 +47,5 @@
 {"text":"查 MAT001 库存流水，同时查库位","intent":"COMPOUND_READ","critical":true}
 {"text":"查 MAT001 库存流水和库位","intent":"COMPOUND_READ","critical":true}
 {"text":"MAT001 手头有几件，去哪儿取？","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}
+{"text":"今天哪些货没发走，哪些还没收进来？","intent":"COMPOUND_READ","targets":2,"critical":true}
+{"text":"今天哪些货没发走，哪些还没收进来，MAT001 还能用多少？","intent":"COMPOUND_READ","material":"MAT001","targets":3,"critical":true}

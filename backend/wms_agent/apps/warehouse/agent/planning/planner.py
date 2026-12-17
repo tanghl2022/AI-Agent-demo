@@ -44,6 +44,16 @@ async def plan(state: Work, runtime: Runtime):
     text, access = state["text"], runtime.context
     semantic_goal = state.get("semantic_goal")
     choices, required, notes = candidates(text, access, semantic_goal)
+    targets = state.get("targets")
+    if targets:
+        from ..capabilities.semantic import select_targets
+        selected = None if notes else await select_targets(text, targets, access, principal.get())
+        if not selected or not set(required).issubset(selected[0].tasks):
+            return dict(tasks=[], analysis=False, fallback=False,
+                        notices=notes or ["未能逐项确认查询目标，请分别说明需要的单据、物料或设备。"])
+        proposal, labels = selected
+        return dict(tasks=proposal.tasks, labels=labels, unfinished=proposal.unfinished,
+                    analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)
     if pair:
         # 仍经过 candidates 的范围、写入、身份约束；证据不完整就澄清。

@@ -28,6 +28,7 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 单个 MAT 编码同时问剩余数量和存储位置时也选 COMPOUND_READ，填 material_code，diagnosis_goal=null，diagnosis_cues 逐字摘录两个目标（不含编码）。
 设备与作业的 COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。
 示例：“机械出问题了吗？货都发不走” → COMPOUND_READ，alarms，["货都发不走","机械出问题"]。
+其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。上面两种专用组合不填 targets。
 两个目标明确时分类把握高，confidence 只反映意图，不能因故障原因不明而降低。其他意图不填目标和线索。禁止生成工具参数。
 """.strip()
 
@@ -204,11 +205,14 @@ def create_intent_recognition_node(
                 }
             )
 
+        from ...capabilities.semantic import grounded_targets
         from ...planning.routing import grounded_goal, material_pair
         goal = grounded_goal(user_message, result) if result.intent.value == "COMPOUND_READ" else None
         return {
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
+            "turn_targets": grounded_targets(user_message, result.targets, result.confidence)
+                            if result.intent.value == "COMPOUND_READ" and not result.diagnosis_goal else [],
             "turn_material_pair": result.intent.value == "COMPOUND_READ" and material_pair(user_message, result),
             "turn_intent":
                 result.intent.value,

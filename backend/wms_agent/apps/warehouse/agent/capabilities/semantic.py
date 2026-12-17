@@ -51,10 +51,16 @@ async def select_targets(text, targets, access, who):
     catalog = available(text, access, who)
     if len(catalog) < len(targets):
         return None
-    proposal = await infer(access.planner, plan_contract(catalog),
+    from pydantic import create_model
+    from typing import Literal
+    schema = create_model("GoalPlan", __base__=plan_contract(catalog),
+                          unfinished=(list[Literal["receipts", "shipments"]], []))
+    proposal = await infer(access.planner, schema,
         f"只读能力目录 {catalog}。按给定目标顺序逐项选择一个最匹配的键，tasks 不可重复。"
-        "没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
+        "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
         str(targets))
     if not proposal or len(proposal.tasks) != len(targets) or len(set(proposal.tasks)) != len(targets):
+        return None
+    if not set(proposal.unfinished) <= set(proposal.tasks):
         return None
     return proposal, {key: catalog[key] for key in proposal.tasks}

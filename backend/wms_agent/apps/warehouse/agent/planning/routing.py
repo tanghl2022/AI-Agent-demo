@@ -2,7 +2,7 @@
 import re
 from ..devices import CONTROL, IDENTIFIER
 from ..order_inquiry import MATERIAL
-from ..inventory_records import TOPICS
+from ..capabilities.selector import material_goals, multi_material_goal
 from .contracts import VCS
 from ...models.diagnosis import CUE_COUNT, MAX_CUE_LENGTH, MIN_DIAGNOSIS_CONFIDENCE
 
@@ -47,6 +47,8 @@ def requires_interpretation(text):
 def compound(text):
     if text.strip().startswith(("/rag ", "查知识库", "知识库问答", "知识库：")):
         return False
+    if multi_material_goal(text):
+        return True
     device = EQUIPMENT.search(text) or IDENTIFIER.search(text)
     warehouse = TODAY.search(text) and WAREHOUSE.search(text)
     material = MATERIAL.search(text) and re.search("库存|库位|预占", text)
@@ -109,13 +111,8 @@ def candidates(text, access, semantic_goal=None):
                 return [], [], ["多物料请求支持最多三种物料的库存查询，请将其他查询分开。"]
             required.append("stock")
         else:
-            # 库存流水、批次库存等有独立的记录契约，不能退化为查库存余额。
-            remaining = text
-            for topic in TOPICS:
-                remaining = remaining.replace(topic, "")
-            for label, key in [("库存","stock"),("库位","locations"),("预占","holds")]:
-                if label in remaining:
-                    required.append(key)
+            keys, _ = material_goals(text)
+            required.extend(keys)
     if has_devices:
         if len(ids)>1:
             notes.append("请一次指定一台设备或查询设备概览。")

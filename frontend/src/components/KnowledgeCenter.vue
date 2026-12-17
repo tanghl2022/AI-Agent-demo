@@ -6,13 +6,15 @@ import StrategyStudio from './StrategyStudio.vue'
 const props = defineProps<{ page:string }>()
 const base = defineModel<string>('base', { required:true })
 type Version = {title:string;rev:number;state:'live'|'draft'|'archived';author:string;created:string;count:number}
-type Chunk = {page:number;text:string;enabled:boolean;section?:string;parent?:number;kind?:string}
+type Chunk = {chunkId:string;seq:number;page:number;text:string;enabled:boolean;section?:string;parent?:number;kind?:string}
 const labels = {live:'已发布',draft:'草稿',archived:'已归档'}
 const roles = ref<string[]>([])
 const bases = ref<{base:string;enabled:boolean;roles:string[]}[]>([])
 const versions = ref<Version[]>([])
 const usage = ref<{kind:string;total:number;matched:number;hits:number}[]>([])
 const chunks = ref<Chunk[]>([])
+const chunkPage=ref(1)
+const visibleChunks=computed(()=>chunks.value.slice((chunkPage.value-1)*20,chunkPage.value*20))
 const hits = ref<{text:string;source:string;similarity:number}[]>()
 const selected = ref(0)
 const current = computed(()=>versions.value[selected.value])
@@ -43,6 +45,7 @@ async function buildIndex() {
   notice.value='已索引 '+data.indexed+' 个已发布切片'
 }
 async function loadChunks() {
+  chunkPage.value=1
   chunks.value=[]
   const v=current.value
   if(v) chunks.value=await call('chunks',{title:v.title,rev:v.rev})
@@ -141,11 +144,13 @@ onMounted(()=>run(refresh))
             <option v-for="(v,i) in versions" :value="i" :key="i">{{ v.title }} v{{ v.rev }} · {{ labels[v.state] }}</option>
           </select>
           <p>仅草稿可编辑，停用的切片不参与检索。</p>
-          <article v-for="(c,index) in chunks" :key="index">
-            第 {{ c.page }} 页 · 切片 {{ index+1 }} <span v-if="c.kind">{{c.kind}} {{c.section}} {{c.parent?' · 父段 '+c.parent:''}}</span>
+          <p>共 {{chunks.length}} 片　<button class="outline" :disabled="chunkPage===1" @click="chunkPage--">上一页</button>
+            第 {{chunkPage}} 页　<button class="outline" :disabled="chunkPage*20>=chunks.length" @click="chunkPage++">下一页</button></p>
+          <article v-for="c in visibleChunks" :key="c.chunkId">
+            原文第 {{ c.page }} 页 · 切片 {{ c.seq }} · ID {{c.chunkId}} <span v-if="c.kind">{{c.kind}} {{c.section}} {{c.parent?' · 父段 '+c.parent:''}}</span>
             <label><input type="checkbox" v-model="c.enabled" :disabled="current?.state!=='draft'"/>启用</label>
             <textarea v-model="c.text" maxlength="1000" :readonly="current?.state!=='draft'" />
-            <button v-if="current?.state==='draft'" @click="run(async()=>{await call('edit',{title:current?.title,rev:current?.rev,index,...c})},'切片已保存')">保存切片</button>
+            <button v-if="current?.state==='draft'" @click="run(async()=>{await call('edit',{title:current?.title,rev:current?.rev,index:c.seq-1,...c})},'切片已保存')">保存切片</button>
           </article>
         </template>
         <template v-else>

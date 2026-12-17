@@ -1,3 +1,7 @@
+# V54 本机交接 · 2026-12-17
+
+[分行存储及查询](deliveries/D-054/README.md) 已部署，Java 3cf9c1c。kb_version.body 已移除，历史文档中的旧 SQL 不再适用。
+
 # V53 本机交接 · 2026-12-17
 
 [切片策略与版本对比](deliveries/D-053/README.md) 已部署，Java 2da876b。新版本保留解析文本，旧草稿未修改。重新登录刷新菜单。

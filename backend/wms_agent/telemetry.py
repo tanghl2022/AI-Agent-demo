@@ -10,6 +10,18 @@ from langchain_core.callbacks import BaseCallbackHandler
 current = ContextVar("meter", default=None)
 
 
+async def measured(name, task):
+    start = monotonic()
+    ok = False
+    try:
+        value = await task
+        ok = True
+        return value
+    finally:
+        if current.get() is not None:
+            current.get()["tools"].append(dict(name=name, ms=round((monotonic()-start)*1000), ok=ok))
+
+
 def trace_id():
     return (current.get() or {}).get("trace") or str(uuid4())
 
@@ -78,6 +90,15 @@ def install_monitor(app):
 def summary(rows):
     items = list(rows)
     times = sorted(r["ms"] for r in items)
-    return dict(failed_tools=sum(not t["ok"] for r in items for t in r["tools"]),
+    tools = {}
+    for row in items:
+        for tool in row["tools"]:
+            tools.setdefault(tool["name"], []).append(tool)
+    breakdown = []
+    for name, calls in tools.items():
+        durations = sorted(call["ms"] for call in calls)
+        breakdown.append(dict(name=name, count=len(calls), failed=sum(not c["ok"] for c in calls),
+                              p95=durations[ceil(len(calls)*.95)-1]))
+    return dict(breakdown=sorted(breakdown,key=lambda item:-item["p95"]), failed_tools=sum(not t["ok"] for r in items for t in r["tools"]),
                 count=len(items), p95_ms=times[ceil(len(times)*.95)-1] if times else None,
                 errors=sum(r["status"] >= 400 for r in items), recent=items[-30:])

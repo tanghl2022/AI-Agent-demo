@@ -36,3 +36,12 @@ it('调拨申请和独立复核按权限分别展示',()=>{
   expect(authorizedMenus({menus,permissions:['inventory:read','transfer:approve']} as Profile).map(x=>x.code))
     .toEqual(['reviews','activity','classification'])
 })
+
+
+it('新增导航遵循授权且保留原管理入口',()=>{
+  const menus=['faq','simulation','vectors','evaluation','permissions','parameters','menus'].map((code,i)=>({
+    code,permission:['inventory:read','inventory:read','admin:knowledge','admin:ai','admin:roles','admin:ai','platform:menus'][i]
+  }))
+  expect(authorizedMenus({menus,permissions:['inventory:read']} as Profile).map(m=>m.code)).toEqual(['faq','simulation'])
+  expect(authorizedMenus({menus,permissions:menus.map(m=>m.permission)} as Profile)).toHaveLength(7)
+})

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { apiHeaders } from '../services/agent'
+const props=defineProps<{mode?:string}>()
+const params=ref<Record<string,string|number>>({})
+const stats=ref<{ranks:number[];elapsedMs:number;queries:number}>()
 type Policy = {id:number;model:string;guidance:string;author:string;created:string}
 type Settings = {models:string[];policies:Policy[];scores:{count:number;hits:number;author:string;time:string}[]}
 const data=ref<Settings>()
@@ -20,13 +23,19 @@ async function run(action='settings') {
   busy.value=true
   status.value=''
   try {
-    if(action==='evaluate') {
+    if(props.mode==='parameters'){
+      params.value=await call('parameters')
+    } else if(action==='evaluate') {
+      results.value=[]
+      if(!confirm('将使用当前检索配置运行评测。线上模型会收到样例问题，请确认可以发送。'))return
       const inputs=cases.value.trim().split('\n').map(line=>{
         const split=line.indexOf('|')
         if(split<1 || !line.slice(split+1).trim()) throw Error('每行填写问题和预期原文，中间用 | 分隔。')
         return {query:line.slice(0,split).trim(),expected:line.slice(split+1).trim()}
       })
-      results.value=(await call('evaluate',{cases:inputs})).results
+      const result=await call('evaluate',{cases:inputs})
+      results.value=result.results
+      stats.value=result
       if(data.value) data.value.scores=(await call('settings')).scores
     } else {
       data.value=await call(action,{model:model.value,guidance:guidance.value})
@@ -40,9 +49,14 @@ onMounted(()=>run())
 </script>
 <template>
   <section>
-    <h3>知识问答配置</h3>
+    <h3>{{mode==='parameters'?'当前服务运行参数':mode==='evaluation'?'当前仓库 · 前三条召回评测':'知识问答配置'}}</h3>
+    <template v-if="mode==='parameters'">
+      <p>只读配置，修改 backend/.env 并重启 Agent 后生效。</p>
+      <p v-for="(value,name) in params" :key="name">{{name}}　<strong>{{value}}</strong></p>
+    </template>
     <p role="status">{{ status }}</p>
     <fieldset v-if="data" :disabled="busy">
+      <template v-if="mode!=='evaluation'">
       <label>模型　<select v-model="model"><option v-for="m in data.models" :key="m">{{ m }}</option></select></label>
       <p>仅使用当前服务提供的允许模型。以下提示词可指定回答风格，引用规则始终生效。</p>
       <textarea v-model="guidance" maxlength="800" placeholder="例如，先说明结论，再按顺序列出操作步骤。" />
@@ -51,12 +65,15 @@ onMounted(()=>run())
         <p v-for="p in data.policies" :key="p.id"><button @click="fill(p)">载入 v{{ p.id }}</button>
           {{ p.created }} · {{ p.author }} · {{ p.model }}　{{ p.guidance }}</p>
       </details>
-      <h3>知识检索评估</h3>
-      <p>按行输入最多 30 组样例，检查前三条切片是否包含预期原文。仅在本地运行，历史只保存汇总。</p>
+      </template>
+      <template v-else>
+      <p>按行输入最多 30 组样例，检查前三条切片是否包含预期原文。相同问题只检索一次，历史只保存汇总。</p>
       <textarea v-model="cases" placeholder="盘点差异怎么处理 | 双人复核" @input="results=[]" />
       <button :disabled="!cases.trim()" @click="run('evaluate')">运行评估</button>
-      <span v-for="(hit,i) in results" :key="i">{{ i+1 }} · {{ hit?'命中':'未命中' }}　</span>
+      <p v-if="results.length && stats">命中 {{results.filter(Boolean).length}} / {{results.length}} · 检索 {{stats.queries}} 次 · {{stats.elapsedMs}} ms</p>
+      <span v-for="(hit,i) in results" :key="i">{{ i+1 }} · {{ hit?'第 '+stats?.ranks?.[i]+' 位':'未命中' }}　</span>
       <p v-for="(s,i) in data.scores" :key="i">{{ s.time }} · {{ s.author }} · 命中 {{ s.hits }}/{{ s.count }}</p>
+      </template>
     </fieldset>
   </section>
 </template>

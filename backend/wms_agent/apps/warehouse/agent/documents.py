@@ -52,6 +52,8 @@ async def analyze(text, reader, warehouse, previous=""):
             filters["state"]="DONE"
     if kind=="holds":
         filters["state"]="RELEASED" if "已释放" in text else "HELD"
+        if filters["state"]=="HELD" and re.search("超期|逾期",text):
+            filters["state"]="SIMULATE" if "超期预占明细模拟测算" in text else "OVERDUE"
     if kind=="batches":
         filters["asc"]=True
     if kind=="transferlog" and re.search("未执行|没.*执行|未完成|待执行",text):

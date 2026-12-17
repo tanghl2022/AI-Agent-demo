@@ -1,3 +1,7 @@
+# V56 本机交接 · 2026-12-17
+
+[菜单调整、预占调查与测算](deliveries/D-056/README.md) 已部署。Java 9a21da4。重新登录后按权限显示菜单。向量回填移至知识中心的向量化任务。库存健康需当日快照，实时模拟不依赖日结。
+
 # 语义检索升级 · 2026-12-17
 
 [配置和回填说明](deliveries/D-055/README.md)。沿用 V54 分行结构，Java 424b34b。backend/.env 使用 WMS_EMBEDDING_PROVIDER 切换 local 和 online，重启 Agent 生效。已发布启用的 14 片已分别生成 Ollama 和 text-embedding-v4 向量。线上只手动回填已发布启用切片，草稿和归档不发送。精排未启用。

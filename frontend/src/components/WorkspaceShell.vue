@@ -18,7 +18,7 @@ const hash = ref(location.hash)
 const menus = computed(() => profile.value ? authorizedMenus(profile.value) : [])
 const groups = computed(() => [...new Set(menus.value.map(m => m.section))])
 const folded=ref<string[]>([])
-const secondary=['batches','verify','reviews','home','alerts','slow','supply','classification','trends','inbox']
+const secondary=['batches','verify','reviews','home','alerts','slow','supply','classification','trends','inbox','strategies','comparison','tenants','menus','dictionary','logins','access']
 function groupItems(group:string,extra=false){
   return menus.value.filter(m=>m.section===group && secondary.includes(m.code)===extra)
 }

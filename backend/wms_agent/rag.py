@@ -1,5 +1,6 @@
 """Knowledge center. No model tools, no embedding requests and no shared corpus cache."""
 import asyncio
+from time import perf_counter
 import base64
 import json
 import re
@@ -96,6 +97,16 @@ class KnowledgeCenter:
         return list(dict.fromkeys(x.strip() for x in [primary, *extra] if x.strip()))
 
     async def administer(self, action, payload):
+        if action == "parameters":
+            cfg = semantic.settings() if semantic.active() else {}
+            entry = cfg.get("embedding", {})
+            rerank = cfg.get("reranker", {})
+            return {"检索方式": "pgvector + BM25" if semantic.active() and semantic.enabled(entry) else "关键词 / 兼容模式",
+                    "向量服务": cfg.get("provider", "legacy"),
+                    "向量模型": entry["model"] if semantic.enabled(entry) else "未配置",
+                    "精排模型": rerank["model"] if semantic.enabled(rerank) else "未配置",
+                    "批量上限": entry.get("batchSize", 8), "模型超时（秒）": entry.get("timeoutSeconds", 60),
+                    "评测样例上限": 30, "检索返回上限": 3}
         if action == "configure":
             if payload.get("model") not in self.models() or not isinstance(payload.get("guidance"), str):
                 raise ValueError("请选择允许的模型并填写回答要求")
@@ -104,17 +115,25 @@ class KnowledgeCenter:
             cases = payload.get("cases")
             if not isinstance(cases, list) or not 1 <= len(cases) <= 30:
                 raise ValueError("请提供 1 到 30 个检索样例")
-            rows = None if semantic.active() else await self.call("corpus", {"encoder": encoder_id()})
-            details = []
             for case in cases:
                 if not isinstance(case, dict) or not all(isinstance(case.get(k), str)
                         and 1 <= len(case[k].strip()) <= 300 for k in ("query", "expected")):
                     raise ValueError("每条样例都需要问题和预期原文")
-                hits = (await semantic.search(self.call,case["query"].strip(),"") if rows is None
-                        else await asyncio.to_thread(rank, rows, case["query"].strip()))
-                details.append(any(case["expected"].strip() in h["text"] for h in hits))
+            start = perf_counter()
+            rows = None if semantic.active() else await self.call("corpus", {"encoder": encoder_id()})
+            by_query, ranks = {}, []
+            for case in cases:
+                query = case["query"].strip()
+                if query not in by_query:
+                    hits = (await semantic.search(self.call, query, "") if rows is None
+                            else await asyncio.to_thread(rank, rows, query))
+                    by_query[query] = [hit["text"] for hit in hits[:3]]
+                ranks.append(next((i for i, text in enumerate(by_query[query], 1)
+                                   if case["expected"].strip() in text), 0))
+            elapsed = round((perf_counter() - start) * 1000)
+            details = list(map(bool, ranks))
             await self.call("evaluate", dict(hits=sum(details), count=len(details)))
-            return dict(results=details)
+            return dict(results=details, ranks=ranks, elapsedMs=elapsed, queries=len(by_query))
         elif action != "settings":
             raise ValueError("不支持的操作")
         return dict(models=self.models(), policies=await self.call("policies", {}),

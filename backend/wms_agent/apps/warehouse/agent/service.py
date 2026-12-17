@@ -15,7 +15,7 @@ def knowledge_question(message):
     if explicit:
         return explicit[1].strip()
     # Keep live order diagnostics and operational follow-ups on their existing routes.
-    if re.search(r"未完成|为什么|为何|原因|库存健康|经营诊断|根因分析|怎么补货|如何补货|哪些订单|执行情况|调拨建议|补货建议|结合制度|结合规程", text):
+    if re.search(r"缺口|如果释放|模拟释放|假设释放|释放后|未完成|为什么|为何|原因|库存健康|经营诊断|根因分析|怎么补货|如何补货|哪些订单|执行情况|调拨建议|补货建议|结合制度|结合规程", text):
         return None
     if re.search(r"流程|步骤|操作规程|操作指南|操作手册|管理办法|作业规范|制度规定|注意事项|办理条件|需要哪些材料", text):
         return text
@@ -77,15 +77,30 @@ class AgentService:
         focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
         question = knowledge_question(message) if self.rag else None
         if self.documents and who and request_context and not question:
-            from .documents import analyze
+            from .order_inquiry import dispatch, HOLD
             previous = self.health_focus.get(focus_key)
             code = previous[0] if previous and previous[1] > monotonic() else ""
-            doc = await analyze(message.strip(), self.documents, scope[1], code)
+            text = message.strip()
+            if re.search("假设释放|如果释放|模拟释放|释放后",text) and "预占" in text and re.search("今日|今天",text):
+                from .order_inquiry import MATERIAL
+                codes=MATERIAL.findall(text)
+                target=codes[0] if len(codes)==1 else code if not codes and previous and previous[2:]==("holds",) else ""
+                if not target or len(re.findall(r"[a-zA-Z][a-zA-Z0-9_-]*",text))!=len(codes) or re.search("跨仓|所有仓|全公司|昨天|指定订单",text):
+                    return dict(intent="DOCUMENT_ANALYSIS",status="CLARIFICATION_REQUIRED",answer="请指定当前仓一个物料，例如模拟释放 MAT002 超期预占对今天出库的影响。")
+                text=target+" 超期预占明细模拟测算"
+            if re.fullmatch(r"(?:那|其中|这些)?哪些(?:订单|预占)?(?:已经|已)?(?:超期|逾期)(?:了)?[？?。]?", text):
+                if not code or previous[2:] != ("holds",):
+                    return dict(intent="DOCUMENT_ANALYSIS", status="CLARIFICATION_REQUIRED",
+                                answer="请指定查询范围，例如 MAT002 的超期预占。")
+                text = code + " 超期预占明细"
+            if code and previous[2:] == ("holds",) and re.fullmatch(r"(?:那|这|这些)?(?:按|按照|根据)(?:公司)?制度(?:能|可以|允许)释放吗[？?。]?", text):
+                text = code + " 预占明细结合制度是否允许释放"
+            doc = await dispatch(text, self.documents, scope[1], code, self.rag)
             if doc:
                 result, material = doc
                 self.health_focus.pop(focus_key, None)
-                if material:
-                    self.health_focus[focus_key] = (material, monotonic()+1800)
+                if material and result["status"]!="FAILED":
+                    self.health_focus[focus_key] = (material, monotonic()+1800, "holds" if HOLD.search(text) or result.get("includes_holds") else "document")
                     if len(self.health_focus)>500:
                         self.health_focus.popitem(last=False)
                 return result
@@ -177,12 +192,15 @@ class AgentService:
             }
         }
 
-        return (
-            await self.agent_graph.ainvoke(
-                initial_state,
-                config=config,
-            )
-        )
+        reply = await self.agent_graph.ainvoke(initial_state, config=config)
+        if self.documents and who and request_context and isinstance(reply,dict) and reply.get("status")=="SUCCESS":
+            from .order_inquiry import MATERIAL
+            codes = MATERIAL.findall(message)
+            if len(codes)==1 and "库存" in message:
+                self.health_focus[focus_key]=(codes[0],monotonic()+1800,"inventory")
+                if len(self.health_focus)>500:
+                    self.health_focus.popitem(last=False)
+        return reply
 
     async def get_checkpoint_state(self, thread_id: str) -> dict:
         """将快照转换为 HTTP 可序列化的调试数据。"""

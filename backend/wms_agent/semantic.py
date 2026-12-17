@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import httpx
 from .knowledge import ALIASES
+from .telemetry import measured
 
 log=logging.getLogger(__name__)
 _jobs=set()
@@ -185,7 +186,7 @@ async def batch(call,base,scope=None):
     if type(size) is not int or not 1<=size<=8:
         raise ValueError("向量批次大小必须在 1 到 8 之间")
     rows=rows[:size]
-    values=await embed(entry,[r["text"] for r in rows])
+    values=await measured("embedding_batch",embed(entry,[r["text"] for r in rows]))
     items=[dict(id=r["id"],digest=r["digest"],vector=v) for r,v in zip(rows,values)]
     result=await call("vector-write",dict(args,model=entry["model"],items=items))
     return dict(result,more=len(items)==size)
@@ -223,13 +224,13 @@ async def search(call,query,base):
     args=dict(base=base,query=expanded,encoder=fingerprint(e))
     if enabled(e):
         try:
-            args["vector"]=(await embed(e,[query]))[0]
+            args["vector"]=(await measured("embedding_query",embed(e,[query])))[0]
         except ValueError:
             warnings.append("向量服务不可用，使用 BM25")
-    rows=await call("hybrid",args)
+    rows=await measured("knowledge_hybrid",call("hybrid",args))
     if rows and enabled(cfg["reranker"]):
         try:
-            rows=await rerank(cfg["reranker"],query,rows)
+            rows=await measured("reranker",rerank(cfg["reranker"],query,rows))
         except Exception:
             warnings.append("精排不可用，保留融合顺序")
     hits=[]

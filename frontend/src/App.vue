@@ -19,9 +19,9 @@
         <span>{{ m.section }} / {{ m.label }}</span><code>{{ m.permission }}</code>
       </div>
     </section>
-    <AdminPanel v-if="['tenants','users','roles','warehouses','menus','dictionary','operations','logins'].includes(page)"
+    <AdminPanel v-if="['tenants','users','roles','permissions','warehouses','menus','dictionary','operations','logins'].includes(page)"
       :key="page" :page="page" :profile="profile" />
-    <KnowledgeCenter v-if="['bases','documents','chunks','retrieval','versions','usage','strategies','comparison'].includes(page)"
+    <KnowledgeCenter v-if="['bases','documents','chunks','vectors','retrieval','versions','usage','strategies','comparison'].includes(page)"
       :key="page" :page="page" v-model:base="selectedBase" />
     <section v-if="page==='history'" class="module">
       <h2>历史会话</h2>
@@ -34,15 +34,21 @@
         <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')" @click="resume(item)">继续会话</button>
       </div>
     </section>
+    <SimulationPanel v-if="page==='simulation'" :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="useQuestion" />
+    <section v-if="page==='faq'" class="module">
+      <h2>选择问题后可在助手中修改再发送</h2>
+      <p v-if="loading || input.trim()">请先完成当前对话或清空草稿。</p>
+      <div v-for="q in examples" :key="q" class="grant">
+        <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')" @click="useQuestion(q)">{{ q }}</button>
+      </div>
+    </section>
+    <section v-if="page==='evaluation'||page==='parameters'" class="module">
+      <AiSettings :key="page" :mode="page" />
+    </section>
     <OpsPanel v-if="page==='monitor'" />
     <section v-if="page==='knowledge'" class="module">
-      <h2>知识库问答</h2>
-      <form @submit.prevent="askKnowledge">
-        <input v-model.trim="kbQuery" required maxlength="300" placeholder="例如，盘点差异如何处理？" aria-label="知识库问题" />
-        <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')">提问并查看出处</button>
-      </form>
-      <p>按当前仓库检索，命中后将问题和相关片段交给模型回答。</p>
       <h2>按制度编码查询</h2>
+      <p>查看已发布制度的版本和原文。按问题检索请使用<a href="#/chat">智能助手</a>。</p>
       <form @submit.prevent="askSop">
         <input v-model.trim="topic" aria-label="制度编码" pattern="[A-Za-z0-9_\-]{1,64}" required placeholder="制度编码，如 FREEZE" />
         <button class="secondary-button" :disabled="loading || !!input.trim() || !codes.includes('chat')">在助手中查询</button>
@@ -74,7 +80,7 @@
           <small>{{ item.id===conversationId ? '当前会话 · ' : '' }}{{ item.time }} · {{ item.rows.length / 2 }} 轮</small>
         </button>
       </section>
-      <a v-if="codes.includes('knowledge')" href="#/knowledge">知识库问答</a>
+      <a v-if="codes.includes('faq')" href="#/faq">常用问题</a>
       <!-- 当前会话信息 -->
       <div class="conversation-panel">
 
@@ -145,37 +151,7 @@
               你可以尝试：
             </div>
 
-            <button
-                class="example-button"
-                @click="fillExample('查询 MAT001 的库存')"
-            >
-              查询 MAT001 的库存
-            </button>
-            <button class="example-button" @click="fillExample('近30天综合运营诊断')">
-              近30天综合运营诊断
-            </button>
-            <button class="example-button" @click="fillExample('经营诊断，分析缺货原因和呆滞原因，对比加急与跨仓调拨方案')">
-              缺货归因与方案对比
-            </button>
-            <button class="example-button" @click="fillExample('分析库存健康并结合制度给出跨仓调拨建议')">
-              库存健康与跨仓调拨建议
-            </button>
-
-            <button
-                class="example-button"
-                @click="fillExample('查询 MAT001 的库位')"
-            >
-              查询 MAT001 的库位
-            </button>
-
-            <button
-                class="example-button"
-                @click="fillExample('分析近30天库存健康，找出呆滞物料和未来七天可能缺货的物料，结合在途采购订单给出建议')"
-            >
-              分析库存健康和七天缺货风险
-            </button>
-            <button class="example-button" v-for="q in ['今天有哪些入库订单没有完成？为什么？','哪些出库订单因为库存不足无法执行？','MAT002 的 80 件预占库存分别被哪些订单占用？','批次 B-MAT002 什么时候入库，经过哪些库位？','调拨单为什么还没有执行完成？','哪些盘点差异可能是出入库操作导致的？']" :key="q" @click="fillExample(q)">{{q}}</button>
-
+            <button class="example-button" v-for="q in examples.slice(0,3)" :key="q" @click="fillExample(q)">{{q}}</button>
           </div>
 
 
@@ -373,6 +349,8 @@
 
 
 <script setup lang="ts">
+import AiSettings from './components/AiSettings.vue'
+import SimulationPanel from './components/SimulationPanel.vue'
 import DiagnosisCard from './components/DiagnosisCard.vue'
 import ChatAnswer from './components/ChatAnswer.vue'
 import ChatTools from './components/ChatTools.vue'
@@ -998,7 +976,13 @@ function getDoneStatusText(
  * ============================================================ */
 
 const selectedBase = ref('')
-const kbQuery = ref('')
+const examples=[
+  '查询 MAT001 的库存','今天有哪些入库订单没有完成？为什么？','哪些出库订单因为库存不足无法执行？',
+  '查询 MAT001 的库位','近30天综合运营诊断','经营诊断，分析缺货原因和呆滞原因，对比加急与跨仓调拨方案',
+  '分析库存健康并结合制度给出跨仓调拨建议','MAT002 的预占库存分别被哪些订单占用？',
+  '批次 B-MAT002 什么时候入库，经过哪些库位？','调拨单为什么还没有执行完成？','哪些盘点差异可能是出入库操作导致的？',
+  '模拟释放 MAT002 超期预占对今天出库的影响','查知识库 入库操作流程是什么？'
+]
 const persistent = ref(false)
 const historyStatus = ref('')
 const historyQuery = ref('')
@@ -1027,7 +1011,7 @@ function resetWorkspace() {
   historyStatus.value = historyQuery.value = chatSearch.value = ''
   loading.value = false
   history.value = []
-  selectedBase.value = kbQuery.value = ''
+  selectedBase.value = ''
   topic.value = 'FREEZE'
   newConversation()
 }
@@ -1043,11 +1027,10 @@ function resume(item: Conversation) {
   messages.value = [...item.rows]
   location.hash = '/chat'
 }
-function askKnowledge() {
-  if (loading.value || input.value.trim() || !kbQuery.value) return
-  location.hash = '/chat'
-  input.value = '/rag ' + kbQuery.value
-  void send()
+function useQuestion(question:string) {
+  if (loading.value || input.value.trim()) return
+  location.hash='/chat'
+  editQuestion(question)
 }
 
 const topic = ref('FREEZE')

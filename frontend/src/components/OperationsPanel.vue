@@ -110,7 +110,7 @@ onMounted(()=>refresh())
     <template v-if="page==='aistatus' && ai">
       <AiSettings />
       <h3>默认模型 · {{ ai.model }} · {{ ai.state }}</h3>
-      <p>本地语义模型{{ ai.denseConfigured?'已配置，加载状态需实测':'未配置，使用稀疏检索' }}。连接测试将向现有模型发送一次固定短句。</p>
+      <p>向量模型当前配置见系统参数。连接测试将向现有模型发送一次固定短句。</p>
       <table><thead><tr><th>受管工具</th><th>所需权限</th><th>操作类型</th><th>MCP 注册状态</th></tr></thead>
         <tbody><tr v-for="tool in ai.tools" :key="tool.name"><td>{{ tool.name }}</td><td>{{ tool.permission }}</td>
           <td>{{ tool.risk }}</td><td>{{ tool.available===null?'连接失败':tool.available?'已注册':'未发现' }}</td></tr></tbody>

@@ -16,7 +16,8 @@ const error = ref('')
 const search = ref('')
 const editor = ref<HTMLDialogElement>()
 const logs = ['logins','operations'].includes(props.page)
-const url = 'manage/' + props.page
+const grantsOnly=props.page==='permissions'
+const url = 'manage/' + (grantsOnly?'roles':props.page)
 const blank = () => ({id:'',label:'',category:'',enabled:true,password:'',warehouse:'',role:'',
   menus:[] as string[],sortOrder:0,create:true})
 const form = ref(blank())
@@ -29,7 +30,7 @@ function assignments(id:string) {
 function protectedRow(r:Row) {
   if (props.page==='tenants') return r.id===props.profile.tenant
   if (props.page==='users') return r.id===props.profile.user || assignments(r.id).some(a=>['tenant_admin','platform'].includes(a.role_id))
-  return props.page==='roles' && ['platform','tenant_admin'].includes(r.id)
+  return (grantsOnly||props.page==='roles') && ['platform','tenant_admin'].includes(r.id)
 }
 function children(group:string) { return data.value.menus?.filter(m=>m.section_name===group) ?? [] }
 function selected(group:string) { return children(group).filter(m=>form.value.menus.includes(m.code)).length }
@@ -81,10 +82,11 @@ onMounted(load)
       <input type="search" v-model="search" aria-label="搜索记录" placeholder="搜索编码、名称或记录" />
       <span>{{ logs ? '最近 200 条 · ' : '' }}{{ filtered.length }} 条</span>
       <button :disabled="busy" @click="load">刷新</button>
-      <button v-if="!logs && page!=='menus'" class="primary" :disabled="busy" @click="edit()">＋ 新增</button>
+      <button v-if="!logs && !grantsOnly && page!=='menus'" class="primary" :disabled="busy" @click="edit()">＋ 新增</button>
     </div>
     <p v-if="page==='menus'">仅维护已注册页面的显示名称、分组、顺序与启用状态。重新登录后刷新侧栏。</p>
-    <p v-if="page==='roles'">编辑角色可按菜单分组分配权限。保存后，使用该角色的账号需重新登录。</p>
+    <p v-if="page==='roles'">维护角色名称、状态及初始权限。已有角色授权请进入权限管理。</p>
+    <p v-if="grantsOnly">按角色分配菜单权限，保存后相关账号需要重新登录。</p>
     <p v-if="note" role="status">{{ note }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="scroll">
@@ -106,7 +108,7 @@ onMounted(load)
           <td v-if="page==='menus'">{{ r.permission_code }} / {{ r.sort_order }}</td>
           <td v-if="page==='users'">{{ assignments(r.id).map(a=>a.warehouse+' / '+a.role_id).join('，') || '未授权' }}</td>
           <td><span class="pill" :class="{off:!r.enabled}">{{ r.enabled ? '启用':'停用' }}</span></td>
-          <td><span v-if="protectedRow(r)">受保护</span><button v-else :disabled="busy" @click="edit(r)">{{ page==='roles'?'编辑与授权':'编辑' }}</button></td>
+          <td><span v-if="protectedRow(r)">受保护</span><button v-else :disabled="busy" @click="edit(r)">{{ grantsOnly?'分配权限':'编辑' }}</button></td>
         </tr></tbody>
       </table>
       <p v-if="!filtered.length">{{ busy?'正在加载…':'暂无匹配记录' }}</p>
@@ -117,8 +119,9 @@ onMounted(load)
         <label v-if="page==='dictionary'||page==='menus'">分组
           <input v-model.trim="form.category" required maxlength="64" :disabled="page==='dictionary'&&!form.create"
             :placeholder="page==='dictionary'?'如 stock_status':'菜单分组名称'" /></label>
-        <label>编码<input v-model.trim="form.id" required maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" :disabled="!form.create" placeholder="字母、数字、下划线或短横线" /></label>
-        <label>名称<input v-model.trim="form.label" required :maxlength="page==='menus'?64:128" /></label>
+        <label v-if="!grantsOnly">编码<input v-model.trim="form.id" required maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" :disabled="!form.create" placeholder="字母、数字、下划线或短横线" /></label>
+        <strong v-if="grantsOnly">{{form.label}} · {{form.id}}</strong>
+        <label v-if="!grantsOnly">名称<input v-model.trim="form.label" required :maxlength="page==='menus'?64:128" /></label>
         <label v-if="page==='menus'">排序<input type="number" v-model.number="form.sortOrder" min="0" required /></label>
         <template v-if="page==='tenants' && form.create">
           <label>初始仓库编码<input v-model.trim="form.warehouse" required maxlength="64" /></label>
@@ -139,7 +142,7 @@ onMounted(load)
         <label v-if="page==='users'||(page==='tenants'&&form.create)">{{ form.create?'初始密码':'重置密码（留空不改）' }}
           <input type="password" v-model="form.password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="至少 12 位" :required="form.create" />
         </label>
-        <fieldset v-if="page==='roles'">
+        <fieldset v-if="grantsOnly || (page==='roles' && form.create)">
           <legend>菜单权限 · 已选 {{ form.menus.length }}</legend>
           <div v-for="group in groups" :key="group">
             <label><input type="checkbox" :checked="selected(group)===children(group).length"
@@ -148,10 +151,10 @@ onMounted(load)
               <input type="checkbox" v-model="form.menus" :value="m.code" />{{ m.label }}</label></div>
           </div>
         </fieldset>
-        <label v-if="!(page==='tenants'&&form.create)"><input type="checkbox" v-model="form.enabled" />启用</label>
+        <label v-if="!grantsOnly && !(page==='tenants'&&form.create)"><input type="checkbox" v-model="form.enabled" />启用</label>
         <p v-if="error" role="alert">{{ error }}</p>
         <footer><button type="button" @click="close" :disabled="busy">取消</button>
-          <button class="primary" :disabled="busy || (page==='roles'&&form.enabled&&!form.menus.length)">保存</button></footer>
+          <button class="primary" :disabled="busy || ((grantsOnly||page==='roles')&&form.enabled&&!form.menus.length)">保存</button></footer>
       </form>
     </dialog>
   </section>

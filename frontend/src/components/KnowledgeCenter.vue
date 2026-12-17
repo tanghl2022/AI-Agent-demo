@@ -54,9 +54,13 @@ async function buildIndex() {
     do{
       const data=await call<{indexed:number;more?:boolean}>('build-index')
       count+=data.indexed
-      await stats()
+      if(coverage.value) {
+        coverage.value.indexed+=data.indexed
+        if(coverage.value.provider==='online')coverage.value.ready+=data.indexed
+      }
       if(!data.more||!data.indexed)break
     }while(!stopping.value)
+    await stats()
     notice.value=(stopping.value?'已暂停':'本轮完成')+'，新增 '+count+' 条语义向量。'
   }finally{building.value=false}
 }
@@ -83,7 +87,7 @@ async function refresh() {
   }
   if(!bases.value.some(b=>b.base===base.value)) base.value=bases.value[0]?.base || ''
   coverage.value=undefined
-  if(base.value && props.page==='retrieval')await stats()
+  if(base.value && props.page==='vectors')await stats()
   if(base.value && ['documents','versions','chunks','comparison'].includes(props.page)) {
     versions.value=await call('versions')
     if(props.page==='chunks') await loadChunks()
@@ -145,7 +149,7 @@ onMounted(()=>run(refresh))
         </template>
         <StrategyStudio v-if="['documents','strategies','comparison'].includes(page)" :key="base" :page="page" :versions="versions" :refresh="refresh" :call="call" v-model:busy="busy"/>
         <template v-if="page==='strategies'||page==='comparison'"></template>
-        <template v-else-if="page==='retrieval'">
+        <template v-else-if="page==='vectors'">
           <article v-if="coverage && !coverage.legacy">
             <strong>{{coverage.provider==='online'?'线上模型':coverage.provider==='local'?'本地模型':'兼容模式'}} · pgvector {{coverage.extension}} · HNSW · 1024 维</strong>
             <p v-if="coverage.provider==='online'">线上模式会向已配置的服务发送检索问题，手动补齐时仅发送已发布且启用的切片正文。</p>
@@ -157,6 +161,8 @@ onMounted(()=>run(refresh))
             <button class="outline" @click="run(stats)">刷新进度</button>
           </article>
           <button v-if="coverage?.legacy" class="outline" @click="run(buildIndex)">构建本地向量索引</button>
+        </template>
+        <template v-else-if="page==='retrieval'">
           <form @submit.prevent="run(async()=>{hits=undefined;hits=await call('search',{query})})">
             <input v-model.trim="query" required maxlength="300" placeholder="输入检索问题" @input="hits=undefined" /><button>测试检索</button>
           </form>
@@ -164,7 +170,7 @@ onMounted(()=>run(refresh))
           <article v-for="(hit,i) in hits" :key="i">
             <strong>{{ i+1 }}　{{ hit.source }}</strong>
             <p v-if="hit.warning" role="alert">{{hit.warning}}</p>
-            <p v-if="!coverage?.legacy">BM25 {{hit.bm25?.toFixed(3)??'—'}}　余弦 {{hit.cosine??'—'}}　RRF {{hit.similarity}}　精排 {{hit.rerank?.toFixed(4)??'—'}}</p>
+            <p v-if="hit.bm25!=null || hit.cosine!=null">BM25 {{hit.bm25?.toFixed(3)??'—'}}　余弦 {{hit.cosine??'—'}}　RRF {{hit.similarity}}　精排 {{hit.rerank?.toFixed(4)??'—'}}</p>
             <details v-if="hit.context && hit.context!==hit.text"><summary>父段上下文</summary>{{hit.context}}</details>
             <p>{{ hit.text }}</p>
           </article>

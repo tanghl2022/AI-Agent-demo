@@ -38,3 +38,8 @@ V66 的自动发现由 integrations/mcp/client.py 分页取回元数据，capabi
 ## 检查入口
 
 在项目根运行 `backend/.venv/Scripts/python.exe -m pytest -q backend/tests/test_architecture.py backend/tests/test_structure63.py`。完整交付还需执行 AGENTS.md 规定的回归与评测。
+
+
+## V80 口语复合查询
+
+从 apps/warehouse/agent/ 下的 nodes/agent/intent_recognition.py 提取独立原文目标。capabilities/semantic.py 按本轮依赖生成可选目录，planning/planner.py 校验计划，planning/conditional.py 根据授权证据决定补查，state/reference.py 管理一次性补码。仅在请求范围内复用读取器。

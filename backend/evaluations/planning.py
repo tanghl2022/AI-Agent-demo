@@ -20,10 +20,20 @@ from wms_agent.apps.warehouse.agent.read_intent import ReadAccess
 
 async def run():
     settings = load_settings()
-    planner = create_planner(ChatOpenAI(model=settings.llm_model, api_key=settings.llm_api_key,
-        base_url=settings.llm_base_url, callbacks=[Usage()], timeout=7, max_retries=0))
+    model = ChatOpenAI(model=settings.llm_model, api_key=settings.llm_api_key,
+        base_url=settings.llm_base_url, callbacks=[Usage()], timeout=7, max_retries=0)
+    from wms_agent.apps.warehouse.agent.nodes.agent.intent_recognition import create_intent_recognition_node
+    classify = create_intent_recognition_node(model)
+    planner = create_planner(model)
+    reads = []
+    semantic = {
+        "今天哪些货没发走，哪些还没收进来？": {"shipments","receipts"},
+        "今天哪些货没发走，哪些还没收进来，MAT001 还能用多少？": {"shipments","receipts","stock"},
+        "今天仓库运行怎么样，如果有今日缺货，再查未完成的出库订单": {"warehouse"},
+    }
     report = []
     async def documents(kind, filters):
+        reads.append((kind, filters.get("state")))
         return dict(success=True,data=dict(warehouse="TEST",day=str(date.today()),rows=[],total=0,summary=""))
     async def devices(tool, args):
         return dict(success=True,data=dict(simulation=True,warehouse="VCS-DEMO",devices=[
@@ -40,17 +50,30 @@ async def run():
             ("今天仓库整体运行情况怎么样？顺便帮我判断一下设备故障有没有影响出库效率。",2,None),
             ("查询 MAT001 库存，顺便看看 ST01 的状态",1,{"stock","device"}),
             ("查 MAT001 库存流水，同时查库位",1,{RECORDS,"locations"}),
+            *((text, 1 if goals == {"warehouse"} else 2, goals) for text, goals in semantic.items()),
         ]:
+            reads.clear()
             row = dict(input=0,output=0,calls=0,missing=0,tools=[])
             mark = current.set(row)
             start = monotonic()
             try:
-                result = await workflow.ainvoke({"text":text},context=access)
+                state = {"text":text}
+                if text in semantic:
+                    intent = await classify(dict(user_message=text))
+                    state["targets"] = intent["turn_targets"]
+                result = await workflow.ainvoke(state,context=access)
                 ok = (not result["fallback"] and row["calls"]==expected and not row["missing"]
                       and (("仓库运行概览" in result["answer"] and "无法判断" in result["answer"]
                             and result["status"]=="PARTIAL" and "reasoning" in row.get("stages",{}))
                            if expected==2 else set(result["tasks"])==tasks and result["status"]=="SUCCESS"))
-                report.append(dict(tasks=result["tasks"],status=result["status"],passed=ok,
+                if text in semantic:
+                    conditional = tasks == {"warehouse"}
+                    ok = (bool(state["targets"]) and row["calls"] == expected and not row["missing"]
+                          and set(result["tasks"]) == tasks and not result["fallback"]
+                          and ((result["status"]=="PARTIAL" and len(reads)==7 and "未补查" in result["answer"])
+                               if conditional else (result["status"]=="SUCCESS" and sorted(reads)==
+                               [("receipts","UNFINISHED"),("shipments","UNFINISHED")])))
+                report.append(dict(reads=reads.copy(),tasks=result["tasks"],status=result["status"],passed=ok,
                                    ms=round((monotonic()-start)*1000),tokens=totals([row]),
                                    stages=row.get("stages",{}),timings=row["tools"]))
             finally:
@@ -58,9 +81,9 @@ async def run():
     finally:
         principal.reset(token)
     print(json.dumps(report))
+    Path(__file__).with_name("planning-live.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
     if not all(r["passed"] for r in report):
         raise SystemExit(1)
-    Path(__file__).with_name("planning-live.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
 
 
 if __name__ == "__main__":

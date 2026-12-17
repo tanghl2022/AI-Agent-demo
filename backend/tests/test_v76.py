@@ -19,7 +19,7 @@ def test_quotes_are_not_model_generated_queries():
     text = "今天哪些货没发走，哪些还没收进来"
     cues = ["没发走", "没收进来"]
     assert grounded_targets(text, cues, .95) == cues
-    for bad in [cues*2, ["没发走","发走"], ["没发走","库存"], ["没发走"]]:
+    for bad in [cues[::-1], cues*2, ["没发走","发走"], ["没发走","库存"], ["没发走"]]:
         assert not grounded_targets(text, bad, .95)
     assert not grounded_targets(text, cues, .4)
 

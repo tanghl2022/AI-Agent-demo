@@ -22,13 +22,13 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 - QUERY_STOCK 查数量，query_focus 按原文顺序选 TOTAL_QTY、AVAILABLE_QTY、RESERVED_QTY（占用）、FROZEN_QTY；泛查 SUMMARY。其他意图及仅补编码返回 []。
 - QUERY_LOCATION 查库位。INVENTORY_ANALYSIS 分析具体物料异常、库存组成或有货却无法出库的原因。
 - FREEZE_INVENTORY 仅识别冻结命令，询问已冻结量是只读查询。
-- DAILY_OVERVIEW 今日当前仓概况或接班优先事项。SHIPMENT_OPEN 发不走，RECEIPT_OPEN 收货卡住，HOLD_DETAILS 查占用单据。
+- DAILY_OVERVIEW 今日当前仓概况或接班优先事项。SHIPMENT_OPEN 发货受阻或发不走，即便指定物料也选此项，只有明确提到库存矛盾或库存构成才转库存分析。RECEIPT_OPEN 收货卡住，HOLD_DETAILS 查占用单据。
 - KNOWLEDGE 制度手续和操作方法，含现金业务所需材料、证件等口语咨询。VCS_DEMO 仅问演练设备。
 优先识别完整目标：只查发货、收货进展才选单据意图。若还问机器、输送、自动化异常与作业的关联，必须选 COMPOUND_READ，即便故障只是假设。
-单个 MAT 编码同时问剩余数量和存储位置时也选 COMPOUND_READ，填 material_code，diagnosis_goal=null，diagnosis_cues 逐字摘录两个目标（不含编码）。
+其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。以下两类专用组合优先，使用 diagnosis_cues，targets 必须留空。
 设备与作业的 COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。
 示例：“机械出问题了吗？货都发不走” → COMPOUND_READ，alarms，["货都发不走","机械出问题"]。
-其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。上面两种专用组合不填 targets。条件追问按先查、后查各摘一项，条件本身不是查询目标。
+单个 MAT 编码同时问数量和存储位置时选 COMPOUND_READ，填 material_code，diagnosis_goal=null。例：还剩几箱，在哪取 → diagnosis_cues=["还剩几箱","在哪取"]，不含编码，targets=[]。
 两个目标明确时分类把握高，confidence 只反映意图，不能因故障原因不明而降低。其他意图不填目标和线索。禁止生成工具参数。
 """.strip()
 
@@ -54,8 +54,12 @@ def rule_intent(text: str) -> IntentResult | None:
     if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
         return IntentResult(intent="CANCEL", confidence=1)
     from ...planning.routing import compound, requires_interpretation
-    from ...planning.conditional import conditional
+    from ...planning.conditional import conditional, clauses
     if conditional(text):
+        from ...capabilities.semantic import grounded_targets
+        targets = grounded_targets(text, clauses(text), 1)
+        if targets:
+            return IntentResult(intent="COMPOUND_READ", confidence=1, targets=targets)
         return None
     if compound(text):
         return IntentResult(intent="COMPOUND_READ", confidence=1)
@@ -175,6 +179,11 @@ def create_intent_recognition_node(
             ]
             with stage("intent"):
                 result = await measured("intent_dispatch", structured_model.ainvoke(messages))
+
+        if result.intent.value == "COMPOUND_READ" and result.targets:
+            from ...order_inquiry import MATERIAL
+            codes = set(MATERIAL.findall(user_message))
+            result = result.model_copy(update={"material_code": next(iter(codes)) if len(codes)==1 else None})
 
         # ========================================
         # 2. 意图识别完成

@@ -15,6 +15,17 @@ def conditional(text):
     return bool(CONDITION.search(text) and re.search("再|则|就|才", text))
 
 
+def clauses(text):
+    """明确条件句保留前后原文，去掉谓词，防止将条件本身当成第三项读取。"""
+    if not conditional(text) or len(CONDITION.findall(text)) != 1:
+        return []
+    head, tail = CONDITION.split(text)
+    parts = re.split("再|则|就|才", tail, maxsplit=1)
+    if len(parts) != 2:
+        return []
+    return [head.strip(" ，,。？?"), parts[1].strip(" ，,。？?")]
+
+
 def split(text, targets, tasks):
     """只处理一个正向条件，先查运营，再判断其余目标。无法绑定时不提前读取。"""
     if not conditional(text):
@@ -24,7 +35,7 @@ def split(text, targets, tasks):
         return None
     tail = CONDITION.split(text)[1]
     parts = re.split("再|则|就|才", tail, maxsplit=1)
-    if len(parts) != 2 or not all(cue in tail for cue in targets[1:]):
+    if len(parts) != 2 or targets[0] not in CONDITION.split(text)[0] or not all(cue in parts[1] for cue in targets[1:]):
         return None
     predicate = parts[0].strip(" ，,").removeprefix("有")
     if predicate == "缺货":

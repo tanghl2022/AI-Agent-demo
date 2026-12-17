@@ -10,6 +10,8 @@ def grounded_targets(text, targets, confidence):
     """目标必须来自不同原文位置，不能用重复或模型改写的句子扩展查询。"""
     if confidence < MIN_DIAGNOSIS_CONFIDENCE or not 2 <= len(targets) <= PLANNING.max_tasks:
         return []
+    if targets != sorted(targets, key=text.find):
+        return []
     occupied = set()
     for cue in targets:
         start = text.find(cue)

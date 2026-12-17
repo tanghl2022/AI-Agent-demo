@@ -44,6 +44,7 @@ class Review(BaseModel):
 class Work(TypedDict, total=False):
     text: str
     targets: list[str]
+    scopes: dict[str, str]
     trigger: str
     deferred: list[str]
     unfinished: list[str]

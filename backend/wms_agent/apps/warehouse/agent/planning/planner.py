@@ -45,6 +45,9 @@ async def plan(state: Work, runtime: Runtime):
     semantic_goal = state.get("semantic_goal")
     choices, required, notes = candidates(text, access, semantic_goal)
     targets = state.get("targets")
+    from .conditional import conditional, split
+    if conditional(text) and not targets:
+        return dict(tasks=[], analysis=False, fallback=False, notices=["请先说明查询条件。"])
     if targets:
         from ..capabilities.semantic import select_targets
         selected = None if notes else await select_targets(text, targets, access, principal.get())
@@ -52,11 +55,12 @@ async def plan(state: Work, runtime: Runtime):
             return dict(tasks=[], analysis=False, fallback=False,
                         notices=notes or ["未能逐项确认查询目标，请分别说明需要的单据、物料或设备。"])
         proposal, labels = selected
-        from .conditional import split
         branch = split(text, targets, proposal.tasks)
         if branch is None:
             return dict(tasks=[], analysis=False, fallback=False, notices=["请明确一个运营条件和需要补查的目标。"])
-        return dict({"tasks": proposal.tasks, **branch}, labels=labels, unfinished=proposal.unfinished,
+        scopes = dict(zip(proposal.tasks, targets))
+        return dict({"tasks": proposal.tasks, **branch}, scopes=scopes, labels=labels,
+                    unfinished=proposal.unfinished,
                     analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)
     if pair:

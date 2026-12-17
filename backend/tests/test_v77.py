@@ -28,4 +28,5 @@ async def test_spoken_goals_through_chat(chat, bad):
         assert reply["status"] == "SUCCESS" and "库存结果" in reply["answer"]
         assert {call.args[0] for call in agent.documents.await_args_list} == set(orders)
         assert all(call.args[1]["state"] == "UNFINISHED" for call in agent.documents.await_args_list)
+        assert all("material" not in call.args[1] for call in agent.documents.await_args_list)
         agent.investigation.stock.assert_awaited_once_with("MAT001")

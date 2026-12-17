@@ -27,7 +27,7 @@ async def collect(state: Work, runtime: Runtime):
             pending[key] = asyncio.create_task(fetch(kind,filters))
         return await asyncio.shield(pending[key])
 
-    handlers = create_handlers(text, access, who, documents, signals, gate, state.get("unfinished", ()))
+    handlers = create_handlers(text, access, who, documents, signals, gate, state.get("unfinished", ()), state.get("scopes"))
 
     labels = state.get("labels", LABELS)
 

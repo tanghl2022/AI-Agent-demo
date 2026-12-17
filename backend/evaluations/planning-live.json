@@ -1,17 +1,49 @@
 [
   {
+    "reads": [
+      [
+        "receipts",
+        null
+      ],
+      [
+        "shipments",
+        null
+      ],
+      [
+        "shipments",
+        "SHORT"
+      ],
+      [
+        "counts",
+        null
+      ],
+      [
+        "receipts",
+        "UNFINISHED"
+      ],
+      [
+        "shipments",
+        "SHORT"
+      ],
+      [
+        "holds",
+        "OVERDUE"
+      ]
+    ],
     "tasks": [
       "warehouse",
       "devices"
     ],
     "status": "PARTIAL",
     "passed": true,
-    "ms": 1100,
+    "ms": 1328,
     "tokens": {
       "calls": 2,
       "input": 906,
       "output": 130,
       "missing": 0,
+      "cacheCalls": 2,
+      "cached": 512,
       "total": 1036
     },
     "stages": {
@@ -19,41 +51,48 @@
         "calls": 1,
         "input": 450,
         "output": 54,
-        "missing": 0
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
       },
       "reasoning": {
         "calls": 1,
         "input": 456,
         "output": 76,
-        "missing": 0
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
       }
     },
     "timings": [
       {
         "name": "planning",
-        "ms": 569,
+        "ms": 787,
         "ok": true
       },
       {
         "name": "reasoning",
-        "ms": 515,
+        "ms": 526,
         "ok": true
       }
     ]
   },
   {
+    "reads": [],
     "tasks": [
       "stock",
       "device"
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 509,
+    "ms": 546,
     "tokens": {
       "calls": 1,
       "input": 423,
       "output": 52,
       "missing": 0,
+      "cacheCalls": 1,
+      "cached": 256,
       "total": 475
     },
     "stages": {
@@ -61,30 +100,35 @@
         "calls": 1,
         "input": 423,
         "output": 52,
-        "missing": 0
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
       }
     },
     "timings": [
       {
         "name": "planning",
-        "ms": 503,
+        "ms": 541,
         "ok": true
       }
     ]
   },
   {
+    "reads": [],
     "tasks": [
       "wms_inventory_records",
       "locations"
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 592,
+    "ms": 299,
     "tokens": {
       "calls": 1,
       "input": 431,
       "output": 57,
       "missing": 0,
+      "cacheCalls": 1,
+      "cached": 256,
       "total": 488
     },
     "stages": {
@@ -92,13 +136,196 @@
         "calls": 1,
         "input": 431,
         "output": 57,
-        "missing": 0
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
       }
     },
     "timings": [
       {
         "name": "planning",
-        "ms": 586,
+        "ms": 294,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "reads": [
+      [
+        "shipments",
+        "UNFINISHED"
+      ],
+      [
+        "receipts",
+        "UNFINISHED"
+      ]
+    ],
+    "tasks": [
+      "shipments",
+      "receipts"
+    ],
+    "status": "SUCCESS",
+    "passed": true,
+    "ms": 1182,
+    "tokens": {
+      "calls": 2,
+      "input": 1690,
+      "output": 165,
+      "missing": 0,
+      "cacheCalls": 2,
+      "cached": 1280,
+      "total": 1855
+    },
+    "stages": {
+      "intent": {
+        "calls": 1,
+        "input": 1204,
+        "output": 84,
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 1024
+      },
+      "planning": {
+        "calls": 1,
+        "input": 486,
+        "output": 81,
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
+      }
+    },
+    "timings": [
+      {
+        "name": "intent_dispatch",
+        "ms": 442,
+        "ok": true
+      },
+      {
+        "name": "planning",
+        "ms": 729,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "reads": [
+      [
+        "shipments",
+        "UNFINISHED"
+      ],
+      [
+        "receipts",
+        "UNFINISHED"
+      ]
+    ],
+    "tasks": [
+      "shipments",
+      "receipts",
+      "stock"
+    ],
+    "status": "SUCCESS",
+    "passed": true,
+    "ms": 991,
+    "tokens": {
+      "calls": 2,
+      "input": 1738,
+      "output": 217,
+      "missing": 0,
+      "cacheCalls": 2,
+      "cached": 1280,
+      "total": 1955
+    },
+    "stages": {
+      "intent": {
+        "calls": 1,
+        "input": 1211,
+        "output": 133,
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 1024
+      },
+      "planning": {
+        "calls": 1,
+        "input": 527,
+        "output": 84,
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
+      }
+    },
+    "timings": [
+      {
+        "name": "intent_dispatch",
+        "ms": 493,
+        "ok": true
+      },
+      {
+        "name": "planning",
+        "ms": 489,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "reads": [
+      [
+        "receipts",
+        null
+      ],
+      [
+        "shipments",
+        null
+      ],
+      [
+        "shipments",
+        "SHORT"
+      ],
+      [
+        "counts",
+        null
+      ],
+      [
+        "receipts",
+        "UNFINISHED"
+      ],
+      [
+        "shipments",
+        "SHORT"
+      ],
+      [
+        "holds",
+        "OVERDUE"
+      ]
+    ],
+    "tasks": [
+      "warehouse"
+    ],
+    "status": "PARTIAL",
+    "passed": true,
+    "ms": 465,
+    "tokens": {
+      "calls": 1,
+      "input": 486,
+      "output": 75,
+      "missing": 0,
+      "cacheCalls": 1,
+      "cached": 256,
+      "total": 561
+    },
+    "stages": {
+      "planning": {
+        "calls": 1,
+        "input": 486,
+        "output": 75,
+        "missing": 0,
+        "cacheCalls": 1,
+        "cached": 256
+      }
+    },
+    "timings": [
+      {
+        "name": "planning",
+        "ms": 456,
         "ok": true
       }
     ]

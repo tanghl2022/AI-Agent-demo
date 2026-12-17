@@ -27,3 +27,11 @@ it('试验租户标明数据边界，记录页不提供过账表单',async()=>{
   expect(review).not.toContain('批准并过账')
   expect(review).toContain('最近 100 条')
 })
+
+
+it('订单入库模式不允许切换到独立作业或重新建单',async()=>{
+  const html=await renderToString(createSSRApp(Workbench,{page:'posting',tenant:'t',user:'u',knowledge:false,receipt:{doc:'PO1',material:'MAT001'}}))
+  expect(html).not.toContain('查询目录')
+  expect(html).not.toContain('创建订单')
+  expect(html).not.toContain('最近 100 条')
+})

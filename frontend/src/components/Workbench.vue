@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import {onMounted,ref,reactive} from 'vue'
 import {apiHeaders} from '../services/agent'
-const props=defineProps<{page:string;tenant:string;user:string;knowledge:boolean}>()
+const props=defineProps<{page:string;tenant:string;user:string;knowledge:boolean;receipt?:{doc:string;material:string}}>()
+const emit=defineEmits<{received:[qty:number];working:[value:boolean]}>()
 type Slot={box:string;slot:number;lot:string;qty:number;cell:string}
 type Job=Slot & {order_no:string;transfer_id:number;posting_note:string;expired:boolean;id:string;material:string;kind:string;creator:string;state:string;before_qty:number;dest:string;dest_slot:number;created:string;before_total:number;after_total:number;posted:string;reviewer:string}
 type Book={stock:{version:number;total:number;reserved:number;frozen:number};available:number;difference:number;slots:Slot[];entries:Job[]}
@@ -51,8 +52,9 @@ async function api<T>(action:string,payload:object={}):Promise<T>{
 }
 async function run(fn:()=>Promise<void>){
   if(busy.value)return
+  emit('working',true)
   busy.value=true; notice.value=''; error.value=''
-  try{await fn()}catch(e){error.value=e instanceof Error?e.message:'请刷新核对操作结果'}finally{busy.value=false}
+  try{await fn()}catch(e){error.value=e instanceof Error?e.message:'请刷新核对操作结果'}finally{busy.value=false;emit('working',false)}
 }
 async function reload(){
   if(props.page==='ledger') tasks.value=await api('tasks')
@@ -89,9 +91,11 @@ function bind(l:Line){
 async function post(){
   if(!book.value)return
   const l=selected.value
+  if(props.receipt && (!l || l.kind!=='inbound' || job.kind!=='IN' || l.order_no!==props.receipt.doc || material.value!==props.receipt.material))return
   const impact=job.kind==='COUNT'?'实盘后该格总数':job.kind==='OUT'?'扣减':job.kind==='IN'?'增加':'移至 '+job.dest+'/'+job.destSlot
   if(!confirm([l?.order_no||'独立作业',kinds[job.kind],material.value,job.lot,job.box+'/'+job.slot,impact+' '+job.qty+' 件，立即过账？'].join(' · ')))return
   await api('post',{...job,note:note.value,orderNo:l?.order_no,revision:l?.revision,material:material.value,id:crypto.randomUUID(),confirmed:true,version:book.value.stock.version})
+  if(props.receipt){emit('received',job.qty);return}
   notice.value='已过账，库存及流水已更新。';note.value='';job.box='';job.qty=1
   await Promise.all([load(),reload()])
 }
@@ -106,7 +110,17 @@ async function close(t:Task){
   await api('close',{material:t.material,id:t.id,outcome:notes[t.id]});await reload()
 }
 async function compare(){quote.value=await api('compare',{material:material.value,...fees})}
-onMounted(()=>run(reload))
+async function openReceipt(){
+  if(!props.receipt)return
+  material.value=props.receipt.material
+  exact.value=props.receipt.doc
+  await load()
+  const line=lines.value.find(l=>l.kind==='inbound' && l.order_no===exact.value)
+  if(!line || line.expected<=line.actual)throw Error('该订单已完成或状态已变，请关闭并刷新列表。')
+  bind(line)
+  notice.value='计划 '+line.expected+' 件，已收 '+line.actual+' 件，待收 '+job.qty+' 件。可分次入库。'
+}
+onMounted(()=>run(props.receipt?openReceipt:reload))
 </script>
 
 <template>
@@ -115,7 +129,7 @@ onMounted(()=>run(reload))
   <p v-else-if="tenant==='sim37'" class="hint">模拟业务 · 试查 MAT002。费用仅用于测算。</p>
   <p v-if="busy" role="status">正在核对数据…</p><p v-if="error" role="alert">{{error}}</p><p v-if="notice" role="status">{{notice}}</p>
   <fieldset :disabled="busy">
-    <article v-if="page!=='verify'">
+    <article v-if="!receipt && page!=='verify'">
       <form @submit.prevent="run(browse)">
         <label>物料与立库目录<input v-model.trim="filter" maxlength="64" placeholder="物料、库位、货架、箱号或批次"></label>
         <button>查询目录</button>
@@ -134,7 +148,7 @@ onMounted(()=>run(reload))
         </table></div>
       </template>
     </article>
-    <form v-if="page!=='verify'" @submit.prevent="run(load)">
+    <form v-if="!receipt && page!=='verify'" @submit.prevent="run(load)">
       <label>物料编码<input v-model.trim="material" maxlength="128" required @input="book=undefined;quote=undefined;investigation='';decision='';exact='';note='';job.box='';job.lot=''"></label>
       <button>查询台账</button>
     </form>
@@ -144,11 +158,14 @@ onMounted(()=>run(reload))
       <p v-if="book.difference">分格与账面不一致，请先核实位置明细。</p>
       <div class="scroll"><table><thead><tr><th>库位</th><th>箱 / 格</th><th>批次</th><th>数量</th><th v-if="page==='posting'">操作</th></tr></thead>
       <tbody><tr v-for="s in book.slots" :key="s.box+':'+s.slot"><td>{{s.cell}}</td><td>{{s.box}} / {{s.slot}}</td><td>{{s.lot}}</td><td>{{s.qty}}</td>
-      <td v-if="page==='posting'"><button @click="Object.assign(job,{box:s.box,slot:s.slot,lot:s.lot})">选用</button></td></tr></tbody></table></div>
+      <td v-if="page==='posting'"><button :disabled="!!selected?.lot && selected.lot!==s.lot" @click="Object.assign(job,{box:s.box,slot:s.slot,lot:s.lot})">选用</button></td></tr></tbody></table></div>
+      <template v-if="!receipt">
       <h4>最近 50 条过账记录</h4><p v-if="!book.entries.length">暂无过账记录</p>
       <p v-for="e in book.entries" :key="e.id">{{new Date(e.posted).toLocaleString()}} · {{kinds[e.kind]}} · {{e.lot}} · {{e.box}} / {{e.slot}} {{e.dest?' → '+e.dest+' / '+e.dest_slot:''}} · 总账 {{e.before_total}} → {{e.after_total}} · {{e.creator}} {{e.order_no}} {{e.posting_note}}</p>
+      </template>
     </article>
-    <article v-if="page==='posting' && book">
+    <article v-if="page==='posting' && book && (!receipt||selected)">
+      <template v-if="!receipt">
       <h3>收发订单 · {{material}}</h3>
       <form @submit.prevent="run(()=>change('order'))">
         <label>类型<select v-model="order.kind"><option value="IN">入库</option><option value="OUT">出库</option></select></label>
@@ -168,19 +185,20 @@ onMounted(()=>run(reload))
         </template>
         <button v-if="!l.actual" class="secondary" @click="run(()=>change('cancel',l))">撤销订单行</button></div>
       </div>
+      </template>
       <h3>库存作业 · {{selected?.order_no||'独立作业'}}</h3>
-      <p v-if="selected">本次过账将同步更新订单。<button class="secondary" @click="selected=undefined">取消关联</button></p>
+      <p v-if="selected && !receipt">本次过账将同步更新订单。<button class="secondary" @click="selected=undefined">取消关联</button></p>
       <form @submit.prevent="run(post)">
         <label>作业<select v-model="job.kind" :disabled="!!selected"><option v-for="(v,k) in kinds" :key="k" :value="k">{{v}}</option></select></label>
         <label>料箱<input v-model.trim="job.box" required></label><label>分格<input type="number" min="1" v-model.number="job.slot" required></label>
-        <label>批次<input v-model.trim="job.lot" required></label>
+        <label>批次<input v-model.trim="job.lot" :readonly="!!selected?.lot" required></label>
         <template v-if="job.kind==='MOVE'"><label>目标箱<input v-model.trim="job.dest" required></label><label>目标格<input type="number" min="1" v-model.number="job.destSlot" required></label></template>
-        <label>{{job.kind==='COUNT'?'该格实盘总数':'作业数量'}}<input type="number" :min="job.kind==='COUNT'?0:1" v-model.number="job.qty" required></label>
+        <label>{{job.kind==='COUNT'?'该格实盘总数':'作业数量'}}<input type="number" :min="job.kind==='COUNT'?0:1" :max="selected?selected.expected-selected.actual:undefined" v-model.number="job.qty" required></label>
         <label v-if="job.kind==='COUNT'">盘点说明<input v-model.trim="note" required maxlength="400"></label>
-        <button :disabled="!!book.difference">确认过账</button>
+        <button :disabled="!!book.difference">{{receipt?'确认入库':'确认过账'}}</button>
       </form>
     </article>
-    <article v-if="page!=='ledger'"><h3>作业单 · 最近 100 条 <button @click="run(reload)">刷新</button></h3>
+    <article v-if="!receipt && page!=='ledger'"><h3>作业单 · 最近 100 条 <button @click="run(reload)">刷新</button></h3>
       <p v-if="!jobs.length">暂无作业</p>
       <div v-for="j in jobs" :key="j.id" class="item">
         <strong>{{kinds[j.kind]}} · {{j.material}} · {{states[j.state]}} {{j.order_no}} {{j.transfer_id?'调拨 #'+j.transfer_id:''}} {{j.posting_note}}</strong>

@@ -77,6 +77,10 @@ class AgentService:
         focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
         question = knowledge_question(message) if self.rag else None
         if self.documents and who and request_context and not question:
+            from .daily import matches, overview
+            if matches(message):
+                self.health_focus.pop(focus_key, None)
+                return await overview(self.documents, scope[1], who.get("permissions", ()))
             from .order_inquiry import dispatch, HOLD
             previous = self.health_focus.get(focus_key)
             code = previous[0] if previous and previous[1] > monotonic() else ""

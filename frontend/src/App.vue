@@ -4,7 +4,7 @@
       :key="conversationId" :page="page" :codes="codes" :conversation-id="conversationId"
       :disabled="loading || !!input.trim() || !codes.includes('chat')" @ask="askHealth" />
     <WarehouseViews v-if="viewCodes.includes(page)" :key="conversationId+page" :page="page" :warehouse="profile.warehouse" :codes="codes" :user="profile.user" />
-    <DocumentBrowser :can-create="codes.includes('posting')" v-if="documentKinds.includes(page)" :key="conversationId+page" :kind="page" :warehouse="profile.warehouse" />
+    <DocumentBrowser :tenant="profile.tenant" :user="profile.user" :can-create="codes.includes('posting')" v-if="documentKinds.includes(page)" :key="conversationId+page" :kind="page" :warehouse="profile.warehouse" />
     <Workbench v-if="['ledger','posting','verify'].includes(page)" :key="conversationId+page" :page="page" :tenant="profile.tenant" :user="profile.user" :knowledge="codes.includes('bases')" />
     <BusinessPanel v-if="['activity','classification','transfers','reviews'].includes(page)" :page="page" :key="page" :user="profile.user" />
     <OperationsPanel v-if="['decisions','inbox','trends','aistatus'].includes(page)" :key="page" :page="page" :user="profile.user" />
@@ -977,7 +977,7 @@ function getDoneStatusText(
 
 const selectedBase = ref('')
 const examples=[
-  '查询 MAT001 的库存','今天有哪些入库订单没有完成？为什么？','哪些出库订单因为库存不足无法执行？',
+  '今天仓库运行情况怎么样，有什么重点风险？','查询 MAT001 的库存','今天有哪些入库订单没有完成？为什么？','哪些出库订单因为库存不足无法执行？',
   '查询 MAT001 的库位','近30天综合运营诊断','经营诊断，分析缺货原因和呆滞原因，对比加急与跨仓调拨方案',
   '分析库存健康并结合制度给出跨仓调拨建议','MAT002 的预占库存分别被哪些订单占用？',
   '批次 B-MAT002 什么时候入库，经过哪些库位？','调拨单为什么还没有执行完成？','哪些盘点差异可能是出入库操作导致的？',

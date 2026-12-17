@@ -2,8 +2,25 @@
 import {computed,onMounted,reactive,ref} from 'vue'
 import {system} from '../services/system'
 import {choices,csv,fields,labels,line,states,type Result,type Row} from '../utils/documents'
+import Workbench from './Workbench.vue'
 import NewOrder from './NewOrder.vue'
-const props=defineProps<{kind:string;warehouse:string;canCreate?:boolean;completedOnly?:boolean}>()
+const props=defineProps<{kind:string;warehouse:string;tenant?:string;user?:string;canCreate?:boolean;completedOnly?:boolean}>()
+const receipt=ref<Row>()
+const dialog=ref<HTMLDialogElement>()
+const posting=ref(false)
+function receive(row:Row){
+  if(!props.canCreate || active.value!=='receipts' || row.state!=='OPEN' || posting.value)return
+  selected.value=undefined
+  receipt.value=row
+  dialog.value?.showModal()
+}
+async function received(qty:number){
+  const doc=receipt.value?.doc
+  dialog.value?.close()
+  receipt.value=undefined
+  await load(page.value,false)
+  notice.value=doc+' 已入库 '+qty+' 件。'+(error.value?'列表更新失败，请刷新后核对。':'订单进度已更新。')
+}
 const notice=ref('')
 async function created(doc:string,material:string){
   reset()
@@ -52,6 +69,10 @@ onMounted(()=>load())
 </script>
 <template>
 <section class="docs">
+  <dialog ref="dialog" aria-label="办理入库" @cancel="posting && $event.preventDefault()" @close="receipt=undefined">
+    <header><h3>办理入库 · {{receipt?.doc}}</h3><button :disabled="posting" @click="dialog?.close()">关闭</button></header>
+    <Workbench v-if="receipt && canCreate" page="posting" :receipt="receipt" :tenant="tenant||''" :user="user||''" :knowledge="false" @working="posting=$event" @received="received"/>
+  </dialog>
   <header>
     <div><small>{{warehouse}}　/　{{title}}</small>
       <strong v-if="result">{{result.total}} <span>条记录</span></strong>
@@ -86,6 +107,7 @@ onMounted(()=>load())
         </th></tr></thead>
         <tbody><tr v-for="(r,index) in result.rows" :key="index">
           <td v-for="(v,i) in line(r)" :key="i">
+            <button v-if="!i && active==='receipts' && r.state==='OPEN' && canCreate" class="primary receive" @click="receive(r)">办理入库</button>
             <button class="link" v-if="!i" @click="selected=r">{{v}}</button>
             <span v-else-if="i===4" class="tag" :class="r.state">{{v}}</span>
             <template v-else>{{v===''||v==null?'—':v}}</template>
@@ -103,6 +125,7 @@ onMounted(()=>load())
       <header><h3>{{title}} · {{selected.doc}}</h3><button @click="selected=undefined">关闭</button></header>
       <dl><template v-for="(v,i) in line(selected)" :key="i"><dt>{{fields(active)[i]}}</dt><dd>{{v===''||v==null?'—':v}}</dd></template></dl>
       <template v-if="!completedOnly">
+      <button v-if="active==='receipts' && selected.state==='OPEN' && canCreate" class="primary" @click="receive(selected)">办理入库</button>
       <p>按物料联查</p>
       <button v-for="k in ['receipts','shipments','holds','batches','counts'].filter(k=>k!==active)" :key="k" @click="related(selected,k)">{{labels[k]}}</button>
       </template>
@@ -111,6 +134,9 @@ onMounted(()=>load())
 </section>
 </template>
 <style scoped>
+dialog{width:min(850px,94vw);border:0;border-radius:14px;color:inherit;padding:20px;max-height:90vh;overflow:auto}
+dialog::backdrop{background:#102f5166}
+.receive{margin-right:8px;white-space:nowrap}
 .docs{background:#fff;border:1px solid #e4e9ef;border-radius:14px;padding:20px;color:#153454;min-width:0}
 header,footer,fieldset{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header>div,header>h3{margin-right:auto}small,strong{display:block}strong{font-size:26px;margin-top:5px}strong span,small,footer,dt{font-size:13px;color:#506b82}
 fieldset{border:0;align-items:end;padding:17px 0}label{display:grid;gap:6px;font-size:13px}input,button,select{font:inherit;padding:9px 11px;border:1px solid #cbd9e3;border-radius:7px;color:inherit;background:white}input{max-width:160px}button{cursor:pointer;font-size:14px}button:disabled{opacity:.4;cursor:default}.primary{background:#145d91;color:white;border-color:#145d91}.summary{background:#f0f7fb;padding:12px;margin:0 0 14px;line-height:1.65;border-radius:7px}

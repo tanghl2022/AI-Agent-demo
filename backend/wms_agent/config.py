@@ -22,6 +22,15 @@ class PlanningLimits:
 PLANNING = PlanningLimits()
 
 
+@dataclass(frozen=True)
+class MemoryLimits:
+    capacity: int = 500
+    ttl_seconds: int = 1800
+
+
+MEMORY = MemoryLimits()
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     llm_base_url: str = "https://api.openai.com/v1"

@@ -1,7 +1,6 @@
 import uuid
 import re
-from collections import OrderedDict
-from time import monotonic
+from .state.focus import FocusMemory
 from wms_agent.security.context import scoped, principal
 from .advice import advice_command
 from .operations import operations_command
@@ -42,19 +41,13 @@ class AgentService:
         self.rag = None
         self.capabilities = None
         self.tool_bindings = None
-        self.health_focus = OrderedDict()
+        self.health_focus = FocusMemory()
         self.investigation = None
         self.advice_reader = advice_reader
         self.advice_scope = advice_scope
         self.agent_graph = (
             agent_graph
         )
-
-    def _remember(self, key, material, kind):
-        self.health_focus[key] = (material, monotonic() + 1800, kind)
-        self.health_focus.move_to_end(key)
-        if len(self.health_focus) > 500:
-            self.health_focus.popitem(last=False)
 
     async def chat(
         self,
@@ -89,50 +82,58 @@ class AgentService:
         if who and request_context and (request_context.tenant_id, request_context.warehouse_id,
                                         request_context.user_id) != (*scope, who["sub"]):
             return dict(intent="UNKNOWN", status="CLARIFICATION_REQUIRED", answer="当前身份或仓库已变化，请重新登录。")
+        # 仅对明确的代词追问复用物料。原始记录通过当前身份重新查询。
+        from .inventory_records import TOPICS
+        follow = re.fullmatch(r"(?:那|再查)?(?:它|这个物料)的?(.+?)(?:呢)?[？?。]?", message.strip())
+        if follow and follow[1] in TOPICS:
+            focus = self.health_focus.get(focus_key)
+            if not focus or not focus.material:
+                return dict(intent="INVENTORY_RECORDS", status="CLARIFICATION_REQUIRED", answer="请指定物料编码。")
+            message = f"{focus.material} {follow[1]}"
         from .devices import device_question
         from .planning import compound
         from .planning.routing import requires_interpretation
         if (compound(message) or device_question(message) or requires_interpretation(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：", "知识库问答")):
-            self.health_focus.pop(focus_key, None)
+            self.health_focus.forget(focus_key)
             return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
         question = knowledge_question(message) if self.rag else None
         if self.documents and who and request_context and not question:
             if rule_intent(message) is not None:
-                self.health_focus.pop(focus_key, None)
+                self.health_focus.forget(focus_key)
                 return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
             from .order_inquiry import dispatch, HOLD
             previous = self.health_focus.get(focus_key)
-            code = previous[0] if previous and previous[1] > monotonic() else ""
+            code = previous.material if previous else ""
             text = message.strip()
             if re.search("假设释放|如果释放|模拟释放|释放后",text) and "预占" in text and re.search("今日|今天",text):
                 from .order_inquiry import MATERIAL
                 codes=MATERIAL.findall(text)
-                target=codes[0] if len(codes)==1 else code if not codes and previous and previous[2:]==("holds",) else ""
+                target=codes[0] if len(codes)==1 else code if not codes and previous and previous.topic=="holds" else ""
                 if not target or len(re.findall(r"[a-zA-Z][a-zA-Z0-9_-]*",text))!=len(codes) or re.search("跨仓|所有仓|全公司|昨天|指定订单",text):
                     return dict(intent="DOCUMENT_ANALYSIS",status="CLARIFICATION_REQUIRED",answer="请指定当前仓一个物料，例如模拟释放 MAT002 超期预占对今天出库的影响。")
                 text=target+" 超期预占明细模拟测算"
             if re.fullmatch(r"(?:那|其中|这些)?(?:哪些|有多少|多少)(?:订单|预占|单)?(?:已经|已)?(?:超期|逾期)(?:了)?[？?。]?", text):
-                if not code or previous[2:] != ("holds",):
+                if not code or previous.topic != "holds":
                     return dict(intent="DOCUMENT_ANALYSIS", status="CLARIFICATION_REQUIRED",
                                 answer="请指定查询范围，例如 MAT002 的超期预占。")
                 text = code + " 超期预占明细"
-            if code and previous[2:] == ("holds",) and re.fullmatch(r"(?:那|这|这些)?(?:按|按照|根据)(?:公司)?制度(?:能|可以|允许)释放吗[？?。]?", text):
+            if code and previous.topic == "holds" and re.fullmatch(r"(?:那|这|这些)?(?:按|按照|根据)(?:公司)?制度(?:能|可以|允许)释放吗[？?。]?", text):
                 text = code + " 预占明细结合制度是否允许释放"
             doc = await dispatch(text, self.documents, scope[1], code, self.rag)
             if doc:
                 result, material = doc
-                self.health_focus.pop(focus_key, None)
+                self.health_focus.forget(focus_key)
                 if material and result["status"]!="FAILED":
                     kind = "holds" if HOLD.search(text) or result.get("includes_holds") else "document"
-                    self._remember(focus_key, material, kind)
+                    self.health_focus.remember(focus_key, material, kind)
                 return result
         trace = re.fullmatch(r"(?:异常调查|调查异常|库存追溯|根因分析)\s*([A-Za-z0-9_-]{1,64})[？?。]?", message.strip())
         if trace and who and who.get("_session") and self.advice_reader and request_context:
             from .trace_material import trace_material
-            self.health_focus.pop(focus_key, None)
+            self.health_focus.forget(focus_key)
             return await trace_material(trace[1], self.advice_reader, request_context, scope, self.rag)
         if question:
-            self.health_focus.pop(focus_key, None)
+            self.health_focus.forget(focus_key)
             try:
                 answer = await self.rag.answer(question)
                 return dict(status="SUCCESS", intent="knowledge", answer=answer)
@@ -141,18 +142,18 @@ class AgentService:
         followup = re.fullmatch(r"(?:那|再|继续)?(?:看看)?(?:这个物料|它|这些物料)?(?:能否调拨|可以调拨吗|怎么补货|如何补货|能调拨吗|为什么会缺货|为什么会呆滞|到货推迟两天呢|方案对比)[？?。]?", message.strip())
         if followup:
             previous = self.health_focus.get(focus_key)
-            if not previous or previous[1] <= monotonic():
+            if not previous:
                 return dict(intent="INVENTORY_HEALTH", status="CLARIFICATION_REQUIRED",
                             answer="请先指定物料或查询当前仓库的库存健康。")
             topic = "经营诊断" if re.search("为什么|到货推迟|方案对比", message) else "跨仓调拨建议"
-            message = topic + " " + previous[0]
+            message = topic + " " + previous.material
         health = await operations_command(message, self.advice_reader, request_context, scope)
         if health is not None:
             if request_context and "health" in health:
                 rows = health["health"]["rows"]
-                self._remember(focus_key, rows[0]["code"] if len(rows) == 1 else "", "health")
+                self.health_focus.remember(focus_key, rows[0]["code"] if len(rows) == 1 else "", "health")
             else:
-                self.health_focus.pop(focus_key, None)
+                self.health_focus.forget(focus_key)
             if "health" in health and re.search("制度|规程", message):
                 try:
                     hits = await self.rag.search(message, kind="answer") if self.rag else []
@@ -165,7 +166,7 @@ class AgentService:
                     health["status"] = "PARTIAL"
                     health["answer"] += "\n未取得相关的授权制度，以上仅为库存测算。"
             return health
-        self.health_focus.pop(focus_key, None)
+        self.health_focus.forget(focus_key)
         if self.investigation:
             report = await self.investigation.run(message,request_context,self.advice_reader,scope)
             if report is not None:
@@ -224,9 +225,10 @@ class AgentService:
             codes = MATERIAL.findall(message)
             if len(codes) == 1:
                 if reply.get("turn_intent") == "HOLD_DETAILS" and reply.get("material_code") == codes[0]:
-                    self._remember(focus_key, codes[0], "holds")
-                elif "库存" in message and reply.get("turn_intent") not in READ_INTENTS:
-                    self._remember(focus_key, codes[0], "inventory")
+                    self.health_focus.remember(focus_key, codes[0], "holds")
+                elif (reply.get("turn_intent") == "INVENTORY_RECORDS"
+                      or ("库存" in message and reply.get("turn_intent") not in READ_INTENTS)):
+                    self.health_focus.remember(focus_key, codes[0], "inventory")
         return reply
 
     async def get_checkpoint_state(self, thread_id: str) -> dict:

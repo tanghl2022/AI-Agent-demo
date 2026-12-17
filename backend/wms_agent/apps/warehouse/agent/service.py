@@ -9,6 +9,24 @@ from typing import Any
 from wms_agent.apps.warehouse.models.request_context import RequestContext
 
 
+def knowledge_question(message):
+    text = message.strip()
+    explicit = re.match(r"^(?:/rag\s+|(?:知识库问答|查知识库|知识库)[：:\s]+)(.+)$", text, re.S)
+    if explicit:
+        return explicit[1].strip()
+    # Keep live order diagnostics and operational follow-ups on their existing routes.
+    if re.search(r"未完成|为什么|为何|原因|库存健康|经营诊断|根因分析|怎么补货|如何补货|哪些订单|执行情况|调拨建议|补货建议|结合制度|结合规程", text):
+        return None
+    if re.search(r"流程|步骤|操作规程|操作指南|操作手册|管理办法|作业规范|制度规定|注意事项|办理条件|需要哪些材料", text):
+        return text
+    if re.search(r"如何|怎样|怎么|咋样|请教|请问.{0,30}规定", text) and re.search(
+            r"办理|操作|申请|审批|领取|领款|现金|现钞|入库|出库|盘点|调拨|上架|拣货|冻结|解冻|预占|移库", text):
+        return text
+    if re.search(r"(?:规则|制度|规程|操作方法|的操作)(?:是什么|有哪些|是怎样的)?[？?。]?$", text):
+        return text
+    return None
+
+
 class AgentService:
 
     def __init__(
@@ -57,7 +75,8 @@ class AgentService:
         who = principal.get()
         scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
         focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
-        if self.documents and who and request_context and not message.startswith(("/rag ", "知识库问答 ", "查知识库 ")):
+        question = knowledge_question(message) if self.rag else None
+        if self.documents and who and request_context and not question:
             from .documents import analyze
             previous = self.health_focus.get(focus_key)
             code = previous[0] if previous and previous[1] > monotonic() else ""
@@ -75,10 +94,10 @@ class AgentService:
             from .trace_material import trace_material
             self.health_focus.pop(focus_key, None)
             return await trace_material(trace[1], self.advice_reader, request_context, scope, self.rag)
-        if self.rag and message.startswith(("/rag ", "知识库问答 ", "查知识库 ")):
+        if question:
             self.health_focus.pop(focus_key, None)
             try:
-                answer = await self.rag.answer(message.split(" ", 1)[1].strip())
+                answer = await self.rag.answer(question)
                 return dict(status="SUCCESS", intent="knowledge", answer=answer)
             except Exception:
                 return dict(status="FAILED", intent="knowledge", answer="知识检索失败，请检查授权、问题长度和服务状态。")

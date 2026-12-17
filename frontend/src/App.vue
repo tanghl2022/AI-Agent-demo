@@ -117,7 +117,7 @@
             </div>
 
             <div class="panel-subtitle">
-              使用自然语言查询库存、库位或发起业务工作流
+              查询库存和单据，或直接询问制度与操作流程。输入“查知识库 ”可指定知识库问答。
             </div>
           </div>
 
@@ -265,7 +265,7 @@
           <textarea
               v-model="input"
               class="composer-input"
-              placeholder="例如：查询 MAT001 的库存"
+              placeholder="例如：查询 MAT001 的库存，或入库上架流程是什么？"
               rows="4"
               @keydown.ctrl.enter.prevent="send"
           />

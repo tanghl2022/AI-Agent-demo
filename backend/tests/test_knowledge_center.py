@@ -38,3 +38,31 @@ async def test_answer_only_sends_hits_and_validates_citations(monkeypatch):
     model.ainvoke.assert_awaited_once()
     model.ainvoke.return_value.content = "错误[9]"
     assert "检索原文" in await center.answer("盘点")
+
+
+
+@pytest.mark.parametrize("message,expected", [
+    ("请问现金出库怎么申请？", "请问现金出库怎么申请？"),
+    ("网点向金库领取现金的操作", "网点向金库领取现金的操作"),
+    ("调拨申请审批流程", "调拨申请审批流程"),
+    ("知识库问答：入库规则", "入库规则"),
+    ("请帮我确认出库", None),
+])
+async def test_assistant_knowledge_before_document_guard(message, expected):
+    from wms_agent.identity import principal
+    token = principal.set(dict(tenant="T",warehouse="W",sub="u",role="reader"))
+    try:
+        agent = AgentService(None)
+        agent.rag = SimpleNamespace(answer=AsyncMock(return_value="资料[1]"))
+        agent.documents = AsyncMock()
+        ctx = SimpleNamespace(conversation_id="test", user_id="u")
+        reply = await agent.chat("test", message, request_context=ctx)
+        if expected:
+            agent.rag.answer.assert_awaited_once_with(expected)
+            assert reply["intent"] == "knowledge" and reply["answer"] == "资料[1]"
+        else:
+            agent.rag.answer.assert_not_awaited()
+            assert "只读分析" in reply["answer"]
+        agent.documents.assert_not_called()
+    finally:
+        principal.reset(token)

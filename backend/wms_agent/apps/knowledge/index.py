@@ -109,7 +109,7 @@ class Index:
             if not count:
                 raise ValueError("文档无可提取文本")
 
-    def search(self, scope, query, limit=3):
+    def search(self, scope, query, limit=3, *, strategy="rerank"):
         docs = self.partitions.get(scope,[])
         q, vector = terms(query), terms(query,True)
         if not docs or not vector:
@@ -121,7 +121,10 @@ class Index:
             norm = 1.2*(.25+.75*d.lexical.total()/avg)
             return sum(idf[k]*2.2*d.lexical[k]/(d.lexical[k]+norm) for k in q)
         scores = Counter()
-        for values in ([bm25(d) for d in docs],[cosine(vector,d.vector) for d in docs]):
+        # 评测共享生产打分逻辑，可分别禁用召回分支或本地重排。
+        branches = {"bm25": lambda d: bm25(d), "vector": lambda d: cosine(vector,d.vector)}
+        for branch in ([strategy] if strategy in branches else branches):
+            values = [branches[branch](d) for d in docs]
             for rank,i in enumerate(sorted(range(n),key=values.__getitem__,reverse=True)[:30]):
                 if values[i]>0:
                     scores[i] += 1/(60+rank)
@@ -129,4 +132,4 @@ class Index:
             d = docs[i]
             coverage = len(vector.keys() & d.vector.keys())/len(vector)
             return scores[i]+.08*coverage+.12*(query.lower() in d.text.lower())
-        return [docs[i] for i in sorted(scores,key=rerank,reverse=True)[:limit]]
+        return [docs[i] for i in sorted(scores,key=rerank if strategy=="rerank" else scores.get,reverse=True)[:limit]]

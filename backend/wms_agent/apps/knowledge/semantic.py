@@ -247,7 +247,15 @@ async def search(call,query,base):
         except Exception:
             warnings.append("精排不可用，保留融合顺序")
     hits=[]
-    for r in rows[:3]:
+    # 同版同页的重复父段只占一个位置，优先保留排名靠前的原始引用。
+    seen=set()
+    unique, repeated = [], []
+    for r in rows:
+        body = r.get("context") or r["text"]
+        key = (r["base"], r["title"], r["rev"], r["page"], body if len(body)<=6000 else r["text"])
+        (repeated if key in seen else unique).append(r)
+        seen.add(key)
+    for r in (unique + repeated)[:3]:
         hit=dict(source=f'{r["base"]} / {r["title"]} v{r["rev"]} p{r["page"]} §{r["seq"]}',
                  text=r["text"],similarity=round(r["rrf"],6),bm25=r.get("bm25"),
                  cosine=None if r.get("distance") is None else round(1-r["distance"],4),
@@ -255,4 +263,5 @@ async def search(call,query,base):
         if r.get("context") and len(r["context"])<=6000:
             hit["context"]=r["context"]
         hits.append(hit)
+
     return hits

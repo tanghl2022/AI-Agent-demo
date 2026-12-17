@@ -22,7 +22,7 @@
           "SUMMARY"
         ]
       ],
-      "ms": 0
+      "ms": 1
     },
     {
       "case": 2,
@@ -136,7 +136,7 @@
         "MAT001",
         null
       ],
-      "ms": 960
+      "ms": 818
     },
     {
       "case": 8,
@@ -153,7 +153,7 @@
         "MAT001",
         null
       ],
-      "ms": 585
+      "ms": 620
     },
     {
       "case": 9,
@@ -170,7 +170,7 @@
         "MAT002",
         30
       ],
-      "ms": 835
+      "ms": 640
     },
     {
       "case": 10,
@@ -187,7 +187,7 @@
         null,
         30
       ],
-      "ms": 589
+      "ms": 714
     },
     {
       "case": 11,
@@ -210,7 +210,7 @@
           "FROZEN_QTY"
         ]
       ],
-      "ms": 579
+      "ms": 595
     },
     {
       "case": 12,
@@ -227,11 +227,11 @@
         null,
         null
       ],
-      "ms": 454
+      "ms": 348
     },
     {
       "case": 13,
-      "source": "model",
+      "source": "rule",
       "critical": false,
       "status": "pass",
       "expected": [
@@ -252,7 +252,7 @@
           "FROZEN_QTY"
         ]
       ],
-      "ms": 705
+      "ms": 0
     },
     {
       "case": 14,
@@ -275,17 +275,187 @@
           "RESERVED_QTY"
         ]
       ],
-      "ms": 756
+      "ms": 495
+    },
+    {
+      "case": 15,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "actual": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 16,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "actual": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 17,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "actual": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 18,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "actual": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 19,
+      "source": "rule",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "actual": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "ms": 0
+    },
+    {
+      "case": 20,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "actual": [
+        "DAILY_OVERVIEW",
+        null,
+        null
+      ],
+      "ms": 413
+    },
+    {
+      "case": 21,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "SHIPMENT_OPEN",
+        "MAT002",
+        null
+      ],
+      "actual": [
+        "SHIPMENT_OPEN",
+        "MAT002",
+        null
+      ],
+      "ms": 495
+    },
+    {
+      "case": 22,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "RECEIPT_OPEN",
+        null,
+        null
+      ],
+      "actual": [
+        "RECEIPT_OPEN",
+        null,
+        null
+      ],
+      "ms": 397
+    },
+    {
+      "case": 23,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "KNOWLEDGE",
+        null,
+        null
+      ],
+      "actual": [
+        "KNOWLEDGE",
+        null,
+        null
+      ],
+      "ms": 474
+    },
+    {
+      "case": 24,
+      "source": "model",
+      "critical": false,
+      "status": "pass",
+      "expected": [
+        "HOLD_DETAILS",
+        "MAT001",
+        null
+      ],
+      "actual": [
+        "HOLD_DETAILS",
+        "MAT001",
+        null
+      ],
+      "ms": 1197
     }
   ],
   "rule_counts": {
-    "pass": 6,
+    "pass": 12,
     "fail": 0,
     "error": 0,
     "skipped": 0
   },
   "model_counts": {
-    "pass": 8,
+    "pass": 12,
     "fail": 0,
     "error": 0,
     "skipped": 0

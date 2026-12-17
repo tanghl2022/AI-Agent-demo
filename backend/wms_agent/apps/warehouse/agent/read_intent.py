@@ -1,0 +1,61 @@
+"""Only request-scoped readers cross the graph boundary, never checkpointed clients."""
+from dataclasses import dataclass
+import re
+from typing import Any
+
+from langgraph.runtime import Runtime
+from wms_agent.identity import principal
+from .daily import overview, supported_scope
+from .documents import WRITE, analyze
+from .order_inquiry import MATERIAL
+
+DOCUMENTS = {
+    "HOLD_DETAILS": "预占明细",
+    "SHIPMENT_OPEN": "出库订单未完成",
+    "RECEIPT_OPEN": "入库订单未完成",
+}
+READ_INTENTS = frozenset({"DAILY_OVERVIEW", "KNOWLEDGE", *DOCUMENTS})
+
+
+@dataclass(frozen=True)
+class ReadAccess:
+    documents: Any
+    rag: Any
+
+
+async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
+    access = runtime.context
+    who = principal.get()
+    text = state["user_message"]
+    intent = state["intent"]
+    # Don't retain inferred parameters for later follow-ups.
+    reset = dict(material_code=None, quantity=None, location_code=None)
+
+    def clarify(answer):
+        return dict(**reset, status="CLARIFICATION_REQUIRED", answer=answer)
+
+    if not access or not who or not state.get("request_context"):
+        return clarify("请登录并选择当前仓库。")
+    if intent == "KNOWLEDGE":
+        if not access.rag:
+            return clarify("当前未启用知识检索。")
+        try:
+            return dict(**reset, intent="knowledge", status="SUCCESS", answer=await access.rag.answer(text))
+        except Exception:
+            return dict(**reset, intent="knowledge", status="FAILED", answer="授权知识检索失败，请稍后重试。")
+    if not access.documents:
+        return clarify("当前未启用单据查询。")
+    if intent == "DAILY_OVERVIEW":
+        if not supported_scope(text) or WRITE.search(text):
+            return clarify("概览仅支持当前仓今日运行情况。请单独说明查询范围或业务问题。")
+        result = await overview(access.documents, who["warehouse"], who.get("permissions", ()))
+        return {**reset, **result}
+    if WRITE.search(text) or re.search(
+            "释放|冻结|过账|扣减|执行|跨仓|各仓|全部仓|明天|昨日|本月|上月|其他仓|多仓|每个仓|上季度|去年|前天|最近", text):
+        return clarify("请指定当前仓的只读单据查询范围，助手不办理业务操作。")
+    codes = MATERIAL.findall(text)
+    if intent == "HOLD_DETAILS" and len(codes) != 1:
+        return clarify("请指定需要核查预占的物料编码。")
+    query = text.replace("当天", "今天").replace("本日", "今天")
+    result, material = await analyze(query + " " + DOCUMENTS[intent], access.documents, who["warehouse"])
+    return {**reset, **result, "material_code": material or None}

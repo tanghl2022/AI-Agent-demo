@@ -46,6 +46,12 @@ class AgentService:
             agent_graph
         )
 
+    def _remember(self, key, material, kind):
+        self.health_focus[key] = (material, monotonic() + 1800, kind)
+        self.health_focus.move_to_end(key)
+        if len(self.health_focus) > 500:
+            self.health_focus.popitem(last=False)
+
     async def chat(
         self,
         conversation_id: str,
@@ -75,12 +81,15 @@ class AgentService:
         who = principal.get()
         scope = (who["tenant"], who["warehouse"]) if who else self.advice_scope
         focus_key = (scoped(conversation_id), scope, request_context.user_id if request_context else None)
+        from .nodes.agent.intent_recognition import rule_intent
+        if who and request_context and (request_context.tenant_id, request_context.warehouse_id,
+                                        request_context.user_id) != (*scope, who["sub"]):
+            return dict(intent="UNKNOWN", status="CLARIFICATION_REQUIRED", answer="当前身份或仓库已变化，请重新登录。")
         question = knowledge_question(message) if self.rag else None
         if self.documents and who and request_context and not question:
-            from .daily import matches, overview
-            if matches(message):
+            if rule_intent(message) is not None:
                 self.health_focus.pop(focus_key, None)
-                return await overview(self.documents, scope[1], who.get("permissions", ()))
+                return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
             from .order_inquiry import dispatch, HOLD
             previous = self.health_focus.get(focus_key)
             code = previous[0] if previous and previous[1] > monotonic() else ""
@@ -92,7 +101,7 @@ class AgentService:
                 if not target or len(re.findall(r"[a-zA-Z][a-zA-Z0-9_-]*",text))!=len(codes) or re.search("跨仓|所有仓|全公司|昨天|指定订单",text):
                     return dict(intent="DOCUMENT_ANALYSIS",status="CLARIFICATION_REQUIRED",answer="请指定当前仓一个物料，例如模拟释放 MAT002 超期预占对今天出库的影响。")
                 text=target+" 超期预占明细模拟测算"
-            if re.fullmatch(r"(?:那|其中|这些)?哪些(?:订单|预占)?(?:已经|已)?(?:超期|逾期)(?:了)?[？?。]?", text):
+            if re.fullmatch(r"(?:那|其中|这些)?(?:哪些|有多少|多少)(?:订单|预占|单)?(?:已经|已)?(?:超期|逾期)(?:了)?[？?。]?", text):
                 if not code or previous[2:] != ("holds",):
                     return dict(intent="DOCUMENT_ANALYSIS", status="CLARIFICATION_REQUIRED",
                                 answer="请指定查询范围，例如 MAT002 的超期预占。")
@@ -104,9 +113,8 @@ class AgentService:
                 result, material = doc
                 self.health_focus.pop(focus_key, None)
                 if material and result["status"]!="FAILED":
-                    self.health_focus[focus_key] = (material, monotonic()+1800, "holds" if HOLD.search(text) or result.get("includes_holds") else "document")
-                    if len(self.health_focus)>500:
-                        self.health_focus.popitem(last=False)
+                    kind = "holds" if HOLD.search(text) or result.get("includes_holds") else "document"
+                    self._remember(focus_key, material, kind)
                 return result
         trace = re.fullmatch(r"(?:异常调查|调查异常|库存追溯|根因分析)\s*([A-Za-z0-9_-]{1,64})[？?。]?", message.strip())
         if trace and who and who.get("_session") and self.advice_reader and request_context:
@@ -132,10 +140,7 @@ class AgentService:
         if health is not None:
             if request_context and "health" in health:
                 rows = health["health"]["rows"]
-                self.health_focus[focus_key] = (rows[0]["code"] if len(rows)==1 else "", monotonic()+1800)
-                self.health_focus.move_to_end(focus_key)
-                if len(self.health_focus)>500:
-                    self.health_focus.popitem(last=False)
+                self._remember(focus_key, rows[0]["code"] if len(rows) == 1 else "", "health")
             else:
                 self.health_focus.pop(focus_key, None)
             if "health" in health and re.search("制度|规程", message):
@@ -159,6 +164,10 @@ class AgentService:
         if advice is not None:
             return advice
 
+        return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
+
+    async def _graph_chat(self, conversation_id, message, request_id, request_context, focus_key):
+        who = principal.get()
         initial_state = {
             # 可信身份与分析结果只能属于当前请求，不能继承旧检查点。
             "request_context": (
@@ -196,14 +205,17 @@ class AgentService:
             }
         }
 
-        reply = await self.agent_graph.ainvoke(initial_state, config=config)
+        from .read_intent import ReadAccess, READ_INTENTS
+        access = ReadAccess(self.documents, self.rag) if who and request_context else None
+        reply = await self.agent_graph.ainvoke(initial_state, config=config, context=access)
         if self.documents and who and request_context and isinstance(reply,dict) and reply.get("status")=="SUCCESS":
             from .order_inquiry import MATERIAL
             codes = MATERIAL.findall(message)
-            if len(codes)==1 and "库存" in message:
-                self.health_focus[focus_key]=(codes[0],monotonic()+1800,"inventory")
-                if len(self.health_focus)>500:
-                    self.health_focus.popitem(last=False)
+            if len(codes) == 1:
+                if reply.get("turn_intent") == "HOLD_DETAILS" and reply.get("material_code") == codes[0]:
+                    self._remember(focus_key, codes[0], "holds")
+                elif "库存" in message and reply.get("turn_intent") not in READ_INTENTS:
+                    self._remember(focus_key, codes[0], "inventory")
         return reply
 
     async def get_checkpoint_state(self, thread_id: str) -> dict:

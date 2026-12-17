@@ -1,8 +1,12 @@
-# WMS AI Agent 新窗口交接（V57）
+# WMS AI Agent 新窗口交接（V58）
 
-更新于 2026-12-17，上海时间。新窗口先用简体中文回答用户的问题。用户尚未指定下一项开发任务，不要自行启动 V58、重启服务、执行迁移或回填数据。
+2026-12-17 · 使用简体中文。先读 AGENTS.md、architecture/BASELINE.md 和 deliveries/D-058/README.md。V58 已完成首批意图路由整合。没有部署、重启、迁移、向量回填或实际库存过账。以下 V57 记录保留为历史环境参考，端口、快照和部署版本请按需重新核实。
 
-## 接手顺序
+入口 AgentService.chat → rule_intent / 专业分流 → LangGraph。今日概览、模糊单据与知识分类复用主图结构化识别。read_intent.py 通过 Runtime 接收本次授权读取能力。现有经营分析、明确单据、知识问答和复合调查仍保留专用分流。尚未实现通用自主规划。
+
+## V57 交接存档
+
+### V57 接手顺序
 
 1. 阅读 [工程规则](AGENTS.md)、[架构基线](architecture/BASELINE.md) 和 [V57 交付记录](deliveries/D-057/architecture.md)。[Word 评审版](architecture/WMS-Architecture.docx) 与基线正文一致。
 2. 两个仓库分别检查 `git status --short --branch` 和 `git log -3 --oneline`。共同分支为 `codex/inventory-analysis`。下表列的是本次交接文档提交前的状态。

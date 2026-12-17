@@ -12,3 +12,13 @@
 {"text": "帮我订一张机票", "intent": "UNKNOWN"}
 {"text": "MAT001 的预占量和冻结量分别有几件？", "intent": "QUERY_STOCK", "material": "MAT001", "focus": ["RESERVED_QTY", "FROZEN_QTY"]}
 {"text": "我想知道 MAT002 被占用了几件", "intent": "QUERY_STOCK", "material": "MAT002", "focus": ["RESERVED_QTY"]}
+{"text":"今天有什么需要我操心的？","intent":"DAILY_OVERVIEW"}
+{"text":"我刚上班，先帮我看看有什么急事","intent":"DAILY_OVERVIEW"}
+{"text":"今天仓库有没有什么不对劲的地方？","intent":"DAILY_OVERVIEW"}
+{"text":"今天有什么事情需要我优先处理？","intent":"DAILY_OVERVIEW"}
+{"text":"今日全仓运营概览","intent":"DAILY_OVERVIEW"}
+{"text":"接班了，先盯哪几件事？","intent":"DAILY_OVERVIEW"}
+{"text":"MAT002 发不走","intent":"SHIPMENT_OPEN","material":"MAT002"}
+{"text":"收货卡住了，查查还有哪些没收完","intent":"RECEIPT_OPEN"}
+{"text":"领款要带啥证件","intent":"KNOWLEDGE"}
+{"text":"MAT001 被哪些单子锁住了","intent":"HOLD_DETAILS","material":"MAT001"}

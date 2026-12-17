@@ -87,6 +87,10 @@ def route_agent_request(
     # 4. 查询库存
     # ========================================================
 
+    from ..read_intent import READ_INTENTS
+    if intent in READ_INTENTS:
+        return "read_intent"
+
     if intent == "QUERY_STOCK":
         return ROUTE_QUERY_STOCK
 

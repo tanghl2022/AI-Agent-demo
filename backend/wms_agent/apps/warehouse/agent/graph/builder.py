@@ -161,9 +161,10 @@ def create_agent_main_graph(
     checkpointer=None,
     inventory_analysis_node=Any):
 
-    builder = StateGraph(
-        AgentState
-    )
+    from ..read_intent import ReadAccess, read_intent
+    builder = StateGraph(AgentState, context_schema=ReadAccess)
+    builder.add_node("read_intent", read_intent)
+    builder.add_edge("read_intent", END)
 
     builder.add_node(
         "intent_recognition",
@@ -237,6 +238,7 @@ def create_agent_main_graph(
         "route_event",
         route_agent_request,
         {
+            "read_intent": "read_intent",
             "cancel": END,
             "query_stock":
                 "query_stock",

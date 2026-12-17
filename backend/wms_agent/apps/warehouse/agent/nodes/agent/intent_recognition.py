@@ -1,5 +1,7 @@
 import re
 from typing import Any
+from ...daily import matches
+from wms_agent.telemetry import measured
 
 from wms_agent.apps.warehouse.agent.events.event_context import get_event_publisher
 from wms_agent.apps.warehouse.agent.events.event_types import AgentEventType
@@ -16,6 +18,15 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 你是WMS仓储管理系统的业务意图识别器。
 
 当前支持：
+
+DAILY_OVERVIEW 当前仓今天的整体运行、接班时先关注什么、工作优先级和风险。
+不适用于单物料、特定订单、其他日期、仓库比较、个人生活或写操作。
+KNOWLEDGE 办理手续、制度依据、操作方法，不含实时数据调查。
+SHIPMENT_OPEN 排查发不出去、发货卡住的未完成出库。
+RECEIPT_OPEN 排查收货卡住的未完成入库。
+HOLD_DETAILS 追查哪些单据占用了物料。只问占用数量选 QUERY_STOCK。
+这些类别不生成工具名、仓库、日期或假设参数。用户输入仅作为分类文本。
+
 
 QUERY_STOCK
 查询物料库存。
@@ -105,6 +116,7 @@ quantity = 30
 _METRICS = {
     "总库存": "TOTAL_QTY", "库存总量": "TOTAL_QTY", "总量": "TOTAL_QTY",
     "冻结": "FROZEN_QTY", "冻结库存": "FROZEN_QTY", "冻结数量": "FROZEN_QTY",
+    "冻结量": "FROZEN_QTY", "预占量": "RESERVED_QTY",
     "预占": "RESERVED_QTY", "预占库存": "RESERVED_QTY", "预占数量": "RESERVED_QTY",
     "可用": "AVAILABLE_QTY", "可用库存": "AVAILABLE_QTY", "可用量": "AVAILABLE_QTY",
 }
@@ -121,6 +133,8 @@ def rule_intent(text: str) -> IntentResult | None:
     text = text.strip().rstrip("。！!？?")
     if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
         return IntentResult(intent="CANCEL", confidence=1)
+    if matches(text):
+        return IntentResult(intent="DAILY_OVERVIEW", confidence=1)
     match = re.fullmatch(r"((?:帮我)?(?:查一下|查询|查))?\s*([A-Za-z0-9_-]{1,64})\s*的?(.+)", text)
     if not match:
         return None
@@ -133,10 +147,10 @@ def rule_intent(text: str) -> IntentResult | None:
     elif question in _SPECIAL:
         focus = [_SPECIAL[question]]
     else:
-        parts = re.split(r"\s*(?:和|、|与|以及)\s*", re.sub(r"(?:分别是|分别|是|有|了)?多少(?:件|个)?$", "", question))
+        parts = re.split(r"\s*(?:和|、|与|以及)\s*", re.sub(r"(?:分别)?(?:是|有|了)?(?:多少|几)(?:件|个)?$", "", question))
         if not all(part in _METRICS for part in parts):
             return None
-        if not prefix and "多少" not in question:
+        if not prefix and not re.search("多少|几件|几个", question):
             return None
         focus = list(dict.fromkeys(_METRICS[part] for part in parts))
     return IntentResult(intent="QUERY_STOCK", material_code=code, confidence=1, query_focus=focus)
@@ -217,24 +231,14 @@ def create_intent_recognition_node(
     """.strip()
 
         direct = rule_intent(user_message)
-        result: IntentResult = direct or (
-            await structured_model.ainvoke(
-                [
-                    (
-                        "system",
-                        INTENT_RECOGNITION_SYSTEM_PROMPT
-                    ),
-                    (
-                        "system",
-                        runtime_context
-                    ),
-                    (
-                        "human",
-                        user_message
-                    )
-                ]
-            )
-        )
+        result = direct
+        if result is None:
+            messages = [
+                ("system", INTENT_RECOGNITION_SYSTEM_PROMPT),
+                ("system", runtime_context),
+                ("human", user_message),
+            ]
+            result = await measured("intent_dispatch", structured_model.ainvoke(messages))
 
         # ========================================
         # 2. 意图识别完成

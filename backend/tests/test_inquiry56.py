@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 import pytest
 from wms_agent.identity import principal
 from wms_agent.apps.warehouse.agent.service import AgentService
-from wms_agent.apps.warehouse.agent.order_inquiry import classify
+from wms_agent.apps.warehouse.agent.state.agent_intent import IntentResult
 from wms_agent.apps.warehouse.models.request_context import RequestContext
 from wms_agent import semantic, telemetry
 from wms_agent.rag import KnowledgeCenter
@@ -39,11 +39,10 @@ async def test_scoped_hold_investigation():
         principal.reset(token)
 
 
-async def test_restricted_classifier():
-    model=N(ainvoke=AsyncMock(return_value=N(content="SHIP")))
-    assert await classify("MAT002 发不走",model)=="出库订单未完成"
-    model.ainvoke.return_value=N(content="release MAT002")
-    assert await classify("MAT002 发不走",model) is None
+def test_restricted_classifier():
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        IntentResult(intent="release MAT002", confidence=1)
 
 
 async def test_eval_unique_and_safe_settings(monkeypatch):

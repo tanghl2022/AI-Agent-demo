@@ -5,12 +5,26 @@ from datetime import date
 from .investigation import specialist
 
 
+def supported_scope(text):
+    return not re.search(
+        r"[a-zA-Z0-9]|昨|明天|明日|前天|后天|周|月|季度|年|近期|最近|过去|近.{1,3}天|历史|对比|比较|预测|未来"
+        r"|所有仓|各仓|跨仓|全部仓|多仓|其他仓|其它仓|别的仓|全公司|分仓|每个仓|全[部国]的?仓|[一二三四五六七八九十]号仓"
+        r"|提交|执行|释放|冻结|解冻|过账|扣减|审批|确认|移库|调整|制度|流程|物料|单号|批次|订单|预占|模拟", text)
+
+
 def matches(text):
-    if re.search(r"[a-zA-Z0-9]|昨天|昨日|明天|上周|本周|本月|上月|最近|所有仓|各仓|跨仓|全部仓|多仓|提交|执行|释放|帮我冻结|制度|流程|物料|单号|批次",text):
+    if not supported_scope(text):
         return False
-    return bool(re.search("今天|今日|当天|本日",text)
-                and re.search("仓库|本仓|当前仓|全仓|仓储|库房",text)
-                and re.search("运行|运营|运转|情况|概况|概览|怎么样|重点关注|风险|异常|日报|作业分析",text))
+    today = re.search("今天|今日|当天|本日", text)
+    warehouse = re.search("仓库|本仓|当前仓|全仓|仓储|库房", text)
+    overview = re.search("运行|运营|运转|情况|概况|概览|怎么样|重点关注|风险|异常|日报|作业分析|不对劲", text)
+    priority = re.fullmatch(
+        r"(?:我)?(?:今天|今日|刚上班|刚接班)[，, ]*(?:先)?(?:帮我)?(?:看看)?"
+        r"(?:有(?:什么|哪些)|有什么事情|有哪些事情|有什么事|有哪些事|我)?"
+        r"(?:需要我|需要|应该|该|要)?(?:先|优先)?"
+        r"(?:急事|要紧的事|操心|处理|重点关注|关注|看什么|看哪些)"
+        r"(?:的|的问题|什么|哪些事|吗|呢)?[？?。！!]*", text.strip())
+    return bool((today and warehouse and overview) or priority)
 
 
 async def overview(reader, warehouse, permissions):

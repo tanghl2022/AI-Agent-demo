@@ -55,7 +55,8 @@ async def test_assistant_knowledge_before_document_guard(message, expected):
         agent = AgentService(None)
         agent.rag = SimpleNamespace(answer=AsyncMock(return_value="资料[1]"))
         agent.documents = AsyncMock()
-        ctx = SimpleNamespace(conversation_id="test", user_id="u")
+        from wms_agent.apps.warehouse.models.request_context import RequestContext
+        ctx = RequestContext(conversation_id="test", user_id="u", tenant_id="T", warehouse_id="W", request_id="r")
         reply = await agent.chat("test", message, request_context=ctx)
         if expected:
             agent.rag.answer.assert_awaited_once_with(expected)

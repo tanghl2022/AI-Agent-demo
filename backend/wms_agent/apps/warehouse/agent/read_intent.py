@@ -16,7 +16,7 @@ DOCUMENTS = {
     "SHIPMENT_OPEN": "出库订单未完成",
     "RECEIPT_OPEN": "入库订单未完成",
 }
-READ_INTENTS = frozenset({"VCS_DEMO", "INVENTORY_RECORDS", "DAILY_OVERVIEW", "KNOWLEDGE", *DOCUMENTS})
+READ_INTENTS = frozenset({"COMPOUND_READ", "VCS_DEMO", "INVENTORY_RECORDS", "DAILY_OVERVIEW", "KNOWLEDGE", *DOCUMENTS})
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ class ReadAccess:
     rag: Any
     records: Any = None
     devices: Any = None
+    investigation: Any = None
+    planner: Any = None
 
 
 async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
@@ -40,6 +42,12 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
 
     if not access or not who or not state.get("request_context"):
         return clarify("请登录并选择当前仓库。")
+    if intent == "COMPOUND_READ":
+        from .planning import compound, workflow
+        if not compound(text):
+            return clarify("请分别说明需要查询的业务对象和范围。")
+        result = await workflow.ainvoke({"text":text}, context=access)
+        return dict(**reset, status=result["status"], answer=result["answer"])
     if intent == "VCS_DEMO":
         if not device_question(text):
             return clarify("请说明需要查看的演练设备。")

@@ -3,7 +3,7 @@ from typing import Any
 from ...daily import matches
 from ...devices import device_question
 from ...inventory_records import parse_records
-from wms_agent.telemetry import measured
+from wms_agent.telemetry import measured, stage
 
 from wms_agent.apps.warehouse.agent.events.event_context import get_event_publisher
 from wms_agent.apps.warehouse.agent.events.event_types import AgentEventType
@@ -135,6 +135,9 @@ def rule_intent(text: str) -> IntentResult | None:
     text = text.strip().rstrip("。！!？?")
     if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
         return IntentResult(intent="CANCEL", confidence=1)
+    from ...planning import compound
+    if compound(text):
+        return IntentResult(intent="COMPOUND_READ", confidence=1)
     if device_question(text):
         return IntentResult(intent="VCS_DEMO", confidence=1)
     request = parse_records(text)
@@ -245,7 +248,8 @@ def create_intent_recognition_node(
                 ("system", runtime_context),
                 ("human", user_message),
             ]
-            result = await measured("intent_dispatch", structured_model.ainvoke(messages))
+            with stage("intent"):
+                result = await measured("intent_dispatch", structured_model.ainvoke(messages))
 
         # ========================================
         # 2. 意图识别完成

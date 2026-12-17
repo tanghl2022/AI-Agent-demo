@@ -21,3 +21,20 @@ def test_trace(monkeypatch):
     assert first["trace"] == trace != second["trace"]
     assert first["cost"] == .00004 and second["cost"] is None
     assert "secret" not in str(first)
+
+
+def test_tokens_per_stage_and_missing():
+    from wms_agent.telemetry import current, stage
+    row = dict(input=0,output=0,calls=0,missing=0,tools=[],status=200,ms=3)
+    mark = current.set(row)
+    try:
+        with stage("planning"):
+            Usage().on_llm_end(N(generations=[[N(message=N(usage_metadata=dict(input_tokens=10,output_tokens=7)))]]))
+        with stage("reasoning"):
+            Usage().on_llm_error(TimeoutError())
+        report = summary([row])
+        assert report["tokens"] == dict(input=10,output=7,total=17,calls=2,missing=1)
+        assert report["stages"]["planning"]["total"] == 17
+        assert report["stages"]["reasoning"]["missing"] == 1
+    finally:
+        current.reset(mark)

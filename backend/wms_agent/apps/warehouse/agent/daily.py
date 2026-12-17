@@ -27,7 +27,7 @@ def matches(text):
     return bool((today and warehouse and overview) or priority)
 
 
-async def overview(reader, warehouse, permissions):
+async def overview(reader, warehouse, permissions, *, signals=None):
     today = date.today().isoformat()
     day = {"from":today, "to":today}
     checks = [
@@ -74,6 +74,10 @@ async def overview(reader, warehouse, permissions):
         if total:
             lines.append(f"- **{name} {total} 行**，{action}。")
             lines.extend(f"  - {example}" for example in examples)
+    if signals is not None:
+        for label, flag in [("缺货出库","shortage"),("今日盘点差异","counts"),("未完成入库","receiving")]:
+            if values.get(label,(0,))[0]:
+                signals.append(flag)
     if not any(values.get(k,(0,))[0] for k in actions):
         lines.append("已返回的检查项中未发现上述待处理记录。")
     if missing:

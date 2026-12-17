@@ -1,0 +1,75 @@
+[
+  {
+    "tasks": [
+      "warehouse",
+      "devices"
+    ],
+    "status": "PARTIAL",
+    "passed": true,
+    "ms": 2474,
+    "tokens": {
+      "calls": 2,
+      "input": 905,
+      "output": 91,
+      "missing": 0,
+      "total": 996
+    },
+    "stages": {
+      "planning": {
+        "calls": 1,
+        "input": 465,
+        "output": 54,
+        "missing": 0
+      },
+      "reasoning": {
+        "calls": 1,
+        "input": 440,
+        "output": 37,
+        "missing": 0
+      }
+    },
+    "timings": [
+      {
+        "name": "planning",
+        "ms": 1670,
+        "ok": true
+      },
+      {
+        "name": "reasoning",
+        "ms": 797,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "tasks": [
+      "stock",
+      "device"
+    ],
+    "status": "SUCCESS",
+    "passed": true,
+    "ms": 2037,
+    "tokens": {
+      "calls": 1,
+      "input": 444,
+      "output": 52,
+      "missing": 0,
+      "total": 496
+    },
+    "stages": {
+      "planning": {
+        "calls": 1,
+        "input": 444,
+        "output": 52,
+        "missing": 0
+      }
+    },
+    "timings": [
+      {
+        "name": "planning",
+        "ms": 2033,
+        "ok": true
+      }
+    ]
+  }
+]

@@ -673,7 +673,8 @@ function handleAgentEvent(
     const step=event.data as {toolName?:string;success?:boolean}
     if (step.toolName) {
       assistant.evidence ??= {}
-      assistant.evidence[step.toolName]=event.eventType==='tool_start' ? '读取中' : step.success ? '已返回' : '不可用'
+      assistant.evidence[step.toolName]=event.eventType==='tool_start' ? '读取中'
+        : event.status==='PARTIAL' ? '部分返回' : step.success ? '已返回' : '不可用'
     }
   }
   switch (event.eventType) {
@@ -977,6 +978,7 @@ function getDoneStatusText(
 
 const selectedBase = ref('')
 const examples=[
+  '今天仓库整体运行情况怎么样？顺便帮我判断一下设备故障有没有影响出库效率。',
   ...(import.meta.env.VITE_VCS_DEMO === 'true'
     ? ['演练设备概览', '演练仓哪些设备有告警？', '演练设备 ST02 正在执行什么任务？', '演练设备 AGV02 在线吗？']
     : []),

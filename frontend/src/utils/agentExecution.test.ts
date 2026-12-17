@@ -64,3 +64,9 @@ test('设备演练轨迹明确区别于生产数据', () => {
   applyAgentEvent(items, envelope('intent_result', 1, {intent: 'VCS_DEMO', source: 'rule'}))
   expect(items[0].description).toContain('设备演练（规则）')
 })
+
+test('复合问答显示规划入口', () => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items, envelope('intent_result', 1, {intent: 'COMPOUND_READ', source: 'rule'}))
+  expect(items[0].description).toContain('复合问题')
+})

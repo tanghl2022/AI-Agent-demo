@@ -38,6 +38,7 @@ class AgentService:
         self.documents = None
         self.records = None
         self.devices = None
+        self.planner = None
         self.rag = None
         self.capabilities = None
         self.health_focus = OrderedDict()
@@ -88,7 +89,8 @@ class AgentService:
                                         request_context.user_id) != (*scope, who["sub"]):
             return dict(intent="UNKNOWN", status="CLARIFICATION_REQUIRED", answer="当前身份或仓库已变化，请重新登录。")
         from .devices import device_question
-        if device_question(message) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：")):
+        from .planning import compound
+        if (compound(message) or device_question(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：")):
             self.health_focus.pop(focus_key, None)
             return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
         question = knowledge_question(message) if self.rag else None
@@ -212,7 +214,7 @@ class AgentService:
         }
 
         from .read_intent import ReadAccess, READ_INTENTS
-        access = ReadAccess(self.documents, self.rag, self.records, self.devices) if who and request_context else None
+        access = ReadAccess(self.documents, self.rag, self.records, self.devices, self.investigation, self.planner) if who and request_context else None
         reply = await self.agent_graph.ainvoke(initial_state, config=config, context=access)
         if self.documents and who and request_context and isinstance(reply,dict) and reply.get("status")=="SUCCESS":
             from .order_inquiry import MATERIAL

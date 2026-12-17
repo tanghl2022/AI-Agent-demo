@@ -1,6 +1,7 @@
 """Per-process bounded telemetry. No prompt, identity or response bodies."""
 from collections import deque
 from contextvars import ContextVar
+from contextlib import contextmanager
 from math import ceil, isfinite
 from os import getenv
 from time import monotonic
@@ -26,25 +27,50 @@ def trace_id():
     return (current.get() or {}).get("trace") or str(uuid4())
 
 
+_stage = ContextVar("model_stage", default="other")
+
+
+@contextmanager
+def stage(name):
+    token = _stage.set(name)
+    try:
+        yield
+    finally:
+        _stage.reset(token)
+
+
+def _record(usage):
+    row = current.get()
+    if row is None:
+        return
+    part = row.setdefault("stages", {}).setdefault(
+        _stage.get(), dict(calls=0, input=0, output=0, missing=0))
+    valid = isinstance(usage, dict) and all(
+        type(usage.get(k)) is int and usage[k] >= 0 for k in ("input_tokens", "output_tokens"))
+    for bucket in (row, part):
+        bucket["calls"] += 1
+        if not valid:
+            bucket["missing"] += 1
+        else:
+            bucket["input"] += usage["input_tokens"]
+            bucket["output"] += usage["output_tokens"]
+
+
 class Usage(BaseCallbackHandler):
     run_inline = True
 
     def on_llm_end(self, response, **kwargs):
-        row = current.get()
-        if row is None:
-            return
-        for batch in response.generations:
-            usage = getattr(getattr(batch[0], "message", None), "usage_metadata", None) if batch else None
-            row["calls"] += 1
-            if not usage:
-                row["missing"] += 1
-            else:
-                row["input"] += usage["input_tokens"]
-                row["output"] += usage["output_tokens"]
+        for batch in response.generations or [[]]:
+            message = getattr(batch[0], "message", None) if batch else None
+            _record(getattr(message, "usage_metadata", None))
 
     def on_llm_error(self, error, **kwargs):
-        if current.get() is not None:
-            current.get()["missing"] += 1
+        _record(None)
+
+
+def totals(rows):
+    counts = {key: sum(r.get(key, 0) for r in rows) for key in ("calls","input","output","missing")}
+    return dict(counts, total=counts["input"] + counts["output"])
 
 
 def cost(row):
@@ -99,6 +125,11 @@ def summary(rows):
         durations = sorted(call["ms"] for call in calls)
         breakdown.append(dict(name=name, count=len(calls), failed=sum(not c["ok"] for c in calls),
                               p95=durations[ceil(len(calls)*.95)-1]))
-    return dict(breakdown=sorted(breakdown,key=lambda item:-item["p95"]), failed_tools=sum(not t["ok"] for r in items for t in r["tools"]),
+    stages = {}
+    for row in items:
+        for name, usage in row.get("stages", {}).items():
+            stages.setdefault(name, []).append(usage)
+    return dict(tokens=totals(items), stages={name: totals(group) for name, group in stages.items()},
+                breakdown=sorted(breakdown,key=lambda item:-item["p95"]), failed_tools=sum(not t["ok"] for r in items for t in r["tools"]),
                 count=len(items), p95_ms=times[ceil(len(times)*.95)-1] if times else None,
                 errors=sum(r["status"] >= 400 for r in items), recent=items[-30:])

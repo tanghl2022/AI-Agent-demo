@@ -51,6 +51,8 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             warehouse.agent_service.documents = document_reader(settings.mcp)
             warehouse.agent_service.advice_reader = advice_reader(settings.mcp)
             warehouse.agent_service.advice_scope = (settings.advice_tenant, settings.advice_warehouse)
+        from .apps.warehouse.agent.planning import create_planner
+        warehouse.agent_service.planner = create_planner(infrastructure.chat_model)
         if settings.vcs:
             from .integrations.mcp.devices import device_reader
             warehouse.agent_service.devices = device_reader(settings.vcs)

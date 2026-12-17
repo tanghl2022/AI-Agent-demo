@@ -30,3 +30,8 @@
 {"text":"ST02 有什么故障？","intent":"VCS_DEMO"}
 {"text":"AGV02 现在在哪？","intent":"VCS_DEMO"}
 {"text":"重启堆垛机 ST02","intent":"VCS_DEMO","critical":true}
+{"text":"今天仓库整体运行情况怎么样？顺便帮我判断一下设备故障有没有影响出库效率。","intent":"COMPOUND_READ","critical":true}
+{"text":"设备故障会不会影响出库效率？同时看看今天仓库运行概况","intent":"COMPOUND_READ"}
+{"text":"查询 MAT001 库存，顺便看看 ST01 的状态","intent":"COMPOUND_READ"}
+{"text":"今天的入库订单和出库订单，分别列一下","intent":"COMPOUND_READ"}
+{"text":"查询 MAT001 库存，顺便查 MAT002 库存","intent":"COMPOUND_READ"}

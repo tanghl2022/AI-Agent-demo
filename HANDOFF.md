@@ -1,4 +1,8 @@
-# WMS AI Agent 新窗口交接（V60）
+# WMS AI Agent 新窗口交接（V61）
+
+2026-12-17 · 使用简体中文。先读 AGENTS.md、architecture/BASELINE.md 及 deliveries/D-061/README.md。Java 仍为 8f385b3。V61 复合只读子图入口为 backend/wms_agent/apps/warehouse/agent/planning.py，模型用量在当前仓运行监控中查看，需要 monitor:read。未部署、未重启，无数据库迁移。VCS 演练默认关闭，不能用于现场归因。
+
+## V60 交接存档
 
 2026-12-17 · 使用简体中文。先读 AGENTS.md、architecture/BASELINE.md、ADR-006 和 deliveries/D-060/README.md。Java 8f385b3 在 wms-service 下新增独立 vcs-simulator 模块。VCS 演练默认关闭。运行 backend/.venv/Scripts/python.exe scripts/vcs-demo.py 可单独问答，无需真实设备或 WMS 数据。完整网页环境启动方式见交付说明。没有重启原有服务。不要将演练信息作为正式业务数据。
 

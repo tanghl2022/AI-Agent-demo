@@ -7,6 +7,8 @@ import subprocess
 import sys
 from time import perf_counter
 from .answer import evaluate_answers
+from .regressions import evaluate as regressions
+from .retrieval import evaluate as retrieval
 
 from wms_agent.apps.warehouse.agent.nodes.agent.intent_recognition import (
     create_intent_recognition_node, rule_intent,
@@ -74,15 +76,20 @@ def main():
     if args.suite in ("all", "answer"):
         report.update(asyncio.run(evaluate_answers()))
     if args.suite in ("all", "agent"):
-        files = ["test_diagnosis64","test_decision65","test_catalog66","test_planning","test_devices","test_workbench","test_intent58","test_daily","test_inquiry56","test_v30","test_iterations","test_knowledge_center","test_health","test_knowledge","test_proposal_contract","test_identity","test_judge","test_meter","test_registry","test_lab", "test_stock_focus", "test_v2_read", "test_release_evaluation", "test_mcp_inventory",
+        report["regressions"] = regressions()
+        report["retrieval"] = [retrieval(s) for s in ("bm25","vector","hybrid","rerank")]
+        files = ["test_v67","test_v68","test_v69","test_v70","test_v71","test_diagnosis64","test_decision65","test_catalog66","test_planning","test_devices","test_workbench","test_intent58","test_daily","test_inquiry56","test_v30","test_iterations","test_knowledge_center","test_health","test_knowledge","test_proposal_contract","test_identity","test_judge","test_meter","test_registry","test_lab", "test_stock_focus", "test_v2_read", "test_release_evaluation", "test_mcp_inventory",
                  "test_mcp_failures", "test_inventory_analysis_context", "test_advice", "test_architecture"]
         proc = subprocess.run([sys.executable, "-m", "pytest", "-q",
                                *[f"backend/tests/{f}.py" for f in files]], cwd=ROOT)
         report["agent_exit"] = proc.returncode
     path = HERE / (f"{args.suite}-live.json" if args.live else f"{args.suite}-offline.json")
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf8")
-    print(path, {k:v for k,v in report.items() if k not in ("cases", "answers")})
-    return int(bool(report.get("agent_exit")) or any(not r["passed"] for r in report.get("answers", [])) or any(
+    print(path, {k:v for k,v in report.items() if k not in ("cases", "answers","retrieval","regressions")})
+    failures = [r for r in report.get("regressions",[]) if not r["passed"]]
+    if report.get("retrieval"):
+        failures.extend(r for r in report["retrieval"][-1]["cases"] if not r["passed"])
+    return int(bool(failures) or bool(report.get("agent_exit")) or any(not r["passed"] for r in report.get("answers", [])) or any(
         row["status"] in ("fail","error") for row in report.get("cases", [])))
 
 

@@ -5,9 +5,9 @@ from wms_agent.apps.warehouse.agent.read_intent import ReadAccess
 from wms_agent.apps.warehouse.agent.nodes.agent.intent_recognition import rule_intent
 
 
-@pytest.mark.parametrize("prefix,join,goal", product(
+@pytest.mark.parametrize("prefix,join,goal", list(product(
     ["查询","请查","帮我看看","看一下","查"], ["和","以及","，顺便查","同时","、"],
-    ["库位","存放位置","放在哪","放哪里"]))
+    ["库位","存放位置","放在哪","放哪里"])))
 def test_goal_coverage(prefix, join, goal):
     question = f"{prefix} MAT001 库存流水{join}{goal}"
     assert compound(question)

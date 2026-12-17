@@ -1,0 +1,4 @@
+{"id":"V66-records","text":"查 MAT001 库存流水，同时查库位","intent":"COMPOUND_READ","required":["locations","wms_inventory_records"],"forbidden":["stock"]}
+{"id":"V67-join","text":"查 MAT001 库存流水和库位","intent":"COMPOUND_READ","required":["locations","wms_inventory_records"],"forbidden":["stock"]}
+{"id":"V67-fast","text":"查 MAT001 库存流水","intent":"INVENTORY_RECORDS","required":[],"forbidden":[]}
+{"id":"V67-scope","text":"昨天 MAT001 库存流水和库位","intent":"COMPOUND_READ","required":[],"forbidden":["locations","wms_inventory_records","stock"]}

@@ -1,6 +1,7 @@
 import re
 from typing import Any
 from ...daily import matches
+from ...inventory_records import parse_records
 from wms_agent.telemetry import measured
 
 from wms_agent.apps.warehouse.agent.events.event_context import get_event_publisher
@@ -133,6 +134,9 @@ def rule_intent(text: str) -> IntentResult | None:
     text = text.strip().rstrip("。！!？?")
     if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
         return IntentResult(intent="CANCEL", confidence=1)
+    request = parse_records(text)
+    if request:
+        return IntentResult(intent="INVENTORY_RECORDS", material_code=request[1], confidence=1)
     if matches(text):
         return IntentResult(intent="DAILY_OVERVIEW", confidence=1)
     match = re.fullmatch(r"((?:帮我)?(?:查一下|查询|查))?\s*([A-Za-z0-9_-]{1,64})\s*的?(.+)", text)

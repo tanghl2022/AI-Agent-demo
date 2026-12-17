@@ -134,3 +134,35 @@ async def test_one_timed_classification(chat):
         assert [row["ok"] for row in record["tools"] if row["name"] == "intent_dispatch"] == [True]
     finally:
         current.reset(mark)
+
+
+@pytest.mark.parametrize("question,kind", [
+    ("查询 MAT001 的库存流水第2页", "movements"),
+    ("MAT001 冻结申请记录第2页", "freezes"),
+    ("MAT001 批次库存第2页", "lotstock"),
+    ("查看 MAT001 料箱分格明细第2页", "boxstock"),
+])
+async def test_record_routes(chat, question, kind):
+    ask, agent, model = chat
+    token = principal.set(dict(tenant="T",warehouse="W",sub="u",role="operator",_session="ws_"+"a"*64))
+    try:
+        data = dict(warehouse="W", material="MAT001", page=2, kind=kind, rows=[], more=False)
+        agent.records = AsyncMock(return_value=dict(success=True,data=data))
+        reply = await ask(question)
+        assert reply["status"] == "SUCCESS" and "第2页" in reply["answer"]
+        agent.records.assert_awaited_once_with(kind, "MAT001", 2)
+        agent.documents.assert_not_awaited()
+        model.ainvoke.assert_not_awaited()
+        data["warehouse"] = "OTHER"
+        assert (await ask(question))["status"] == "FAILED"
+        agent.records.return_value = dict(success=False,status=403)
+        assert "权限" in (await ask(question))["answer"]
+    finally:
+        principal.reset(token)
+
+
+async def test_records_no_session(chat):
+    ask, agent, model = chat
+    agent.records = AsyncMock()
+    assert (await ask("MAT001 库存流水"))["status"] == "CLARIFICATION_REQUIRED"
+    agent.records.assert_not_called()

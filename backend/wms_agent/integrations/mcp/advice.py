@@ -20,12 +20,22 @@ def advice_reader(settings: McpSettings):
 
 
 def document_reader(settings):
-    gate = Executor("wms_documents", settings.timeout)
+    invoke = _reader(settings, "wms_documents")
+    return lambda kind, filters: invoke({"kind": kind, "filters": filters})
 
-    async def read(kind, filters):
+
+def records_reader(settings):
+    invoke = _reader(settings, "wms_inventory_records")
+    return lambda kind, material, page: invoke({"kind": kind, "material": material, "page": page})
+
+
+def _reader(settings, name):
+    gate = Executor(name, settings.timeout)
+
+    async def read(arguments):
         async def invoke():
             async with session(settings) as client:
-                reply = await client.call_tool("wms_documents", {"kind": kind, "filters": filters})
+                reply = await client.call_tool(name, arguments)
                 if reply.isError or not isinstance(reply.structuredContent, dict):
                     raise ValueError("无效单据响应")
                 return reply.structuredContent

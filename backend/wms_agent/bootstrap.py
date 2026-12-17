@@ -8,7 +8,7 @@ from wms_agent.apps.warehouse.container import WarehouseContainer, create_wareho
 from wms_agent.apps.warehouse.audit.approval_audit_repository import ApprovalAuditRepository
 from wms_agent.apps.warehouse.audit.approval_audit_service import ApprovalAuditService
 from wms_agent.integrations.mcp.client import discover_wms_tools
-from wms_agent.integrations.mcp.advice import advice_reader, document_reader
+from wms_agent.integrations.mcp.advice import advice_reader, document_reader, records_reader
 
 
 class AnalysisOnly:
@@ -47,6 +47,7 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             warehouse.agent_service.rag = KnowledgeCenter(settings.mcp, infrastructure.chat_model)
             warehouse.agent_service.investigation = Investigation(Index(settings.knowledge_manifest), McpQueries(analysis_tools))
         if analysis_tools and settings.mcp.token:
+            warehouse.agent_service.records = records_reader(settings.mcp)
             warehouse.agent_service.documents = document_reader(settings.mcp)
             warehouse.agent_service.advice_reader = advice_reader(settings.mcp)
             warehouse.agent_service.advice_scope = (settings.advice_tenant, settings.advice_warehouse)

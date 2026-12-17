@@ -35,7 +35,9 @@ def create_server(settings: ServerSettings | None = None, *, http_client_factory
     register_inventory_tools(server, settings.access_token)
     if settings.access_token and settings.wms_token:
         from wms_mcp.tools.advice import register_advice
+        from wms_mcp.tools.records import register_records
         register_advice(server, settings.access_token)
+        register_records(server, settings.access_token)
     return server
 
 

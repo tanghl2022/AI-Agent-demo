@@ -1,4 +1,10 @@
-# WMS AI Agent 新窗口交接（V58）
+# WMS AI Agent 新窗口交接（V59）
+
+2026-12-17 · 使用简体中文。先读 AGENTS.md、architecture/BASELINE.md 和 deliveries/D-059/README.md。沿用 V58 架构，新增 wms_inventory_records。Java 对应 633f579。没有重启、部署或修改数据库，验证运行环境时请先确认实际 Java 包、MCP 和 Agent 版本。
+
+MCP 工具定义在 mcp-server/wms_mcp/tools/records.py，HTTP 适配在 clients/records.py，注册在 server.py。当前仓真实登录会话按有效菜单查料箱、批次、流水、冻结申请，聊天按明确物料和页码读取。不要把冻结申请当作实际冻结余额。
+
+## V58 交接存档
 
 2026-12-17 · 使用简体中文。先读 AGENTS.md、architecture/BASELINE.md 和 deliveries/D-058/README.md。V58 已完成首批意图路由整合。没有部署、重启、迁移、向量回填或实际库存过账。以下 V57 记录保留为历史环境参考，端口、快照和部署版本请按需重新核实。
 

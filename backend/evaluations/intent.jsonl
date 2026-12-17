@@ -22,3 +22,7 @@
 {"text":"收货卡住了，查查还有哪些没收完","intent":"RECEIPT_OPEN"}
 {"text":"领款要带啥证件","intent":"KNOWLEDGE"}
 {"text":"MAT001 被哪些单子锁住了","intent":"HOLD_DETAILS","material":"MAT001"}
+{"text":"查询 MAT001 的库存流水第2页","intent":"INVENTORY_RECORDS","material":"MAT001"}
+{"text":"MAT001 的冻结申请记录有哪些？","intent":"INVENTORY_RECORDS","material":"MAT001","critical":true}
+{"text":"MAT001 批次库存","intent":"INVENTORY_RECORDS","material":"MAT001"}
+{"text":"MAT001 料箱分格明细","intent":"INVENTORY_RECORDS","material":"MAT001"}

@@ -782,7 +782,7 @@ function buildIntentDescription(
   }
 
   const intentLabels: Record<string, string> = {
-    DAILY_OVERVIEW: '今日全仓概览', KNOWLEDGE: '知识库问答', HOLD_DETAILS: '预占明细',
+    INVENTORY_RECORDS: '库存记录', DAILY_OVERVIEW: '今日全仓概览', KNOWLEDGE: '知识库问答', HOLD_DETAILS: '预占明细',
     SHIPMENT_OPEN: '未完成出库', RECEIPT_OPEN: '未完成入库'
   }
   let text = `识别结果：${intentLabels[data.intent] ?? data.intent}`

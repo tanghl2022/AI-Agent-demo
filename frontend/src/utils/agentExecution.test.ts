@@ -52,3 +52,9 @@ test('全仓概览展示中文意图和识别来源', () => {
   applyAgentEvent(items, envelope('intent_result', 1, {intent: 'DAILY_OVERVIEW', source: 'model'}))
   expect(items[0].description).toContain('今日全仓概览（模型）')
 })
+
+test('识别轨迹显示库存记录', () => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items, envelope('intent_result', 1, {intent: 'INVENTORY_RECORDS', source: 'rule'}))
+  expect(items[0].description).toContain('库存记录（规则）')
+})

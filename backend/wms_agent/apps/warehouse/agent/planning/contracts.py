@@ -34,6 +34,7 @@ def plan_contract(keys):
 
 
 class Review(BaseModel):
+    reassess: bool = False
     follow_up: FollowUp = Field(default=FollowUp.STOP, strict=False)
     model_config = ConfigDict(extra="forbid", strict=True)
     checks: list[Literal["timeline","tasks","throughput","shortage","receiving","counts"]] = Field(
@@ -52,6 +53,7 @@ class Work(TypedDict, total=False):
     signals: list[str]
     review: list[str]
     diagnosis: dict
+    reassess: bool
     follow_up: FollowUp
     stop_reason: str
     answer: str

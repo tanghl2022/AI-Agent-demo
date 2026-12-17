@@ -26,9 +26,10 @@ async def verify(state: Work, runtime: Runtime):
     risks = results.get("warehouse", {}).get("evidence", {}).get("flags", state["signals"])
     if len(allowed) == 1 and not extra:
         return {"review": allowed, "follow_up": FollowUp.STOP}
+    observed = {k: r["backlog"] for k,r in results.items() if k in FOLLOW_UP_READS and "backlog" in r}
     review = await infer(runtime.context.planner, Review,
-        "按授权证据选核查顺序。仅在补查可区分积压原因时选一项，否则 none。演练不能证明现场因果。",
-        f"状态{facts} 风险{risks} 可选核查{allowed} 可选补查{extra}")
+        "按授权证据选核查顺序。仅在补查可区分积压原因时选一项，否则 none。仅双向问题需依据首查结果再决策时设 reassess=true。演练不能证明现场因果。",
+        f"状态{facts} 风险{risks} 已查积压{observed} 可选核查{allowed} 可选补查{extra}")
     ordered = [k for k in review.checks if k in allowed] if review else []
     action = review.follow_up if review else FollowUp.STOP
     reason = ""
@@ -41,6 +42,7 @@ async def verify(state: Work, runtime: Runtime):
     elif action not in extra:
         reason = "拒绝计划范围外的补查"
     return {"review": list(dict.fromkeys(ordered or choices))[:3],
+            "reassess": bool(review and review.reassess and len(extra)>1),
             "follow_up": FollowUp.STOP if reason else action, "stop_reason": reason}
 
 

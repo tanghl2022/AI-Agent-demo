@@ -14,7 +14,7 @@ class PlanningLimits:
     max_parallel: int = 5
     task_seconds: int = 14
     inference_seconds: int = 7
-    max_model_calls: int = 2
+    max_model_calls: int = 3
     max_known_tokens: int = 12000
     max_output_tokens: int = 320
 

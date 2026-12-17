@@ -79,6 +79,7 @@ class WarehouseOperationSubAgent:
 
         result, _ = await analyze(question, read_today, self.warehouse)
         if result["status"] == "SUCCESS" and totals:
+            result["backlog"] = bool(totals[0])
             result["answer"] += (f"\n存在{spec.label}行，应先核对{spec.check}各段等待时间，不能据此判定已延误。"
                                  if totals[0] else f"\n本次未发现{spec.label}行，仍需实际作业耗时才能判断效率。")
         return result

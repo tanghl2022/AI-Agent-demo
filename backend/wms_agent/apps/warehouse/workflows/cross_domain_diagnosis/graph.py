@@ -29,7 +29,7 @@ def assess(state):
         findings.append("部分设备观测不完整，不能按正常运行处理。")
 
     # 只有完整运营证据才能产生动作。已有同方向明细或物料约束时不得扩大范围。
-    allowed = [action for action in allowed if FOLLOW_UP_READS[action].kind not in results]
+    allowed = [action for action in allowed if action not in results and FOLLOW_UP_READS[action].kind not in results]
     if (len(results) >= PLANNING.max_tasks or {"stock", "locations", "holds"}.intersection(results)
             or results.get("warehouse", {}).get("status") != "SUCCESS"):
         allowed = []
@@ -56,6 +56,15 @@ async def investigate(state, runtime: Runtime):
     return {"results": {**state["results"], action: result}}
 
 
+def after_read(state):
+    """只有本轮产生可验证的新证据且存在未查方向时，才允许再规划。"""
+    result = state["results"].get(state["follow_up"], {})
+    if (state.get("reassess") and result.get("status") == "SUCCESS"
+            and type(result.get("backlog")) is bool and assess(state)["diagnosis"]["allowed"]):
+        return "assess"
+    return END
+
+
 def build_diagnosis(state_type, collect, verify):
     graph = StateGraph(state_type)
     graph.add_node("dispatch", collect)
@@ -66,5 +75,5 @@ def build_diagnosis(state_type, collect, verify):
     graph.add_edge("dispatch", "assess")
     graph.add_edge("assess", "decide")
     graph.add_conditional_edges("decide", next_step, ["investigate", END])
-    graph.add_edge("investigate", END)
+    graph.add_conditional_edges("investigate", after_read, ["assess", END])
     return graph.compile(checkpointer=False)

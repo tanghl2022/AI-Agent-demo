@@ -18,6 +18,7 @@ class Settings:
     wms: WmsSettings = field(default_factory=WmsSettings)
     inventory_tool_source: str = "mcp"
     mcp: McpSettings = field(default_factory=McpSettings)
+    vcs: McpSettings | None = None
     knowledge_manifest: str = ""
     advice_tenant: str = ""
     advice_warehouse: str = ""
@@ -50,7 +51,15 @@ class Settings:
 def load_settings(*, load_env_file: bool = True) -> Settings:
     if load_env_file:
         load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
+    vcs = None
+    if os.getenv("VCS_DEMO_ENABLED") == "true":
+        token = os.getenv("VCS_MCP_TOKEN", "")
+        if not token or token == os.getenv("MCP_ACCESS_TOKEN"):
+            raise ValueError("设备演练需独立 VCS_MCP_TOKEN")
+        port = int(os.getenv("VCS_MCP_PORT", "8002"))
+        vcs = McpSettings(url=f"http://127.0.0.1:{port}/mcp", token=token, timeout=6)
     return Settings(
+        vcs=vcs,
         proposal_key=os.getenv("WMS_PROPOSAL_KEY", ""),
         jwt_key=os.getenv("WMS_JWT_KEY", ""),
         app_env=os.getenv("APP_ENV", "production"),

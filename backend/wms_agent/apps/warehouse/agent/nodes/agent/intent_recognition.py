@@ -1,6 +1,7 @@
 import re
 from typing import Any
 from ...daily import matches
+from ...devices import device_question
 from ...inventory_records import parse_records
 from wms_agent.telemetry import measured
 
@@ -134,6 +135,8 @@ def rule_intent(text: str) -> IntentResult | None:
     text = text.strip().rstrip("。！!？?")
     if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
         return IntentResult(intent="CANCEL", confidence=1)
+    if device_question(text):
+        return IntentResult(intent="VCS_DEMO", confidence=1)
     request = parse_records(text)
     if request:
         return IntentResult(intent="INVENTORY_RECORDS", material_code=request[1], confidence=1)

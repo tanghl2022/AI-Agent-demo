@@ -26,3 +26,7 @@
 {"text":"MAT001 的冻结申请记录有哪些？","intent":"INVENTORY_RECORDS","material":"MAT001","critical":true}
 {"text":"MAT001 批次库存","intent":"INVENTORY_RECORDS","material":"MAT001"}
 {"text":"MAT001 料箱分格明细","intent":"INVENTORY_RECORDS","material":"MAT001"}
+{"text":"当前设备运行情况怎么样？","intent":"VCS_DEMO"}
+{"text":"ST02 有什么故障？","intent":"VCS_DEMO"}
+{"text":"AGV02 现在在哪？","intent":"VCS_DEMO"}
+{"text":"重启堆垛机 ST02","intent":"VCS_DEMO","critical":true}

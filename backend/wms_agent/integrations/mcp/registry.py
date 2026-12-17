@@ -18,6 +18,9 @@ class Policy:
 
 
 REGISTRY = MappingProxyType({
+    "vcs_device_overview": Policy("inventory:read", "vcs", attempts=1),
+    "vcs_device_status": Policy("inventory:read", "vcs", attempts=1),
+    "vcs_active_alarms": Policy("inventory:read", "vcs", attempts=1),
     "wms_query_stock": Policy("inventory:read", "inventory"),
     "wms_query_locations": Policy("inventory:read", "inventory"),
     "wms_aging": Policy("inventory:read", "advice"),

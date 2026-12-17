@@ -166,3 +166,17 @@ async def test_records_no_session(chat):
     agent.records = AsyncMock()
     assert (await ask("MAT001 库存流水"))["status"] == "CLARIFICATION_REQUIRED"
     agent.records.assert_not_called()
+
+
+async def test_vcs_graph_isolated(chat):
+    ask, agent, model = chat
+    agent.devices = AsyncMock(return_value=dict(success=True, data=dict(
+        simulation=True,warehouse="VCS-DEMO",devices=[dict(id="AGV02",type="AGV",state="OFFLINE",
+        collectedAt="2026-01-01T00:00:00Z",position="secret")])) )
+    reply = await ask("AGV02 现在在哪？")
+    assert "离线" in reply["answer"] and "secret" not in reply["answer"] and "非现场" in reply["answer"]
+    agent.devices.assert_awaited_once_with("vcs_device_status", {"device_id":"AGV02"})
+    assert "只读" in (await ask("重启 AGV02"))["answer"]
+    agent.devices.assert_awaited_once()
+    agent.documents.assert_not_called()
+    model.ainvoke.assert_not_called()

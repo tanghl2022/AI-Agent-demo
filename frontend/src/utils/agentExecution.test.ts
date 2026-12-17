@@ -58,3 +58,9 @@ test('识别轨迹显示库存记录', () => {
   applyAgentEvent(items, envelope('intent_result', 1, {intent: 'INVENTORY_RECORDS', source: 'rule'}))
   expect(items[0].description).toContain('库存记录（规则）')
 })
+
+test('设备演练轨迹明确区别于生产数据', () => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items, envelope('intent_result', 1, {intent: 'VCS_DEMO', source: 'rule'}))
+  expect(items[0].description).toContain('设备演练（规则）')
+})

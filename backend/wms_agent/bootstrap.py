@@ -43,7 +43,7 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             from .rag import KnowledgeCenter
             from functools import partial
             from .integrations.mcp.capabilities import capabilities
-            warehouse.agent_service.capabilities = partial(capabilities, settings.mcp, infrastructure.chat_model)
+            warehouse.agent_service.capabilities = partial(capabilities, settings.mcp, infrastructure.chat_model, vcs=settings.vcs)
             warehouse.agent_service.rag = KnowledgeCenter(settings.mcp, infrastructure.chat_model)
             warehouse.agent_service.investigation = Investigation(Index(settings.knowledge_manifest), McpQueries(analysis_tools))
         if analysis_tools and settings.mcp.token:
@@ -51,6 +51,9 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             warehouse.agent_service.documents = document_reader(settings.mcp)
             warehouse.agent_service.advice_reader = advice_reader(settings.mcp)
             warehouse.agent_service.advice_scope = (settings.advice_tenant, settings.advice_warehouse)
+        if settings.vcs:
+            from .integrations.mcp.devices import device_reader
+            warehouse.agent_service.devices = device_reader(settings.vcs)
         yield ApplicationRuntime(warehouse)
 
 

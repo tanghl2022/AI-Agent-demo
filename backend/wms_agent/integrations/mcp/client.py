@@ -22,10 +22,10 @@ ALLOWED_TOOLS = tuple(k for k, v in REGISTRY.items() if v.group == "inventory")
 
 
 @asynccontextmanager
-async def session(settings: McpSettings):
+async def session(settings: McpSettings, *, forward_identity=True):
     headers = {"Authorization": f"Bearer {settings.token}"} if settings.token else {}
     from wms_agent.identity import principal
-    who = principal.get()
+    who = principal.get() if forward_identity else None
     if who and who.get("_session"):
         headers["X-Wms-Session"] = who["_session"]
     elif who:

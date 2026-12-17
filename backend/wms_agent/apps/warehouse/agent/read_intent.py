@@ -5,6 +5,7 @@ from typing import Any
 
 from langgraph.runtime import Runtime
 from wms_agent.identity import principal
+from .devices import answer_devices, device_question
 from .inventory_records import answer_records
 from .daily import overview, supported_scope
 from .documents import WRITE, analyze
@@ -15,7 +16,7 @@ DOCUMENTS = {
     "SHIPMENT_OPEN": "出库订单未完成",
     "RECEIPT_OPEN": "入库订单未完成",
 }
-READ_INTENTS = frozenset({"INVENTORY_RECORDS", "DAILY_OVERVIEW", "KNOWLEDGE", *DOCUMENTS})
+READ_INTENTS = frozenset({"VCS_DEMO", "INVENTORY_RECORDS", "DAILY_OVERVIEW", "KNOWLEDGE", *DOCUMENTS})
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class ReadAccess:
     documents: Any
     rag: Any
     records: Any = None
+    devices: Any = None
 
 
 async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
@@ -38,6 +40,10 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
 
     if not access or not who or not state.get("request_context"):
         return clarify("请登录并选择当前仓库。")
+    if intent == "VCS_DEMO":
+        if not device_question(text):
+            return clarify("请说明需要查看的演练设备。")
+        return {**reset, **await answer_devices(text, access.devices)}
     if intent == "INVENTORY_RECORDS":
         if not who.get("_session") or not access.records:
             return clarify("请使用已授权的仓库会话查询库存记录。")

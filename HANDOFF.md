@@ -1,6 +1,6 @@
 # 语义检索升级 · 2026-12-17
 
-[配置和回填说明](deliveries/D-055/README.md)。沿用 V54 分行结构，Java 51a723a，已安装 pgvector，数据库 BM25 已生效。用户待配置 Embedding 和精排模型，语义回填尚未执行。旧哈希向量不复用。
+[配置和回填说明](deliveries/D-055/README.md)。沿用 V54 分行结构，Java 424b34b。backend/.env 使用 WMS_EMBEDDING_PROVIDER 切换 local 和 online，重启 Agent 生效。已发布启用的 14 片已分别生成 Ollama 和 text-embedding-v4 向量。线上只手动回填已发布启用切片，草稿和归档不发送。精排未启用。
 
 # V54 本机交接 · 2026-12-17
 

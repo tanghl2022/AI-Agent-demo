@@ -17,14 +17,51 @@ _limit=asyncio.Semaphore(1)
 
 
 def active():
-    return bool(os.getenv("WMS_SEMANTIC_CONFIG"))
+    return os.getenv("WMS_PGVECTOR_ENABLED","").lower()=="true" or bool(os.getenv("WMS_SEMANTIC_CONFIG"))
+
+
+def environment():
+    provider=os.getenv("WMS_EMBEDDING_PROVIDER","local").strip().lower()
+    if provider not in ("local","online"):
+        raise ValueError
+    online=provider=="online"
+    root="WMS_ONLINE_" if online else "WMS_"
+    data={"provider":provider}
+    for key,part,default in (("embedding","EMBEDDING_","qwen3-embedding:4b"),
+                             ("reranker","RERANK_","BAAI/bge-reranker-v2-m3")):
+        prefix=root+part
+        url=os.getenv(prefix+"URL","").strip()
+        if key=="embedding" and url.rstrip("/").endswith("/v1"):
+            url=url.rstrip("/")+"/embeddings"
+        name=os.getenv(prefix+"MODEL","" if online else default).strip()
+        if online:
+            if key=="embedding" or url:
+                if not name or urlsplit(url).scheme!="https" or not os.getenv(prefix+"API_KEY","").strip():
+                    raise ValueError
+        elif url and urlsplit(url).hostname not in ("127.0.0.1","localhost","::1"):
+            raise ValueError
+        data[key]=dict(model=name or default,url=url,
+                       localPath="" if online else os.getenv(prefix+"LOCAL_PATH","").strip(),
+                       keyEnv=prefix+"API_KEY",revision=os.getenv(prefix+"REVISION","1"))
+    entry=data["embedding"]
+    prefix=root+"EMBEDDING_"
+    entry["batchSize"]=int(os.getenv(prefix+"BATCH_SIZE","8"))
+    entry["timeoutSeconds"]=int(os.getenv(prefix+"TIMEOUT","60"))
+    if not 1<=entry["batchSize"]<=8 or not 1<=entry["timeoutSeconds"]<=600:
+        raise ValueError
+    if os.getenv(prefix+"DIMENSIONS"):
+        entry["dimensions"]=int(os.environ[prefix+"DIMENSIONS"])
+    return data
 
 
 def settings():
     try:
-        data=json.loads(Path(os.environ["WMS_SEMANTIC_CONFIG"]).read_text(encoding="utf-8-sig"))
+        data=(environment() if os.getenv("WMS_PGVECTOR_ENABLED","").lower()=="true" else
+              json.loads(Path(os.environ["WMS_SEMANTIC_CONFIG"]).read_text(encoding="utf-8-sig")))
         for key in ("embedding","reranker"):
             entry=data[key]
+            if key=="embedding" and "dimensions" in entry and entry["dimensions"]!=1024:
+                raise ValueError
             if not isinstance(entry.get("model"),str) or not 0<len(entry["model"])<=128:
                 raise ValueError
             url=entry.get("url","")
@@ -36,7 +73,7 @@ def settings():
                     raise ValueError
         return data
     except Exception:
-        raise ValueError("请检查服务端 semantic.json 模型地址与配置格式") from None
+        raise ValueError("请检查 backend/.env 中的向量及精排服务配置") from None
 
 
 def enabled(entry):
@@ -47,6 +84,8 @@ def fingerprint(entry):
     if not enabled(entry):
         return ""
     value=[entry.get(k,"") for k in ("model","url","localPath","revision")]
+    if "dimensions" in entry:
+        value.append(entry["dimensions"])
     return hashlib.sha256(json.dumps(value,ensure_ascii=False).encode()).hexdigest()
 
 
@@ -60,7 +99,7 @@ def model(path,rerank,revision):
 async def remote(entry,payload):
     key=os.getenv(entry.get("keyEnv",""),"")
     headers={"Authorization":"Bearer "+key} if key else {}
-    async with httpx.AsyncClient(timeout=60,trust_env=False) as client:
+    async with httpx.AsyncClient(timeout=entry.get("timeoutSeconds",60),trust_env=False) as client:
         r=await client.post(entry["url"],headers=headers,json={"model":entry["model"],**payload})
         r.raise_for_status()
         return r.json()
@@ -83,7 +122,10 @@ async def embed(entry,texts):
         raise ValueError("请先配置 BGE-M3 模型地址或本地目录")
     try:
         if entry.get("url"):
-            data=(await remote(entry,{"input":texts}))["data"]
+            payload={"input":texts}
+            if "dimensions" in entry:
+                payload["dimensions"]=entry["dimensions"]
+            data=(await remote(entry,payload))["data"]
             rows=sorted(data,key=lambda r:r["index"])
             if [r["index"] for r in rows]!=list(range(len(texts))):
                 raise ValueError
@@ -121,29 +163,41 @@ async def status(call,base):
     cfg=settings()
     e=cfg["embedding"]
     stats=await call("vector-status",dict(base=base,encoder=fingerprint(e)))
-    return dict(stats,embedding=e["model"] if enabled(e) else "",reranker=cfg["reranker"]["model"] if enabled(cfg["reranker"]) else "")
+    return dict(stats,provider=cfg.get("provider","legacy"),embedding=e["model"] if enabled(e) else "",
+                reranker=cfg["reranker"]["model"] if enabled(cfg["reranker"]) else "")
 
 
 async def batch(call,base,scope=None):
-    entry=settings()["embedding"]
+    cfg=settings()
+    entry=cfg["embedding"]
+    online=cfg.get("provider")=="online"
     if not enabled(entry):
         raise ValueError("请先配置 Embedding 模型")
     args=dict(base=base,encoder=fingerprint(entry))
-    rows=await call("vector-pending",{**args,**(scope or {})})
+    if online:
+        args["publishedOnly"]=True
+    rows=await call("vector-pending",{**(scope or {}),**args})
+    if online and any(row.get("published") is not True for row in rows):
+        raise ValueError("线上仅允许已发布且启用的切片")
     if not rows:
         return {"indexed":0,"more":False}
+    size=entry.get("batchSize",8)
+    if type(size) is not int or not 1<=size<=8:
+        raise ValueError("向量批次大小必须在 1 到 8 之间")
+    rows=rows[:size]
     values=await embed(entry,[r["text"] for r in rows])
     items=[dict(id=r["id"],digest=r["digest"],vector=v) for r,v in zip(rows,values)]
     result=await call("vector-write",dict(args,model=entry["model"],items=items))
-    return dict(result,more=len(items)==8)
+    return dict(result,more=len(items)==size)
 
 
 def schedule(call,payload,rev):
     async def run():
         try:
-            if not enabled(settings()["embedding"]):
+            cfg=settings()
+            if cfg.get("provider")=="online" or not enabled(cfg["embedding"]):
                 return
-            for _ in range(64):
+            for _ in range(501):
                 result=await batch(call,payload["base"],dict(title=payload["title"].strip(),rev=rev))
                 if not result["more"]:
                     break

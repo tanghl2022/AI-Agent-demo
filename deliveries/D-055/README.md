@@ -4,14 +4,23 @@
 
 ## 模型配置
 
-本机配置文件为 deliveries/pg-full/local/semantic.json，已排除 Git。新环境复制本目录 semantic.example.json 到该位置。生产启动脚本设置 WMS_SEMANTIC_CONFIG。每次调用会重读文件。不要提交密钥。
+统一配置位于 backend/.env，模板为 backend/.env.example。修改后重启 Agent。启动脚本不再指定 semantic.json。WMS_PGVECTOR_ENABLED=true 时优先读取环境变量。旧部署仍可通过显式 WMS_SEMANTIC_CONFIG 路径兼容历史 JSON。不要提交 backend/.env。
 
-1. 推荐配置推理服务。embedding.url 填完整的 OpenAI 兼容 embeddings 接口地址，embedding.model 填服务端 BGE-M3 名称。请求含 model、input 字符串数组，响应 data 数组中每项含 index、embedding，必须为 1024 维非零有限浮点向量。向量服务会接收问题和切片正文，选择获准处理这些数据的服务。
-2. reranker.url 填完整的 rerank 接口地址，reranker.model 填 BGE-Reranker 名称。请求含 model、query、documents、top_n，响应 results 中每项含 index、relevance_score。精排接收最多 12 条授权候选。仅支持 HTTPS 或本机回环 HTTP，无重定向。
-3. 如需 Bearer 认证，在 Agent 进程环境设置 WMS_EMBEDDING_API_KEY 与 WMS_RERANK_API_KEY。keyEnv 填环境变量名。变更进程环境后重启 Agent。
-4. 也可使用本地目录模式。安装 backend/requirements-local.txt 中的可选依赖，将对应 localPath 填为本地模型绝对目录并清空 url，使用 CPU 和本地文件。本机未预装这些可选依赖或权重。修改本地模型文件时增加 revision 并重启 Agent。两种模型分别配置。
-5. 模型名、地址、路径或 revision 变化会产生新的编码器标识。同一地址更换权重必须增加 embedding.revision。旧向量不会用于新模型。
-6. 登录知识管理员，在知识中心 → 检索测试选择知识库，刷新进度，点击补齐历史向量。每批最多 8 片，优先已发布启用行，包含草稿和归档。每个库分别执行。页面关闭或异常中断可重新点击继续。新上传、重新切片、编辑或发布后会在当前授权会话中尝试自动补齐，进程重启、会话过期或服务故障后可手动续跑。模型名称仅表示已配置，成功写入以覆盖率为准。
+### 本地和线上切换
+
+在 backend/.env 修改 WMS_EMBEDDING_PROVIDER 并重启 Agent。local 使用本机 Ollama，online 使用独立线上配置，仅切换向量和精排服务，不改变 DeepSeek。两套配置不会互相覆盖。切换前请暂停当前回填。启用线上后，检索问题会发送给配置的服务。线上需手动补齐，仅处理已发布且启用的切片，排除草稿和归档。仅使用已获数据授权的服务。
+
+线上请填写 WMS_ONLINE_EMBEDDING_URL（完整 HTTPS 地址，支持 /v1 根路径或完整 /embeddings 路径）、WMS_ONLINE_EMBEDDING_MODEL 和 WMS_ONLINE_EMBEDDING_API_KEY。接口接受 OpenAI 格式 model、input 数组，按 index 返回 data[].embedding。输出必须是 1024 维，若模型原生 1024 维且不支持 dimensions 参数，可以留空 WMS_ONLINE_EMBEDDING_DIMENSIONS。线上批量大小不超过 8，超时单位秒。可选 WMS_ONLINE_RERANK_URL、WMS_ONLINE_RERANK_MODEL 和 WMS_ONLINE_RERANK_API_KEY。完整配置缺失时不会自动改用另一服务，问答可降级为 BM25。
+
+切换后在知识中心 → 检索测试核对当前模式、模型名和覆盖率，按库点击补齐历史向量。切换回同一模型版本时复用原索引。密钥不要提交 Git。
+
+### 本地参数
+
+1. 本机 Ollama 使用 WMS_EMBEDDING_MODEL=qwen3-embedding:4b，WMS_EMBEDDING_URL=http://127.0.0.1:11434/v1/embeddings。Ollama 默认输出 2560 维，WMS_EMBEDDING_DIMENSIONS=1024 显式要求模型端输出 1024 维。仅接受 1024 维非零有限向量，拒绝静默截断。本地无需 API 密钥。
+2. WMS_EMBEDDING_REVISION 对应模型摘要，更换权重时同步修改。编码器标识包含模型名、接口地址、本地路径、版本和显式维度，修改批次或超时不影响旧向量复用。WMS_EMBEDDING_BATCH_SIZE 为 1 至 8，当前 CPU 设 2。WMS_EMBEDDING_TIMEOUT 为秒，当前 180。
+3. 可选 WMS_RERANK_URL 使用返回 results、index、relevance_score 的 rerank 接口，WMS_RERANK_MODEL 设置服务端名称。未配置时保留 RRF 顺序。WMS_EMBEDDING_API_KEY、WMS_RERANK_API_KEY 分别用于对应服务的 Bearer 认证。只使用获准处理切片和问题的服务。
+4. 直接加载本地模型时清空对应 URL，设置 WMS_EMBEDDING_LOCAL_PATH 或 WMS_RERANK_LOCAL_PATH，安装 backend/requirements-local.txt。直接加载的模型须原生输出 1024 维。
+5. 知识中心 → 检索测试可按库补齐历史向量。本地模式新上传、编辑或发布会触发向量化，若中断可继续。演练租户 sim37 的本地全库续跑脚本为 Backfill-Ollama.ps1，包含草稿和归档。Verify-Ollama.ps1 用已发布的入库订单规则检验召回。脚本使用本机登录凭据，不需要模型密钥。
 
 ## 检索与验证
 

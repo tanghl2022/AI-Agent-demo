@@ -16,7 +16,7 @@ const chunks = ref<Chunk[]>([])
 const chunkPage=ref(1)
 const visibleChunks=computed(()=>chunks.value.slice((chunkPage.value-1)*20,chunkPage.value*20))
 const hits = ref<{text:string;source:string;similarity:number;bm25?:number;cosine?:number;rerank?:number;warning?:string;context?:string}[]>()
-type Coverage={legacy?:boolean;total:number;indexed:number;live:number;ready:number;extension:string;embedding:string;reranker:string}
+type Coverage={legacy?:boolean;provider:string;total:number;indexed:number;live:number;ready:number;extension:string;embedding:string;reranker:string}
 const coverage=ref<Coverage>()
 const stopping=ref(false),building=ref(false)
 onUnmounted(()=>{stopping.value=true})
@@ -46,7 +46,8 @@ async function run(work:()=>Promise<void>, success='') {
   finally { busy.value=false }
 }
 async function buildIndex() {
-  if(!confirm('将当前库缺少向量的切片正文发送到已配置的模型，包含草稿和归档版本。确认继续？'))return
+  const target=coverage.value?.provider==='online'?'线上服务':'本地服务'
+  if(!confirm('将当前库缺少向量的切片正文发送到'+target+' '+(coverage.value?.embedding||'')+(coverage.value?.provider==='online'?'，仅发送已发布且启用的切片。':'，包含草稿和归档版本。')+'确认继续？'))return
   stopping.value=false;building.value=true
   let count=0
   try{
@@ -146,12 +147,13 @@ onMounted(()=>run(refresh))
         <template v-if="page==='strategies'||page==='comparison'"></template>
         <template v-else-if="page==='retrieval'">
           <article v-if="coverage && !coverage.legacy">
-            <strong>pgvector {{coverage.extension}} · HNSW · 1024 维</strong>
+            <strong>{{coverage.provider==='online'?'线上模型':coverage.provider==='local'?'本地模型':'兼容模式'}} · pgvector {{coverage.extension}} · HNSW · 1024 维</strong>
+            <p v-if="coverage.provider==='online'">线上模式会向已配置的服务发送检索问题，手动补齐时仅发送已发布且启用的切片正文。</p>
             <p>向量模型　{{coverage.embedding||'未配置，当前仅用 BM25'}}　　精排模型　{{coverage.reranker||'未配置'}}</p>
             <p>全版本向量 {{coverage.indexed}} / {{coverage.total}}　　已发布启用切片向量 {{coverage.ready}} / {{coverage.live}}</p>
-            <progress :value="coverage.indexed" :max="coverage.total||1"></progress>
-            <p v-if="!coverage.embedding">请在服务端 semantic.json 配置模型。仅已发布且启用的切片参与正式检索。</p>
-            <button :disabled="!coverage.embedding||coverage.indexed>=coverage.total" @click="run(buildIndex)">补齐历史向量</button>
+            <progress :value="coverage.provider==='online'?coverage.ready:coverage.indexed" :max="(coverage.provider==='online'?coverage.live:coverage.total)||1"></progress>
+            <p v-if="!coverage.embedding">请在 backend/.env 配置向量模型并重启 Agent。仅已发布且启用的切片参与正式检索。</p>
+            <button :disabled="!coverage.embedding||(coverage.provider==='online'?coverage.ready>=coverage.live:coverage.indexed>=coverage.total)" @click="run(buildIndex)">补齐历史向量</button>
             <button class="outline" @click="run(stats)">刷新进度</button>
           </article>
           <button v-if="coverage?.legacy" class="outline" @click="run(buildIndex)">构建本地向量索引</button>

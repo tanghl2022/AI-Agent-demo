@@ -22,7 +22,10 @@ def test_local_chunk_overlap_and_alias():
         document("  ")
 
 
-async def test_answer_only_sends_hits_and_validates_citations():
+async def test_answer_only_sends_hits_and_validates_citations(monkeypatch):
+    # This fixture supplies legacy corpus rows. Keep it independent of local model credentials.
+    monkeypatch.delenv("WMS_PGVECTOR_ENABLED",raising=False)
+    monkeypatch.delenv("WMS_SEMANTIC_CONFIG",raising=False)
     model = SimpleNamespace(ainvoke=AsyncMock(return_value=SimpleNamespace(content="双人复核[1]")))
     agent = AgentService(None)
     center = agent.rag = KnowledgeCenter(None, model)

@@ -32,11 +32,15 @@ def grounded_goal(text, result):
     return result.diagnosis_goal.value
 
 
-def semantic_candidate(text):
-    """仅把有歧义的业务请求交给语义分类，不在这里推断目标或发起查询。"""
-    return bool(re.search("发货|出货|出库|发运|入库|收货|作业|吞吐", text)
-                and re.search("机器|机台|硬件|自动化|流水线|输送|传送|堵点|卡在哪", text)
-                and not re.search("制度|流程|操作方法|知识库|/rag", text))
+def requires_interpretation(text):
+    """已识别单项时，若仍有独立子句或因果目标，交给模型核对完整意图。"""
+    from ..daily import matches
+    from ..devices import device_question
+
+    text = text.strip().rstrip("？?。！!")
+    if CONTROL.search(text) or not (matches(text) or device_question(text)):
+        return False
+    return bool(JOIN.search(text) or IMPACT.search(text) or "有关" in text)
 
 
 def compound(text):

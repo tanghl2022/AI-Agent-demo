@@ -99,3 +99,13 @@ test('专业任务显示分工，部分返回不标记为失败',()=>{
   expect(items[0].title).toBe('仓库运营 · 今日仓库概览')
   expect(items[0].status).toBe('PARTIAL')
 })
+
+test.each(['停止补查 · 模型判断无需补查', '补查今日未完成入库'])('执行摘要保留决策 %s', label => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items, envelope('agent_start', 1, {}))
+  applyAgentEvent(items, {...envelope('done', 2, {execution: {
+    calls: 2, tools: 9, tokens: 900, missing: 0, steps: [{label, status: 'SUCCESS'}]
+  }}), status: 'PARTIAL'})
+  expect(items[0].description).toContain(label)
+  expect(items[0].status).toBe('PARTIAL')
+})

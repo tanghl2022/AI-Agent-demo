@@ -1,5 +1,5 @@
 """验证已取得的证据并合成答复。"""
-from ...models.diagnosis import FollowUp, OUTBOUND, specialist_for
+from ...models.diagnosis import FOLLOW_UP_READS, FollowUp, OUTBOUND, specialist_for
 from langgraph.runtime import Runtime
 from wms_agent.observability.context import current
 from .contracts import LABELS, VCS, CHECKS, Review, Work
@@ -11,24 +11,37 @@ from .planner import infer
 async def verify(state: Work, runtime: Runtime):
     # Pass only a finite set of evidence flags, never raw rows, IDs, prompts or simulated values.
     results = state["results"]
-    if state["fallback"] or not state["analysis"] or not any(r["status"] in {"SUCCESS","PARTIAL"} for r in results.values()):
-        return {"review":[]}
+    if not state["analysis"]:
+        return {"review": []}
+    if state["fallback"] or not any(r["status"] in {"SUCCESS","PARTIAL"} for r in results.values()):
+        return {"review": [], "stop_reason": "规划降级或首轮证据不足"}
     choices = ["timeline","tasks","throughput"] if EQUIPMENT.search(state["text"]) or VCS.intersection(results) else []
     choices += state["signals"]
     if not choices:
         return {"review":[]}
-    allowed = {key:CHECKS[key] for key in choices}
-    facts = {k:r["status"] for k,r in results.items()}
-    extra = [str(action) for action in state.get("diagnosis", {}).get("allowed", [])]
+    # 只传压缩后的受控标志，不向复核模型重复发送用户问题、业务行或设备数据。
+    allowed = list(dict.fromkeys(choices))
+    facts = {key: result["status"] for key, result in results.items()}
+    extra = {action.value: FOLLOW_UP_READS[action].label for action in state.get("diagnosis", {}).get("allowed", [])}
     risks = results.get("warehouse", {}).get("evidence", {}).get("flags", state["signals"])
+    if len(allowed) == 1 and not extra:
+        return {"review": allowed, "follow_up": FollowUp.STOP}
     review = await infer(runtime.context.planner, Review,
-        "你负责按证据和缺口选择下一步核查顺序。仅选可用建议，最多三条。"
-        "设备来自演练，无法证明现场因果。优先可验证的真实业务风险。",
-        f"仅当排查积压或延误确需更多证据时选 open_outbound 补查今日未完成出库。"
-        f"可选补查 {extra}，否则 follow_up 必须为 none。读取状态 {facts}，运营信号 {risks}，可选核查项 {allowed}")
+        "按授权证据选核查顺序。仅在补查可区分积压原因时选一项，否则 none。演练不能证明现场因果。",
+        f"状态{facts} 风险{risks} 可选核查{allowed} 可选补查{extra}")
     ordered = [k for k in review.checks if k in allowed] if review else []
-    follow_up = review.follow_up if review and review.follow_up in extra else FollowUp.STOP
-    return {"review": list(dict.fromkeys(ordered or choices))[:3], "follow_up": follow_up}
+    action = review.follow_up if review else FollowUp.STOP
+    reason = ""
+    if not extra:
+        reason = "当前证据或查询范围不支持补查"
+    elif review is None:
+        reason = "研判不可用或超出预算"
+    elif action == FollowUp.STOP:
+        reason = "模型判断无需补查"
+    elif action not in extra:
+        reason = "拒绝计划范围外的补查"
+    return {"review": list(dict.fromkeys(ordered or choices))[:3],
+            "follow_up": FollowUp.STOP if reason else action, "stop_reason": reason}
 
 
 async def compose(state: Work):
@@ -39,16 +52,18 @@ async def compose(state: Work):
     if meter is not None:
         def label(key):
             owner = specialist_for(key)
-            title = "补查今日未完成出库" if key == FollowUp.OPEN_OUTBOUND else LABELS[key]
+            title = "补查" + FOLLOW_UP_READS[key].label if key in FOLLOW_UP_READS else LABELS[key]
             return f"{owner} · {title}" if owner else title
         meter["_steps"] = [dict(label=label(key), status=r["status"]) for key,r in results.items()]
+        if diagnosis and state.get("stop_reason"):
+            meter["_steps"].append(dict(label="停止补查 · " + state["stop_reason"], status="SUCCESS"))
     if not results:
         return dict(status="CLARIFICATION_REQUIRED",answer="\n".join(notes))
     lines = ["**查询计划**　"+"、".join(LABELS[t] for t in state["tasks"])]
     if state["fallback"]:
         lines.append("规划未返回有效结果，已按原文中可确认的目标查询。")
     for key, result in results.items():
-        prefix = "**运营补查**　" if key == FollowUp.OPEN_OUTBOUND else ""
+        prefix = "**运营补查**　" if key in FOLLOW_UP_READS else ""
         lines.append(prefix + result["answer"])
     if diagnosis:
         if state.get("semantic_goal") and not IDENTIFIER.search(state["text"]):

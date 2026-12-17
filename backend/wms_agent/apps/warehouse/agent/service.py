@@ -90,8 +90,8 @@ class AgentService:
             return dict(intent="UNKNOWN", status="CLARIFICATION_REQUIRED", answer="当前身份或仓库已变化，请重新登录。")
         from .devices import device_question
         from .planning import compound
-        from .planning.routing import semantic_candidate
-        if (compound(message) or device_question(message) or semantic_candidate(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：")):
+        from .planning.routing import requires_interpretation
+        if (compound(message) or device_question(message) or requires_interpretation(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：", "知识库问答")):
             self.health_focus.pop(focus_key, None)
             return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
         question = knowledge_question(message) if self.rag else None

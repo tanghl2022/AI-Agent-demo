@@ -1,7 +1,7 @@
 """跨域诊断子图。只传递已授权的读取器，复用主图的并发取证和模型预算。"""
 import asyncio
 from wms_agent.config import PLANNING
-from ...models.diagnosis import OUTBOUND, FollowUp
+from ...models.diagnosis import OUTBOUND, FOLLOW_UP_READS
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
@@ -17,7 +17,8 @@ def assess(state):
     device = next((e for e in evidence if e["source"] == "VCS-DEMO"), None)
     flags = warehouse["flags"] if warehouse else []
     outbound = bool(OUTBOUND.search(state["text"]))
-    findings, allowed = WarehouseOperationSubAgent.propose(flags, outbound)
+    inbound = any(word in state["text"] for word in ("收货", "到货", "入库"))
+    findings, allowed = WarehouseOperationSubAgent.propose(flags, outbound, inbound)
     if not warehouse:
         findings.append("未取得当前仓运营证据，不能判断业务侧瓶颈。")
     if not device:
@@ -27,8 +28,10 @@ def assess(state):
     elif "unavailable" in device["flags"]:
         findings.append("部分设备观测不完整，不能按正常运行处理。")
 
-    # 仅在今日确有出库且未查过明细时允许收窄范围。禁止用演练告警触发业务扩查。
-    if len(results) >= PLANNING.max_tasks or {"stock", "locations", "holds", "shipments"}.intersection(results):
+    # 只有完整运营证据才能产生动作。已有同方向明细或物料约束时不得扩大范围。
+    allowed = [action for action in allowed if FOLLOW_UP_READS[action].kind not in results]
+    if (len(results) >= PLANNING.max_tasks or {"stock", "locations", "holds"}.intersection(results)
+            or results.get("warehouse", {}).get("status") != "SUCCESS"):
         allowed = []
     return {"diagnosis": {"findings": findings, "allowed": allowed}}
 
@@ -40,14 +43,17 @@ def next_step(state):
 
 
 async def investigate(state, runtime: Runtime):
+    action = state["follow_up"]
+    if action not in assess(state)["diagnosis"]["allowed"]:
+        return {}
     who = principal.get()
     specialist = WarehouseOperationSubAgent(runtime.context.documents, who["warehouse"],
                                             tuple(who.get("permissions", ())))
     try:
         result = await asyncio.wait_for(specialist.investigate(state["follow_up"]), timeout=PLANNING.task_seconds)
     except Exception:
-        result = dict(status="FAILED", answer="未取得今日未完成出库明细，不能视为没有积压。")
-    return {"results": {**state["results"], FollowUp.OPEN_OUTBOUND: result}}
+        result = dict(status="FAILED", answer=f"未取得{FOLLOW_UP_READS[action].label}明细，不能视为没有积压。")
+    return {"results": {**state["results"], action: result}}
 
 
 def build_diagnosis(state_type, collect, verify):

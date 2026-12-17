@@ -6,13 +6,13 @@
     ],
     "status": "PARTIAL",
     "passed": true,
-    "ms": 1579,
+    "ms": 3384,
     "tokens": {
       "calls": 2,
-      "input": 971,
-      "output": 108,
+      "input": 883,
+      "output": 109,
       "missing": 0,
-      "total": 1079
+      "total": 992
     },
     "stages": {
       "planning": {
@@ -23,20 +23,20 @@
       },
       "reasoning": {
         "calls": 1,
-        "input": 506,
-        "output": 54,
+        "input": 418,
+        "output": 55,
         "missing": 0
       }
     },
     "timings": [
       {
         "name": "planning",
-        "ms": 928,
+        "ms": 1890,
         "ok": true
       },
       {
         "name": "reasoning",
-        "ms": 640,
+        "ms": 1475,
         "ok": true
       }
     ]
@@ -48,7 +48,7 @@
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 1367,
+    "ms": 3817,
     "tokens": {
       "calls": 1,
       "input": 444,
@@ -67,7 +67,7 @@
     "timings": [
       {
         "name": "planning",
-        "ms": 1363,
+        "ms": 3808,
         "ok": true
       }
     ]

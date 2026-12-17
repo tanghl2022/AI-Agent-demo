@@ -44,6 +44,7 @@ class Work(TypedDict, total=False):
     signals: list[str]
     review: list[str]
     diagnosis: dict
-    follow_up: str
+    follow_up: FollowUp
+    stop_reason: str
     answer: str
     status: str

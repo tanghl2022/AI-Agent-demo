@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from ...agent.daily import overview
-from ...models.diagnosis import FollowUp
+from ...models.diagnosis import FOLLOW_UP_READS, FollowUp
 from ...agent.documents import analyze
 
 
@@ -26,7 +26,9 @@ class WarehouseOperationSubAgent:
         elif outbound == 0:
             flags.append("no_outbound")
         else:
-            flags.append("has_outbound")
+            flags.append(FOLLOW_UP_READS[FollowUp.OPEN_OUTBOUND].evidence)
+        if facts.get("今日入库") and facts.get("未完成入库"):
+            flags.append(FOLLOW_UP_READS[FollowUp.OPEN_INBOUND].evidence)
         if shortage:
             flags.append("today_shortage")
         if facts.get("超期预占"):
@@ -35,7 +37,7 @@ class WarehouseOperationSubAgent:
         return result
 
     @staticmethod
-    def propose(flags, outbound):
+    def propose(flags, outbound, inbound=False):
         """运营侧根据授权证据提出核查方向，不使用任何模拟设备状态。"""
         findings = []
         if outbound:
@@ -47,19 +49,24 @@ class WarehouseOperationSubAgent:
                 findings.append("今日有缺货出库记录，建议先区分等料和设备等待。")
             elif "shortage" in flags:
                 findings.append("存在未结缺货记录，需先核实与今日出库的关联。")
-        elif "receiving" in flags:
+        if inbound and "receiving" in flags:
             findings.append("存在未完成入库记录，需核实到货及上架进度，未完成不代表超期。")
         if "overdue_hold" in flags:
             findings.append("有超期预占待核对，不能假设已释放或直接计入可用量。")
-        allowed = [FollowUp.OPEN_OUTBOUND] if outbound and "has_outbound" in flags else []
+        requested = {FollowUp.OPEN_OUTBOUND: outbound, FollowUp.OPEN_INBOUND: inbound}
+        allowed = [action for action, spec in FOLLOW_UP_READS.items()
+                   if requested[action] and spec.evidence in flags]
         return findings, allowed
 
     async def investigate(self, task):
         # 调用方只能提交白名单任务，不接受模型生成的查询参数。
-        question = {FollowUp.OPEN_OUTBOUND: "今日未完成的出库订单"}[task]
+        spec = FOLLOW_UP_READS[task]
+        question = f"今日未完成的{spec.direction}订单"
         totals = []
 
         async def read_today(kind, filters):
+            if kind != spec.kind or filters.get("state") != "UNFINISHED":
+                raise ValueError("补查范围与已选目标不一致")
             reply = await self.read(kind, filters)
             data = reply.get("data") or {}
             if reply.get("success") is True:
@@ -72,6 +79,6 @@ class WarehouseOperationSubAgent:
 
         result, _ = await analyze(question, read_today, self.warehouse)
         if result["status"] == "SUCCESS" and totals:
-            result["answer"] += ("\n存在今日未完成出库行，应先核对待料、拣选和输送各段等待时间，不能据此判定已延误。"
-                                 if totals[0] else "\n本次未发现今日未完成出库行，仍需实际作业耗时才能判断效率。")
+            result["answer"] += (f"\n存在{spec.label}行，应先核对{spec.check}各段等待时间，不能据此判定已延误。"
+                                 if totals[0] else f"\n本次未发现{spec.label}行，仍需实际作业耗时才能判断效率。")
         return result

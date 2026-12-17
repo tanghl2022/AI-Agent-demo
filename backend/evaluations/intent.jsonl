@@ -38,3 +38,9 @@
 {"text":"发货一直卡住，机器是不是坏了？","intent":"COMPOUND_READ","grounded":true,"critical":true}
 {"text":"机台一直亮红灯，出货变慢跟它有关吗？","intent":"COMPOUND_READ","grounded":true}
 {"text":"分拣线亮红灯和装车排队有关系吗？","intent":"COMPOUND_READ","grounded":true}
+{"text":"今天仓库整体运行怎么样？装车排队会不会和机器亮红灯有关？","intent":"COMPOUND_READ","grounded":true,"critical":true}
+{"text":"输送线亮红灯，装车排队跟它有关吗？","intent":"COMPOUND_READ","grounded":true}
+{"text":"卸货等了很久，传送带报警和这事有关吗？","intent":"COMPOUND_READ","grounded":true}
+{"text":"今天仓库整体运行怎么样？","intent":"DAILY_OVERVIEW"}
+{"text":"查 MAT002 库存","intent":"QUERY_STOCK","material":"MAT002","focus":["SUMMARY"]}
+{"text":"取消","intent":"CANCEL"}

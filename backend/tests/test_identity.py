@@ -39,3 +39,24 @@ def test_scope(monkeypatch):
     assert client.get("/api/ops/metrics", headers=auth()).status_code == 403
     assert client.get("/api/ops/metrics",headers=auth(role="auditor")).json()["count"] == 5
     assert client.get("/api/ops/metrics",headers=auth(role="auditor",warehouse="W2")).json()["count"] == 0
+    url = "/api/ops/activity?start=1&end=1000"
+    assert client.get(url,headers=auth()).status_code==403
+    assert client.get(url,headers=auth(role="auditor")).json()["count"]==0
+    assert client.get(url+"&page=-1",headers=auth(role="auditor")).status_code==422
+
+    from wms_agent.apps.warehouse.api.dependencies import get_agent_service
+    from wms_agent.telemetry import _record
+    class Chat:
+        async def chat(self, **kwargs):
+            _record(dict(input_tokens=42, output_tokens=7), "model")
+            return dict(status="SUCCESS",intent="READ",answer="private answer")
+    app.dependency_overrides[get_agent_service]=Chat
+    stream=client.post("/api/agent/chat/stream",headers=auth(),json=dict(conversationId="c",message="private question"))
+    assert stream.status_code==200 and "private answer" in stream.text
+    now=int(time()*1000)
+    url=f"/api/ops/activity?start={now-10000}&end={now+1000}"
+    report=client.get(url,headers=auth(role="auditor")).json()
+    assert report["count"]==1 and report["total"]==49
+    assert report["recent"][0]["first"]>=0 and "private" not in str(report)
+    assert report["recent"][0]["trace"]==stream.headers["x-trace-id"]
+    assert client.get(url,headers=auth(role="auditor",warehouse="W2")).json()["count"]==0

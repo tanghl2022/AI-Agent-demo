@@ -19,6 +19,7 @@ class AnalysisOnly:
 @dataclass(frozen=True, slots=True)
 class ApplicationRuntime:
     warehouse: WarehouseContainer
+    activity_pool: object = None
 
 
 @asynccontextmanager
@@ -56,7 +57,7 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
         if settings.vcs:
             from .integrations.mcp.devices import device_reader
             warehouse.agent_service.devices = device_reader(settings.vcs)
-        yield ApplicationRuntime(warehouse)
+        yield ApplicationRuntime(warehouse, infrastructure.audit_pool)
 
 
 RuntimeFactory = Callable[[Settings], AbstractAsyncContextManager[ApplicationRuntime]]

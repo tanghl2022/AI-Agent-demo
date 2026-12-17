@@ -1,4 +1,8 @@
-# WMS AI Agent 新窗口交接（V61）
+# WMS AI Agent 新窗口交接（V62）
+
+V62 运行监控见 [交付说明](deliveries/D-062/README.md)。在 wms_agent 运行库执行升级脚本并重启 Agent 后可查历史，保留 monitor:read 和当前仓隔离。未迁移时支持内存降级。Java 和 MCP Server 无需变更。
+
+## V61 交接存档
 
 2026-12-17 · 使用简体中文。先读 AGENTS.md、architecture/BASELINE.md 及 deliveries/D-061/README.md。Java 仍为 8f385b3。V61 复合只读子图入口为 backend/wms_agent/apps/warehouse/agent/planning.py，模型用量在当前仓运行监控中查看，需要 monitor:read。未部署、未重启，无数据库迁移。VCS 演练默认关闭，不能用于现场归因。
 

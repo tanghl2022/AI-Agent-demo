@@ -100,10 +100,11 @@ class Authenticate:
             who["permissions"] = profile["permissions"]
             from .telemetry import current
             if current.get() is not None:
+                current.get()["user"] = who["sub"]
                 current.get()["scope"] = (who["tenant"], who["warehouse"])
             if req.url.path == "/api/agent/access" and req.method == "GET":
                 return await JSONResponse(profile, headers={"Cache-Control":"no-store"})(scope,receive,send)
-            if not allowed("inventory:read") and req.url.path != "/api/ops/metrics":
+            if not allowed("inventory:read") and req.url.path not in ("/api/ops/metrics", "/api/ops/activity"):
                 return await JSONResponse({"detail":"权限不足"}, 403)(scope, receive, send)
             await self.app(scope, receive, send)
         finally:
@@ -126,6 +127,23 @@ def install_identity(app, cfg):
         return RequestContext(user_id=who["sub"], tenant_id=who["tenant"], warehouse_id=who["warehouse"],
                               conversation_id=body.conversation_id, request_id=trace_id())
     app.dependency_overrides[get_request_context] = context
+
+    @app.get("/api/ops/activity")
+    async def activity(start: int, end: int, page: int = 1, user: str = "", path: str = "",
+                       trace: str = "", model: str = "", intent: str = "",
+                       called: bool | None = None, success: bool | None = None):
+        from .activity import history, report
+        from asyncio import to_thread
+        if not allowed("monitor:read"):
+            raise HTTPException(403)
+        if not 0 <= start < end <= 4102444800000 or end-start > 31*86400000 or page < 1:
+            raise HTTPException(422, "请选择 31 天以内的有效时间范围")
+        who = principal.get()
+        pool = getattr(getattr(app.state, "runtime", None), "activity_pool", None)
+        rows, storage = await history(pool, app.state.traces, (who["tenant"], who["warehouse"]), start, end)
+        data = await to_thread(report, rows, page, end-start <= 86400000, user=user, path=path,
+                               trace=trace, model=model, intent=intent, called=called, success=success)
+        return JSONResponse(dict(data, storage=storage), headers={"Cache-Control":"no-store"})
 
     @app.get("/api/ops/metrics")
     def metrics():

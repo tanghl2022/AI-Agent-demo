@@ -52,6 +52,13 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
         task = asyncio.create_task(execute_agent())
         try:
             while (event := await publisher.queue.get()) is not None:
+                from wms_agent.telemetry import answer
+                if event.event_type == AgentEventType.DONE:
+                    answer(event.status, event.data.get("intent"), bool(event.data.get("answer")))
+                elif event.event_type == AgentEventType.TOKEN and event.data.get("token"):
+                    answer(None, visible=True)
+                elif event.event_type in (AgentEventType.SYSTEM_FAILED, AgentEventType.BUSINESS_FAILED):
+                    answer("FAILED")
                 yield encode_sse(event)
         finally:
             # 断开连接后等待后台任务完成清理，避免遗留悬挂任务。

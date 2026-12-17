@@ -21,11 +21,12 @@ class ProposalService:
         return await self.send("decide", thread_id, approved=approved, remark=remark)
 
     async def send(self, action, identifier, **fields):
-        from wms_agent.telemetry import current
+        from wms_agent.telemetry import current, now
+        start_ms = now()
         started = time.monotonic()
         result = await self._send(action,identifier,**fields)
         if current.get() is not None:
-            current.get()["tools"].append(dict(name="proposal_"+action,
+            current.get()["tools"].append(dict(name="proposal_"+action, server="WMS", start=start_ms,
                 ms=round(1000*(time.monotonic()-started)),ok=result["status"]!="FAILED"))
         return result
 

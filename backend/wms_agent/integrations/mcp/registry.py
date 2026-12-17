@@ -50,16 +50,21 @@ class Executor:
         self.clock = clock
 
     async def read(self, invoke):
-        from wms_agent.telemetry import current
-        start = monotonic()
-        result = None
-        try:
-            result = await self._read(invoke)
-            return result
-        finally:
-            if current.get() is not None:
-                current.get()["tools"].append(dict(name=self.name, ms=round(1000*(monotonic()-start)),
-                                                   ok=bool(result and result.get("success"))))
+        from wms_agent.telemetry import current, now
+
+        async def attempt():
+            start = now()
+            result = None
+            try:
+                result = await invoke()
+                return result
+            finally:
+                if current.get() is not None:
+                    server = "VCS" if self.policy.group == "vcs" else "WMS"
+                    current.get()["tools"].append(dict(name=self.name, server=server, start=start,
+                        ms=max(0,now()-start), ok=bool(result and result.get("success"))))
+
+        return await self._read(attempt)
 
     async def _read(self, invoke):
         from wms_agent.identity import allowed

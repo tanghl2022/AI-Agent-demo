@@ -82,6 +82,19 @@ class KnowledgeCenter:
         self.settings, self.model = settings, model
 
     async def call(self, action, payload):
+        from .telemetry import current, now
+        start = now()
+        ok = False
+        try:
+            data = await self._call(action, payload)
+            ok = True
+            return data
+        finally:
+            if current.get() is not None:
+                current.get()["tools"].append(dict(server="WMS", name="wms_knowledge",
+                    start=start, ms=max(0, now()-start), ok=ok))
+
+    async def _call(self, action, payload):
         async with session(self.settings) as client:
             reply = await client.call_tool("wms_knowledge", {"action": action, "payload": payload})
             result = reply.structuredContent
@@ -185,7 +198,9 @@ class KnowledgeCenter:
                     model = model.bind(model=active["model"])
                     prompt = "回答风格要求：" + active["guidance"] + "\n以下规则始终优先：" + prompt
             data = json.dumps(dict(question=question, sources=sources), ensure_ascii=False)
-            answer = (await model.ainvoke([("system", prompt), ("human", data)])).content
+            from .telemetry import stage
+            with stage("knowledge"):
+                answer = (await model.ainvoke([("system", prompt), ("human", data)])).content
             refs = re.findall(r"\[(\d+)\]", answer)
             if not refs or any(not 1 <= int(i) <= len(hits) for i in refs):
                 raise ValueError

@@ -16,6 +16,8 @@ async def chat(body: ChatRequest, service: AgentService = Depends(get_agent_serv
                                     request_context=request_context)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    from wms_agent.telemetry import answer
+    answer(result.get("status"), result.get("intent"), bool(result.get("answer")))
     return ChatResponse(conversationId=body.conversation_id,
         workflowInstanceId=result.get("workflow_instance_id"), intent=result.get("intent"),
         status=result.get("status", "UNKNOWN"), answer=result.get("answer", ""),

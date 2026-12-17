@@ -90,7 +90,9 @@ class InventoryAnalysisSubAgent:
         for _ in range(self._max_iterations):
             try:
                 async with asyncio.timeout(self._model_timeout):
-                    response = await model.ainvoke(messages)
+                    from wms_agent.telemetry import stage
+                    with stage("inventory"):
+                        response = await model.ainvoke(messages)
             except Exception:
                 return finish("分析模型调用失败；请依据已完成的查询核实，稍后重试。", "SYSTEM_FAILED")
             messages.append(response)

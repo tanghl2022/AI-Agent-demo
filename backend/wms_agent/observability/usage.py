@@ -16,12 +16,18 @@ def record_usage(usage, name="unknown", start=None, ok=True, phase=None):
         phase, dict(calls=0, input=0, output=0, missing=0))
     valid = isinstance(usage, dict) and all(
         type(usage.get(k)) is int and usage[k] >= 0 for k in ("input_tokens", "output_tokens"))
+    details = usage.get("input_token_details") if valid else None
+    cached = details.get("cache_read") if isinstance(details, dict) else None
+    known = type(cached) is int and 0 <= cached <= usage["input_tokens"]
     end = now()
     event = dict(name=name or "unknown", start=start or end, ms=max(0,end-(start or end)),
                  phase=phase, ok=ok, calls=0, input=0, output=0, missing=0)
     row.setdefault("models", []).append(event)
     for bucket in (row, part, event):
         bucket["calls"] += 1
+        if known:
+            bucket["cacheCalls"] = bucket.get("cacheCalls", 0) + 1
+            bucket["cached"] = bucket.get("cached", 0) + cached
         if not valid:
             bucket["missing"] += 1
         else:
@@ -60,4 +66,16 @@ def cost(row):
     except ValueError:
         return None
     if all(isfinite(v) and v >= 0 for v in rates):
-        return (rates[0]*row["input"] + rates[1]*row["output"])/1e6
+        cached = 0
+        cache_rate = rates[0]
+        if getenv("PRICE_CACHE_READ_PER_MILLION"):
+            if row.get("cacheCalls") != row["calls"]:
+                return None
+            try:
+                cache_rate = float(getenv("PRICE_CACHE_READ_PER_MILLION"))
+            except ValueError:
+                return None
+            if not isfinite(cache_rate) or cache_rate < 0:
+                return None
+            cached = row["cached"]
+        return (rates[0]*(row["input"]-cached) + cache_rate*cached + rates[1]*row["output"])/1e6

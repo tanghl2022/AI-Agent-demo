@@ -1,4 +1,4 @@
-export type Usage = {calls:number;input:number;output:number;missing:number}
+export type Usage = {cached?:number;cacheCalls?:number;calls:number;input:number;output:number;missing:number}
 export type EventRow = {start:number;ms:number;ok:boolean;name:string;server?:string}
 export type Model = EventRow & Usage & {phase:string}
 export type RequestRow = EventRow & Usage & {
@@ -22,6 +22,11 @@ export function windowMs(index:number,from:string,to:string,now=Date.now()){
   const today=Math.floor((now+28800000)/day)*day-28800000
   if(index===6) return [Date.parse(from+'+08:00'),Date.parse(to+'+08:00')]
   return [[now-900000,now-3600000,today,today-day,now-7*day,now-30*day][index],index===3?today:now+1]
+}
+export function cacheText(r:Usage){
+  if(!r.calls) return '—'
+  if(r.cached==null || !r.cacheCalls) return '未知'
+  return r.cached.toLocaleString()+(r.calls>r.cacheCalls?' + 未知':'')
 }
 export function tokenText(r:Usage){
   if(!r.calls) return '—'

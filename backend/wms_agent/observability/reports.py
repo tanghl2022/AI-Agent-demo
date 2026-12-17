@@ -8,6 +8,10 @@ from .context import instant, LIMIT
 
 def totals(rows):
     counts = {key: sum(r.get(key, 0) for r in rows) for key in ("calls","input","output","missing")}
+    # 未上报缓存明细时不推定为零。混合版本按覆盖调用数显示。
+    coverage = sum(r.get("cacheCalls",0) for r in rows)
+    if coverage:
+        counts.update(cacheCalls=coverage, cached=sum(r.get("cached",0) for r in rows))
     return dict(counts, total=counts["input"] + counts["output"])
 
 

@@ -23,6 +23,16 @@ async def measured(name, task):
             current.get()["tools"].append(dict(name=name, ms=round((monotonic()-start)*1000), ok=ok))
 
 
+def execution_summary():
+    """Expose only the current chat's own counters and fixed task labels."""
+    row = current.get()
+    if row is None:
+        return {}
+    return {"execution": dict(calls=row["calls"], tools=sum(bool(t.get("server")) for t in row["tools"]),
+                              tokens=row["input"] + row["output"], missing=row["missing"],
+                              steps=row.pop("_steps", []))}
+
+
 def trace_id():
     return (current.get() or {}).get("trace") or str(uuid4())
 
@@ -141,6 +151,7 @@ class Monitor:
             current.reset(token)
             from .activity import is_ai, save
             row.pop("_runs", None)
+            row.pop("_steps", None)
             row.update(path=getattr(scope.get("route"), "path", "unknown"),
                        ms=round(1000*(monotonic()-start)), cost=cost(row),
                        ok=row["ok"] and row["status"] < 400)

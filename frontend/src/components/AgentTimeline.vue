@@ -335,6 +335,11 @@ function statusIcon(
     case 'SUCCESS':
       return '✓'
 
+    case 'PARTIAL':
+    case 'INSUFFICIENT_EVIDENCE':
+      return '!'
+    case 'CLARIFICATION_REQUIRED':
+    case 'WAITING_APPROVAL':
     case 'WAITING':
       return '…'
 
@@ -361,7 +366,15 @@ function statusLabel(
       return '执行中'
 
     case 'SUCCESS':
-      return '成功'
+      return '已完成'
+    case 'PARTIAL':
+      return '部分完成'
+    case 'INSUFFICIENT_EVIDENCE':
+      return '证据不足'
+    case 'CLARIFICATION_REQUIRED':
+      return '等待补充信息'
+    case 'WAITING_APPROVAL':
+      return '等待审批'
 
     case 'WAITING':
       return '等待中'
@@ -391,6 +404,9 @@ function statusClass(
     status: AgentExecutionStatus
 ): string {
 
+  if (['PARTIAL','INSUFFICIENT_EVIDENCE','WAITING_APPROVAL','CLARIFICATION_REQUIRED'].includes(status)) {
+    return 'status-waiting'
+  }
   return `status-${status.toLowerCase()}`
 }
 
@@ -630,6 +646,7 @@ function formatJson(
    ============================================================ */
 
 .description {
+  white-space: pre-line;
   margin-top: 8px;
   font-size: 13px;
   line-height: 1.6;

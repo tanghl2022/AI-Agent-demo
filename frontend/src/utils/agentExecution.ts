@@ -87,6 +87,8 @@ export function applyAgentEvent(
 
     case 'system_failed':
       handleSystemFailed(items, event)
+      handleFailedAgent(items, event)
+
       break
 
     case 'done':
@@ -630,6 +632,16 @@ function handleSystemFailed(
 /**
  * 当前一次 Agent 请求结束。
  */
+function handleFailedAgent(items: AgentExecutionItem[], event: AgentEvent) {
+  const agent = findLatestRunningItem(items, 'AGENT')
+  if (!agent) return
+  agent.title = 'Agent 执行结束'
+  agent.status = 'FAILED'
+  agent.description = '执行异常，请查看错误节点'
+  agent.endTime = event.timestamp
+  updateDuration(agent)
+}
+
 function handleDone(
     items: AgentExecutionItem[],
     event: AgentEvent
@@ -650,15 +662,29 @@ function handleDone(
 
   if (agentItem) {
 
+    agentItem.title = 'Agent 执行结束'
     agentItem.status =
         normalizeDoneStatus(event.status)
 
     agentItem.endTime =
         event.timestamp
 
-    agentItem.description =
-        data.answer ||
-        'Agent 请求处理完成'
+    const usage = data.execution
+    if (usage) {
+      const tokens = usage.missing === 0 ? usage.tokens.toLocaleString()
+        : usage.missing === usage.calls ? '未知' : usage.tokens.toLocaleString() + ' + 未知'
+      const labels: Record<string,string> = {
+        SUCCESS:'完成', PARTIAL:'部分完成', INSUFFICIENT_EVIDENCE:'证据不足',
+        FAILED:'失败', CLARIFICATION_REQUIRED:'需补充信息'
+      }
+      agentItem.description = [
+        '模型 ' + usage.calls + ' 次 · MCP ' + usage.tools + ' 次',
+        'Token ' + tokens + (usage.missing ? '（缺 ' + usage.missing + ' 次用量）' : ''),
+        ...usage.steps.map(step => step.label + ' · ' + (labels[step.status] ?? step.status))
+      ].join('\n')
+    } else {
+      agentItem.description = undefined
+    }
 
     updateDuration(agentItem)
   }
@@ -675,17 +701,12 @@ function handleDone(
     title: '执行结束',
     status:
         normalizeDoneStatus(event.status),
-    description:
-        data.answer ||
-        '本次请求处理完成',
     node: event.node,
     sequence: event.sequence,
     startTime: event.timestamp,
     endTime: event.timestamp,
     intent: data.intent,
-    workflowInstanceId:
-    event.workflowInstanceId,
-    rawData: event.data
+    workflowInstanceId: event.workflowInstanceId
   })
 }
 
@@ -943,7 +964,7 @@ function normalizeDoneStatus(
     case 'INSUFFICIENT_EVIDENCE':
     case 'PARTIAL':
     case 'CLARIFICATION_REQUIRED':
-      return 'WAITING'
+      return status
 
     case 'BUSINESS_FAILED':
     case 'SYSTEM_FAILED':

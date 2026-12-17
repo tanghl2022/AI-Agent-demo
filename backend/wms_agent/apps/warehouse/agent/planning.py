@@ -291,6 +291,9 @@ async def verify(state: Work, runtime: Runtime):
 async def compose(state: Work):
     results = state["results"]
     notes = list(state["notices"])
+    meter = current.get()
+    if meter is not None:
+        meter["_steps"] = [dict(label=LABELS[key], status=r["status"]) for key,r in results.items()]
     if not results:
         return dict(status="CLARIFICATION_REQUIRED",answer="\n".join(notes))
     lines = ["**查询计划**　"+"、".join(LABELS[t] for t in state["tasks"])]
@@ -298,6 +301,8 @@ async def compose(state: Work):
         lines.append("规划未返回有效结果，已按原文中可确认的目标查询。")
     lines.extend(r["answer"] for r in results.values())
     if state["analysis"] and (EQUIPMENT.search(state["text"]) or VCS.intersection(results)):
+        if meter is not None:
+            meter["_steps"].append(dict(label="设备故障影响判断", status="INSUFFICIENT_EVIDENCE"))
         target = "出库效率" if re.search("出库|发货",state["text"]) else "仓库作业"
         notes.append(f"**影响判断**　无法判断设备故障是否影响实际{target}。演练状态不能证明现场故障，"
                      "还缺少真实故障起止时间、订单与设备任务的关联记录，以及同期作业耗时基线。")

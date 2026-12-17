@@ -54,6 +54,10 @@ export type AgentExecutionStatus =
     | 'RUNNING'
     | 'SUCCESS'
     | 'WAITING'
+    | 'PARTIAL'
+    | 'INSUFFICIENT_EVIDENCE'
+    | 'WAITING_APPROVAL'
+    | 'CLARIFICATION_REQUIRED'
     | 'FAILED'
 
 

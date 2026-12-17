@@ -35,7 +35,7 @@ describe('agentExecution projection', () => {
   test('证据不足不能显示为成功', () => {
     const items: AgentExecutionItem[] = []
     applyAgentEvent(items, { ...envelope('done', 1, { answer: '证据不足' }), status: 'INSUFFICIENT_EVIDENCE' })
-    expect(items[0].status).toBe('WAITING')
+    expect(items[0].status).toBe('INSUFFICIENT_EVIDENCE')
   })
 })
 
@@ -69,4 +69,23 @@ test('复合问答显示规划入口', () => {
   const items: AgentExecutionItem[] = []
   applyAgentEvent(items, envelope('intent_result', 1, {intent: 'COMPOUND_READ', source: 'rule'}))
   expect(items[0].description).toContain('复合问题')
+})
+
+test('部分完成显示本次调用统计，执行节点不重复回答', () => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items,envelope('agent_start',1,{}))
+  applyAgentEvent(items,{...envelope('done',2,{answer:'完整回答',execution:{
+    calls:2,tools:9,tokens:123,missing:1,steps:[{label:'影响判断',status:'INSUFFICIENT_EVIDENCE'}]
+  }}),status:'PARTIAL'})
+  expect(items.map(i=>i.status)).toEqual(['PARTIAL','PARTIAL'])
+  expect(items[0].title).toBe('Agent 执行结束')
+  expect(items[0].description).toContain('模型 2 次 · MCP 9 次')
+  expect(items[0].description).toContain('123 + 未知')
+  expect(items[0].description).toContain('影响判断 · 证据不足')
+  expect(JSON.stringify(items)).not.toContain('完整回答')
+})
+test.each(['CLARIFICATION_REQUIRED','WAITING_APPROVAL','SUCCESS','FAILED'])('保留终态 %s',status=>{
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items,{...envelope('done',1,{}),status})
+  expect(items[0].status).toBe(status)
 })

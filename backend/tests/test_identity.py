@@ -53,6 +53,10 @@ def test_scope(monkeypatch):
     app.dependency_overrides[get_agent_service]=Chat
     stream=client.post("/api/agent/chat/stream",headers=auth(),json=dict(conversationId="c",message="private question"))
     assert stream.status_code==200 and "private answer" in stream.text
+    import json
+    done = next(json.loads(line[5:])["data"] for line in stream.text.splitlines()
+                if line.startswith("data:") and "private answer" in line)
+    assert done["execution"] == dict(calls=1, tools=0, tokens=49, missing=0, steps=[])
     now=int(time()*1000)
     url=f"/api/ops/activity?start={now-10000}&end={now+1000}"
     report=client.get(url,headers=auth(role="auditor")).json()

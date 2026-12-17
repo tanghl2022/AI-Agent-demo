@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/agent", tags=["Warehouse Agent"])
 @router.post("/chat/unified-stream", deprecated=True)
 async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(get_agent_service),
                       request_context: RequestContext | None = Depends(get_request_context)):
-    from wms_agent.telemetry import trace_id
+    from wms_agent.telemetry import trace_id, execution_summary
     request_id = trace_id()
     publisher = AgentEventPublisher(request_id, body.conversation_id)
 
@@ -34,7 +34,7 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
                                         request_id=request_id, request_context=request_context)
             await publisher.publish(AgentEventType.DONE, node="agent_main", status=result.get("status"),
                 workflow_instance_id=result.get("workflow_instance_id"),
-                data={"answer": result.get("answer", ""), "intent": result.get("intent"),
+                data={**execution_summary(), "answer": result.get("answer", ""), "intent": result.get("intent"),
                       "errorCode": result.get("error_code"),
                       **({"health": result["health"]} if result.get("health") else {}),
                       **({"activity": result["activity"]} if result.get("activity") else {})})

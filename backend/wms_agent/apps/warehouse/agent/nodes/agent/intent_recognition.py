@@ -28,7 +28,7 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 单个 MAT 编码同时问剩余数量和存储位置时也选 COMPOUND_READ，填 material_code，diagnosis_goal=null，diagnosis_cues 逐字摘录两个目标（不含编码）。
 设备与作业的 COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。
 示例：“机械出问题了吗？货都发不走” → COMPOUND_READ，alarms，["货都发不走","机械出问题"]。
-其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。上面两种专用组合不填 targets。
+其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。上面两种专用组合不填 targets。条件追问按先查、后查各摘一项，条件本身不是查询目标。
 两个目标明确时分类把握高，confidence 只反映意图，不能因故障原因不明而降低。其他意图不填目标和线索。禁止生成工具参数。
 """.strip()
 
@@ -54,6 +54,9 @@ def rule_intent(text: str) -> IntentResult | None:
     if text in {"取消", "算了", "不用了", "算了，不用了", "不冻结了", "取消当前操作", "/cancel"}:
         return IntentResult(intent="CANCEL", confidence=1)
     from ...planning.routing import compound, requires_interpretation
+    from ...planning.conditional import conditional
+    if conditional(text):
+        return None
     if compound(text):
         return IntentResult(intent="COMPOUND_READ", confidence=1)
     if requires_interpretation(text):

@@ -50,6 +50,9 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
         goal = None
         pair = state.get("turn_material_pair", False)
         targets = state.get("turn_targets", [])
+        from .planning.conditional import conditional
+        if conditional(text) and not targets:
+            return clarify("请说明先查什么、满足什么条件再补查。")
         if not compound(text) and not pair and not targets:
             goal = state.get("turn_diagnosis_goal")
             if not goal:

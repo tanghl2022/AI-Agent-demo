@@ -1,0 +1,66 @@
+"""按运营证据复核条件分支。仅能从本轮尚未执行的明确目标中选择。"""
+import re
+from langgraph.runtime import Runtime
+from .contracts import Work, VCS, plan_contract
+from .collection import collect
+from .planner import infer
+
+CONDITION = re.compile(r"如果|若有|一旦|要是")
+# 文案对应运营子代理提供的已授权布尔证据。未命中不解释为业务数值为零。
+SIGNALS = {"today_shortage":"今日缺货", "overdue_hold":"超期预占",
+           "receiving":"未完成入库", "counts":"今日盘点差异"}
+
+
+def conditional(text):
+    return bool(CONDITION.search(text) and re.search("再|则|就|才", text))
+
+
+def split(text, targets, tasks):
+    """只处理一个正向条件，先查运营，再判断其余目标。无法绑定时不提前读取。"""
+    if not conditional(text):
+        return {}
+    if (tasks[0] != "warehouse" or VCS.intersection(tasks) or len(CONDITION.findall(text)) != 1
+            or re.search("没有|无缺货|不存在|未出现|否则|或者|并且", text)):
+        return None
+    tail = CONDITION.split(text)[1]
+    parts = re.split("再|则|就|才", tail, maxsplit=1)
+    if len(parts) != 2 or not all(cue in tail for cue in targets[1:]):
+        return None
+    predicate = parts[0].strip(" ，,").removeprefix("有")
+    if predicate == "缺货":
+        predicate = SIGNALS["today_shortage"]
+    flags = [key for key, label in SIGNALS.items() if label == predicate]
+    if len(flags) != 1:
+        return None
+    return dict(trigger=flags[0], deferred=tasks[1:], tasks=tasks[:1])
+
+
+async def reconsider(state: Work, runtime: Runtime):
+    """复核只发送本地标签与已命中信号，失败保留首轮结果且不重试。"""
+    first = state["results"].get("warehouse", {})
+    trigger = state["trigger"]
+    pending = state["deferred"]
+    labels = {k: state["labels"][k] for k in pending if k not in state["results"]}
+
+    def stop(reason):
+        return dict(notices=[*state["notices"], "未补查：" + reason])
+
+    if first.get("status") != "SUCCESS":
+        return stop("首轮证据不完整。")
+    if trigger not in first.get("evidence", {}).get("flags", []):
+        return stop("未取得满足条件的证据（" + SIGNALS[trigger] + "）。")
+    if not labels:
+        return stop("没有新的可查目标。")
+    proposal = await infer(runtime.context.planner, plan_contract([*labels, "stop"]),
+        "根据实际信号从用户指定的候选中选择相关补查，无法支持则只选 stop。analysis=false。",
+        f"命中{SIGNALS[trigger]}，候选{labels}")
+    if not proposal or "stop" in proposal.tasks:
+        return stop("复核停止或推理预算不足。")
+    extra = list(dict.fromkeys(proposal.tasks))
+    more = await collect({**state, "tasks":extra}, runtime)
+    notes = list(state["notices"])
+    skipped = [labels[k] for k in labels if k not in extra]
+    if skipped:
+        notes.append("未补查：" + "、".join(skipped))
+    return dict(tasks=[*state["tasks"], *extra], results={**state["results"], **more["results"]},
+                signals=state["signals"] + more["signals"], notices=notes)

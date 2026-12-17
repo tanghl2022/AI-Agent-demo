@@ -52,7 +52,11 @@ async def plan(state: Work, runtime: Runtime):
             return dict(tasks=[], analysis=False, fallback=False,
                         notices=notes or ["未能逐项确认查询目标，请分别说明需要的单据、物料或设备。"])
         proposal, labels = selected
-        return dict(tasks=proposal.tasks, labels=labels, unfinished=proposal.unfinished,
+        from .conditional import split
+        branch = split(text, targets, proposal.tasks)
+        if branch is None:
+            return dict(tasks=[], analysis=False, fallback=False, notices=["请明确一个运营条件和需要补查的目标。"])
+        return dict({"tasks": proposal.tasks, **branch}, labels=labels, unfinished=proposal.unfinished,
                     analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)
     if pair:

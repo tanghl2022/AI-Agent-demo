@@ -44,6 +44,8 @@ class Review(BaseModel):
 class Work(TypedDict, total=False):
     text: str
     targets: list[str]
+    trigger: str
+    deferred: list[str]
     unfinished: list[str]
     material_pair: bool
     semantic_goal: str | None

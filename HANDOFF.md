@@ -1,6 +1,6 @@
-# WMS AI Agent 新窗口交接（V65）
+# WMS AI Agent 新窗口交接（V66）
 
-先读 AGENTS.md、architecture/BASELINE.md、[V65 交付](deliveries/D-065/README.md) 和 [源码导航](backend/wms_agent/README.md)。设备与运营联合诊断已启用，VCS 仍为可选演练，禁止现场归因。无新增 SQL。复合问句优先保留完整目标。模型根据授权证据选择停止或补查一次今日未完成入库或出库。
+先读 AGENTS.md、architecture/BASELINE.md、[V66 交付](deliveries/D-066/README.md) 和 [源码导航](backend/wms_agent/README.md)。设备与运营联合诊断已启用，VCS 仍为可选演练，禁止现场归因。无新增 SQL。模型配置页查看 MCP 能力目录，新增工具默认未审批，动态规划先接入库存记录。复合问句优先保留完整目标。模型根据授权证据选择停止或补查一次今日未完成入库或出库。
 
 ## V63 交接存档
 

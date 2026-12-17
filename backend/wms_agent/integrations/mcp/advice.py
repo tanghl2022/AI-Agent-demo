@@ -1,4 +1,4 @@
-from .registry import Executor, REGISTRY
+from .registry import Executor, REGISTRY, RECORDS
 from .client import session
 from .config import McpSettings
 
@@ -24,8 +24,8 @@ def document_reader(settings):
     return lambda kind, filters: invoke({"kind": kind, "filters": filters})
 
 
-def records_reader(settings):
-    invoke = _reader(settings, "wms_inventory_records")
+def records_reader(settings, name=RECORDS):
+    invoke = _reader(settings, name)
     return lambda kind, material, page: invoke({"kind": kind, "material": material, "page": page})
 
 

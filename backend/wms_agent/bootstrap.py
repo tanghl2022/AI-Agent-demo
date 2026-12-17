@@ -44,8 +44,10 @@ async def create_runtime(settings: Settings) -> AsyncIterator[ApplicationRuntime
             from wms_agent.integrations.mcp.knowledge import KnowledgeClient
             from wms_agent.apps.knowledge.rag import KnowledgeCenter
             from functools import partial
-            from wms_agent.integrations.mcp.capabilities import capabilities
-            warehouse.agent_service.capabilities = partial(capabilities, settings.mcp, infrastructure.chat_model, vcs=settings.vcs)
+            from wms_agent.integrations.mcp.capabilities import capabilities, ToolDirectory
+            directory = await stack.enter_async_context(ToolDirectory(settings.mcp, settings.vcs).running())
+            warehouse.agent_service.tool_bindings = directory.bindings
+            warehouse.agent_service.capabilities = partial(capabilities, settings.mcp, infrastructure.chat_model, directory=directory)
             warehouse.agent_service.rag = KnowledgeCenter(KnowledgeClient(settings.mcp), infrastructure.chat_model)
             warehouse.agent_service.investigation = Investigation(Index(settings.knowledge_manifest), McpQueries(analysis_tools))
         if analysis_tools and settings.mcp.token:

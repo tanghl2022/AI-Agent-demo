@@ -41,6 +41,7 @@ class AgentService:
         self.planner = None
         self.rag = None
         self.capabilities = None
+        self.tool_bindings = None
         self.health_focus = OrderedDict()
         self.investigation = None
         self.advice_reader = advice_reader
@@ -215,7 +216,8 @@ class AgentService:
         }
 
         from .read_intent import ReadAccess, READ_INTENTS
-        access = ReadAccess(self.documents, self.rag, self.records, self.devices, self.investigation, self.planner) if who and request_context else None
+        access = ReadAccess(self.documents, self.rag, self.records, self.devices, self.investigation,
+                            self.planner, self.tool_bindings() if self.tool_bindings else {}) if who and request_context else None
         reply = await self.agent_graph.ainvoke(initial_state, config=config, context=access)
         if self.documents and who and request_context and isinstance(reply,dict) and reply.get("status")=="SUCCESS":
             from .order_inquiry import MATERIAL

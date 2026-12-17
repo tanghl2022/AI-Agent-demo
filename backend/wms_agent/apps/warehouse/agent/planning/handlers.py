@@ -6,6 +6,7 @@ from functools import partial
 from ...subagents.device_analysis.agent import DeviceAnalysisSubAgent
 from ...subagents.warehouse_operation.agent import WarehouseOperationSubAgent
 from ..documents import analyze
+from ..capabilities.catalog import bind_tools
 from ..order_inquiry import MATERIAL
 from .routing import order_filter
 from ...models.diagnosis import DeviceGoal
@@ -48,7 +49,11 @@ def create_handlers(text, access, who, documents, signals, gate):
         return dict(status="SUCCESS" if valid == len(codes) else "PARTIAL" if valid else "FAILED",
                     answer="\n".join(lines))
 
-    return {
+    async def execute(tool):
+        async with gate:
+            return await tool.invoke()
+
+    handlers = {
         "warehouse": warehouse,
         **{goal.value: partial(device, goal) for goal in DeviceGoal},
         "receipts": partial(document, "receipts", "今日入库订单"),
@@ -57,3 +62,9 @@ def create_handlers(text, access, who, documents, signals, gate):
         "stock": partial(inventory, lambda: access.investigation.stock),
         "locations": partial(inventory, lambda: access.investigation.locations),
     }
+
+    # 已批准的动态读取器与内建任务使用同一调用签名，禁止覆盖内建处理器。
+    if access:
+        for key, tool in bind_tools(text, access, who).items():
+            handlers.setdefault(key, partial(execute, tool))
+    return handlers

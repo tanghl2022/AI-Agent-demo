@@ -1,5 +1,5 @@
 """Only request-scoped readers cross the graph boundary, never checkpointed clients."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 from typing import Any
 
@@ -29,6 +29,7 @@ class ReadAccess:
     devices: Any = None
     investigation: Any = None
     planner: Any = None
+    bindings: dict = field(default_factory=dict)
 
 
 async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:

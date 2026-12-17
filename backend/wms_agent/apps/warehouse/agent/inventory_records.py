@@ -1,10 +1,10 @@
 """Interpret explicit evidence requests and present authorized Java rows."""
 import re
 
-TOPICS = {"料箱分格": "boxstock", "料箱库存": "boxstock", "批次库存": "lotstock",
-          "库存流水": "movements", "冻结申请记录": "freezes", "冻结记录": "freezes"}
+from ..models.records import TOPICS, MATERIAL_PATTERN, MAX_PAGE
+
 _TOPIC = "|".join(TOPICS)
-_CODE = r"[A-Za-z0-9_-]{1,64}"
+_CODE = MATERIAL_PATTERN
 _QUERY = re.compile(
     rf"(?:请)?(?:帮我)?(?:查一下|查询|查看|看看|查)?\s*(?:物料)?\s*"
     rf"(?:(?P<material>{_CODE})\s*的?\s*(?P<topic>{_TOPIC})|(?P<first>{_TOPIC})\s*(?P<code>{_CODE}))"
@@ -20,7 +20,7 @@ def parse_records(text):
 
 async def answer_records(text, read, warehouse):
     request = parse_records(text)
-    if not request or not 1 <= request[2] <= 100000:
+    if not request or not 1 <= request[2] <= MAX_PAGE:
         return dict(status="CLARIFICATION_REQUIRED", answer="请指定当前仓一个物料及有效页码，例如“查询 MAT001 库存流水第2页”。")
     kind, material, page = request
     failed = dict(status="FAILED", answer="库存记录暂不可用，无法判断有无记录。")

@@ -6,37 +6,37 @@
     ],
     "status": "PARTIAL",
     "passed": true,
-    "ms": 3384,
+    "ms": 2240,
     "tokens": {
       "calls": 2,
-      "input": 883,
-      "output": 109,
+      "input": 868,
+      "output": 112,
       "missing": 0,
-      "total": 992
+      "total": 980
     },
     "stages": {
       "planning": {
         "calls": 1,
-        "input": 465,
+        "input": 450,
         "output": 54,
         "missing": 0
       },
       "reasoning": {
         "calls": 1,
         "input": 418,
-        "output": 55,
+        "output": 58,
         "missing": 0
       }
     },
     "timings": [
       {
         "name": "planning",
-        "ms": 1890,
+        "ms": 1109,
         "ok": true
       },
       {
         "name": "reasoning",
-        "ms": 1475,
+        "ms": 1121,
         "ok": true
       }
     ]
@@ -48,18 +48,18 @@
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 3817,
+    "ms": 411,
     "tokens": {
       "calls": 1,
-      "input": 444,
+      "input": 423,
       "output": 52,
       "missing": 0,
-      "total": 496
+      "total": 475
     },
     "stages": {
       "planning": {
         "calls": 1,
-        "input": 444,
+        "input": 423,
         "output": 52,
         "missing": 0
       }
@@ -67,7 +67,38 @@
     "timings": [
       {
         "name": "planning",
-        "ms": 3808,
+        "ms": 405,
+        "ok": true
+      }
+    ]
+  },
+  {
+    "tasks": [
+      "wms_inventory_records",
+      "locations"
+    ],
+    "status": "SUCCESS",
+    "passed": true,
+    "ms": 513,
+    "tokens": {
+      "calls": 1,
+      "input": 431,
+      "output": 57,
+      "missing": 0,
+      "total": 488
+    },
+    "stages": {
+      "planning": {
+        "calls": 1,
+        "input": 431,
+        "output": 57,
+        "missing": 0
+      }
+    },
+    "timings": [
+      {
+        "name": "planning",
+        "ms": 509,
         "ok": true
       }
     ]

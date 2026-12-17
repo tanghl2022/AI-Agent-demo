@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CapabilityTable, {type ToolInfo} from './CapabilityTable.vue'
 import AiSettings from './AiSettings.vue'
 import { computed, onMounted, ref } from 'vue'
 import { apiHeaders } from '../services/agent'
@@ -9,7 +10,7 @@ const props = defineProps<{page:string; user:string}>()
 type Alert = {id:number;day:string;priority:string;code:string;gap:number;slow:number;state:keyof typeof labels;owner:string;note:string}
 type Day = {day:string;items:number;shortages:number;slow:number;updated:string}
 type Decision = Row & {plan?:{value:number;remaining:number;offers:{warehouse:string;quantity:number}[]}}
-type Capabilities = {model:string;state:string;denseConfigured:boolean;tools:{name:string;permission:string;risk:string;available:boolean|null}[]}
+type Capabilities = {model:string;state:string;denseConfigured:boolean;tools:ToolInfo[]}
 const labels = {OPEN:'待认领',CLAIMED:'处理中',CLOSED:'已关闭',RESOLVED:'风险解除'}
 const inbox = ref<Alert[]>([])
 const days = ref<Day[]>([])
@@ -111,10 +112,7 @@ onMounted(()=>refresh())
       <AiSettings />
       <h3>默认模型 · {{ ai.model }} · {{ ai.state }}</h3>
       <p>向量模型当前配置见系统参数。连接测试将向现有模型发送一次固定短句。</p>
-      <table><thead><tr><th>受管工具</th><th>所需权限</th><th>操作类型</th><th>MCP 注册状态</th></tr></thead>
-        <tbody><tr v-for="tool in ai.tools" :key="tool.name"><td>{{ tool.name }}</td><td>{{ tool.permission }}</td>
-          <td>{{ tool.risk }}</td><td>{{ tool.available===null?'连接失败':tool.available?'已注册':'未发现' }}</td></tr></tbody>
-      </table>
+      <CapabilityTable :tools="ai.tools" />
     </template>
   </section>
 </template>

@@ -2,7 +2,7 @@
 from typing import Literal, TypedDict
 from wms_agent.config import PLANNING
 from ...models.diagnosis import DeviceGoal, FollowUp
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
 Capability = Literal["warehouse","stock","locations","receipts","shipments","holds","devices","alarms","device"]
@@ -22,8 +22,15 @@ CHECKS = {
 
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    tasks: list[Capability] = Field(min_length=1, max_length=PLANNING.max_tasks)
+    # 扩展键由本轮能力目录校验，避免为每个 MCP 工具修改静态枚举。
+    tasks: list[str] = Field(min_length=1, max_length=PLANNING.max_tasks)
     analysis: bool
+
+
+def plan_contract(keys):
+    """用本轮已授权键构建模型工具参数枚举，不把自由文本当成可调用的工具。"""
+    return create_model("Plan", __base__=Plan,
+                        tasks=(list[Literal[tuple(keys)]], Field(min_length=1, max_length=PLANNING.max_tasks)))
 
 
 class Review(BaseModel):
@@ -37,6 +44,7 @@ class Work(TypedDict, total=False):
     text: str
     semantic_goal: str | None
     tasks: list[str]
+    labels: dict[str, str]
     analysis: bool
     fallback: bool
     notices: list[str]

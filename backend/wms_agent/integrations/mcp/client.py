@@ -71,27 +71,35 @@ def make_tool(remote, settings: McpSettings) -> StructuredTool:
                                              "risk": executor.policy.risk, "permission": executor.policy.permission})
 
 
+async def list_remote(settings, *, forward_identity=False):
+    """按服务完整读取分页目录。部分结果、重复名称和游标循环均不可发布。"""
+    async with asyncio.timeout(settings.timeout):
+        async with session(settings, forward_identity=forward_identity) as client:
+            tools, cursor = {}, None
+            for _ in range(settings.discovery_pages):
+                page = await client.list_tools(cursor=cursor)
+                for tool in page.tools:
+                    if tool.name in tools:
+                        raise ValueError("工具名重复")
+                    tools[tool.name] = tool
+                cursor = page.nextCursor
+                if not cursor:
+                    return tools
+            raise ValueError("工具列表分页超限")
+
+
+def declared_read(tool):
+    """MCP 注解只用于收紧本地准入规则。"""
+    hints = tool.annotations
+    return bool(hints and hints.readOnlyHint is True and hints.destructiveHint is False)
+
+
 async def discover_wms_tools(settings: McpSettings) -> list[StructuredTool]:
     try:
-        async with asyncio.timeout(settings.timeout):
-            async with session(settings) as client:
-                discovered = {}
-                cursor = None
-                for _ in range(20):
-                    page = await client.list_tools(cursor=cursor)
-                    for tool in page.tools:
-                        if tool.name in ALLOWED_TOOLS:
-                            annotations = tool.annotations
-                            if not annotations or annotations.readOnlyHint is not True or annotations.destructiveHint is not False:
-                                raise ValueError("工具缺少明确只读声明")
-                            if tool.name in discovered:
-                                raise ValueError("工具名重复")
-                            discovered[tool.name] = tool
-                    cursor = page.nextCursor
-                    if not cursor:
-                        break
-                else:
-                    raise ValueError("工具列表分页超限")
+        tools = await list_remote(settings, forward_identity=True)
+        discovered = {k: t for k, t in tools.items() if k in ALLOWED_TOOLS}
+        if not all(map(declared_read, discovered.values())):
+            raise ValueError("工具缺少明确只读声明")
         if set(discovered) != set(ALLOWED_TOOLS):
             raise ValueError("缺少必需库存工具")
         for remote in discovered.values():

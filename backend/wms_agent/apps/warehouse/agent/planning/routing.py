@@ -2,6 +2,7 @@
 import re
 from ..devices import CONTROL, IDENTIFIER
 from ..order_inquiry import MATERIAL
+from ..inventory_records import TOPICS
 from .contracts import VCS
 from ...models.diagnosis import CUE_COUNT, MAX_CUE_LENGTH, MIN_DIAGNOSIS_CONFIDENCE
 
@@ -108,8 +109,12 @@ def candidates(text, access, semantic_goal=None):
                 return [], [], ["多物料请求支持最多三种物料的库存查询，请将其他查询分开。"]
             required.append("stock")
         else:
+            # 库存流水、批次库存等有独立的记录契约，不能退化为查库存余额。
+            remaining = text
+            for topic in TOPICS:
+                remaining = remaining.replace(topic, "")
             for label, key in [("库存","stock"),("库位","locations"),("预占","holds")]:
-                if label in text:
+                if label in remaining:
                     required.append(key)
     if has_devices:
         if len(ids)>1:

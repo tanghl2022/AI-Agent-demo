@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from time import monotonic
 from types import MappingProxyType
 
+from wms_agent.apps.warehouse.models.records import RECORDS_BINDING
 from .result_mapper import failure
 
 
@@ -15,8 +16,14 @@ class Policy:
     risk: str = "READ"
     concurrency: int = 8
     attempts: int = 2
+    binding: str | None = None  # 本地批准的复合规划参数及结果适配器
+
+    @property
+    def server(self):
+        return "VCS" if self.group == "vcs" else "WMS"
 
 
+RECORDS = "wms_inventory_records"
 REGISTRY = MappingProxyType({
     "vcs_device_overview": Policy("inventory:read", "vcs", attempts=1),
     "vcs_device_status": Policy("inventory:read", "vcs", attempts=1),
@@ -24,7 +31,7 @@ REGISTRY = MappingProxyType({
     "wms_query_stock": Policy("inventory:read", "inventory"),
     "wms_query_locations": Policy("inventory:read", "inventory"),
     "wms_aging": Policy("inventory:read", "advice"),
-    "wms_inventory_records": Policy("inventory:read", "records"),
+    RECORDS: Policy("inventory:read", RECORDS_BINDING, binding=RECORDS_BINDING),
     "wms_documents": Policy("inventory:read", "documents"),
     "wms_trace": Policy("inventory:read", "advice"),
     "wms_activity": Policy("inventory:read", "advice"),
@@ -60,7 +67,7 @@ class Executor:
                 return result
             finally:
                 if current.get() is not None:
-                    server = "VCS" if self.policy.group == "vcs" else "WMS"
+                    server = self.policy.server
                     current.get()["tools"].append(dict(name=self.name, server=server, start=start,
                         ms=max(0,now()-start), ok=bool(result and result.get("success"))))
 

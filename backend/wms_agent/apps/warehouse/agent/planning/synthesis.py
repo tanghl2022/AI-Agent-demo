@@ -47,19 +47,20 @@ async def verify(state: Work, runtime: Runtime):
 async def compose(state: Work):
     results = state["results"]
     notes = list(state["notices"])
+    labels = state.get("labels", LABELS)
     meter = current.get()
     diagnosis = state.get("diagnosis")
     if meter is not None:
         def label(key):
             owner = specialist_for(key)
-            title = "补查" + FOLLOW_UP_READS[key].label if key in FOLLOW_UP_READS else LABELS[key]
+            title = "补查" + FOLLOW_UP_READS[key].label if key in FOLLOW_UP_READS else labels[key]
             return f"{owner} · {title}" if owner else title
         meter["_steps"] = [dict(label=label(key), status=r["status"]) for key,r in results.items()]
         if diagnosis and state.get("stop_reason"):
             meter["_steps"].append(dict(label="停止补查 · " + state["stop_reason"], status="SUCCESS"))
     if not results:
         return dict(status="CLARIFICATION_REQUIRED",answer="\n".join(notes))
-    lines = ["**查询计划**　"+"、".join(LABELS[t] for t in state["tasks"])]
+    lines = ["**查询计划**　"+"、".join(labels[t] for t in state["tasks"])]
     if state["fallback"]:
         lines.append("规划未返回有效结果，已按原文中可确认的目标查询。")
     for key, result in results.items():

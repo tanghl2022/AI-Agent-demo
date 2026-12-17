@@ -27,7 +27,11 @@
 
 ## 扩展示例
 
-新增一种只读任务时，先检查能否复用现有工具和处理器。需要新能力时同步更新 contracts.py 的允许值和标签、routing.py 的候选条件、handlers.py 的注册项。保持调度循环稳定。新读取器通过现有容器或 bootstrap.py 注入。测试至少覆盖正常、未授权、工具失败和未注册任务。
+V66 的自动发现由 integrations/mcp/client.py 分页取回元数据，capabilities.py 维护分服务快照。管理端发现只表示可见。策略位于 registry.py，适配器位于 bindings.py。相同来源和契约可复用 binding，应用参数由 agent/capabilities/catalog.py 从原文和可信身份绑定。新契约先补独立适配和测试。禁止直接把远端描述、授权字段或未经校验的响应交给模型。
+
+动态任务键由本次候选目录生成。与内建任务共用 handlers.py、collection.py、synthesis.py。无需把每个动态键写入静态 Capability 枚举。
+
+新增一种内建只读任务时，先检查能否复用现有工具和处理器。需要新能力时同步更新 contracts.py 的允许值和标签、routing.py 的候选条件、handlers.py 的注册项。保持调度循环稳定。新读取器通过现有容器或 bootstrap.py 注入。测试至少覆盖正常、未授权、工具失败和未注册任务。
 
 修改知识来源时按 KnowledgePort 提供 call 实现，在组合根注入 KnowledgeCenter。当前实现为 integrations/mcp/knowledge.py 的 KnowledgeClient。应用层不自行构造连接或读取令牌。
 

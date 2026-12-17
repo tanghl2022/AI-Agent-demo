@@ -29,13 +29,15 @@ async def collect(state: Work, runtime: Runtime):
 
     handlers = create_handlers(text, access, who, documents, signals, gate)
 
+    labels = state.get("labels", LABELS)
+
     async def run(key):
         publisher = get_event_publisher()
         async def emit(event, status):
             if publisher:
                 owner = specialist_for(key)
                 await publisher.publish(event, node="investigation", status=status,
-                    data={"toolName": LABELS[key], "success": status == "SUCCESS",
+                    data={"toolName": labels[key], "success": status == "SUCCESS",
                           **({"specialist": owner} if owner else {})})
         await emit(AgentEventType.TOOL_START,"RUNNING")
         try:
@@ -43,7 +45,7 @@ async def collect(state: Work, runtime: Runtime):
             if not result.get("answer"):
                 raise ValueError
         except Exception:
-            result = dict(status="FAILED", answer=LABELS[key]+"暂不可用，未计为零。")
+            result = dict(status="FAILED", answer=labels[key]+"暂不可用，未计为零。")
         await emit(AgentEventType.TOOL_END,result["status"])
         return key, result
 

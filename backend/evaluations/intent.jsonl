@@ -44,3 +44,4 @@
 {"text":"今天仓库整体运行怎么样？","intent":"DAILY_OVERVIEW"}
 {"text":"查 MAT002 库存","intent":"QUERY_STOCK","material":"MAT002","focus":["SUMMARY"]}
 {"text":"取消","intent":"CANCEL"}
+{"text":"查 MAT001 库存流水，同时查库位","intent":"COMPOUND_READ","critical":true}

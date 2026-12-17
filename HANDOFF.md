@@ -38,7 +38,7 @@ MCP 工具定义在 mcp-server/wms_mcp/tools/records.py，HTTP 适配在 clients
 - 11:37 核对本机端口均在监听。前端 http://127.0.0.1:5173，Agent 8000，MCP 8001，Java 8080，PostgreSQL 5432，Ollama 11434。监听状态只代表检查时点。按需使用 PowerShell 7.4 和 [启动脚本](scripts/start-postgres.ps1)，默认 Java 包位于 deliveries/pg-full/local，修改源码后须核对实际部署的包。
 - 人工业务操作从前端经 Java 确认、授权和事务处理。聊天助手仅分析与模拟，不发起审批、不执行库存变更。业务和知识访问走 Agent → MCP → Java，Java 连接 std_wms_ai 和 wms_knowledge。Agent 仅为检查点、技术审计访问 wms_agent。
 - 模型配置在本机 backend/.env，勿输出或提交密钥。当前 pgvector 启用，线上 text-embedding-v4，1024 维。切换 local 后使用 Ollama 的 qwen3-embedding:4b。新资料外发需核对授权，过去的 14 片授权仅限当次，草稿与归档不得线上回填。精排尚未启用。
-- sim37 / WH001 为已有演练数据范围，勿将其作为生产数据。sim37/admin 没有 monitor:read，运行监控仅对已授权角色显示。菜单变更后重新登录。不得用虚拟记录填补正式业务数据。
+- sim37 / WH001 为已有演练数据范围，勿将其作为生产数据。sim37/admin 默认没有 monitor:read。本机可选执行 [监控授权脚本](deliveries/D-061/grant-sim37-monitor.sql)，授权范围为 sim37 下所有 platform 成员，重新登录后生效。不得用虚拟记录填补正式业务数据。
 
 ## 已交付和待核实
 

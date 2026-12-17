@@ -12,6 +12,7 @@ from zipfile import ZipFile
 from .integrations.mcp.client import session
 from .knowledge import Chunk, Index, cosine, pages, terms
 from .splitting import split
+from . import semantic
 
 
 def ingest(payload):
@@ -103,13 +104,14 @@ class KnowledgeCenter:
             cases = payload.get("cases")
             if not isinstance(cases, list) or not 1 <= len(cases) <= 30:
                 raise ValueError("请提供 1 到 30 个检索样例")
-            rows = await self.call("corpus", {"encoder": encoder_id()})
+            rows = None if semantic.active() else await self.call("corpus", {"encoder": encoder_id()})
             details = []
             for case in cases:
                 if not isinstance(case, dict) or not all(isinstance(case.get(k), str)
                         and 1 <= len(case[k].strip()) <= 300 for k in ("query", "expected")):
                     raise ValueError("每条样例都需要问题和预期原文")
-                hits = await asyncio.to_thread(rank, rows, case["query"].strip())
+                hits = (await semantic.search(self.call,case["query"].strip(),"") if rows is None
+                        else await asyncio.to_thread(rank, rows, case["query"].strip()))
                 details.append(any(case["expected"].strip() in h["text"] for h in hits))
             await self.call("evaluate", dict(hits=sum(details), count=len(details)))
             return dict(results=details)
@@ -119,6 +121,8 @@ class KnowledgeCenter:
                     scores=await self.call("scores", {}))
 
     async def build_index(self, base):
+        if semantic.active():
+            return await semantic.batch(self.call,base)
         if not isinstance(base, str) or not base.strip() or not encoder_id():
             raise ValueError("请选择知识库并配置本地向量模型")
         engine = await asyncio.to_thread(local_vectors)
@@ -136,8 +140,11 @@ class KnowledgeCenter:
     async def search(self, query, base="", kind="test"):
         if not isinstance(query, str) or not 1 <= len(query.strip()) <= 300:
             raise ValueError("请输入 1 至 300 字的问题")
-        rows = await self.call("corpus", {"base": base, "encoder": encoder_id()})
-        hits = await asyncio.to_thread(rank, rows, query.strip())
+        if semantic.active():
+            hits=await semantic.search(self.call,query.strip(),base)
+        else:
+            rows = await self.call("corpus", {"base": base, "encoder": encoder_id()})
+            hits = await asyncio.to_thread(rank, rows, query.strip())
         await self.call("record", dict(kind=kind, hits=len(hits)))
         return hits
 

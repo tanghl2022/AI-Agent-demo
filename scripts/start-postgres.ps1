@@ -40,6 +40,7 @@ Start-WmsProcess mcp 8001 mcp-server $py '-m wms_mcp.server' @{
 }
 $uri="postgresql://wms_agent_login:$(Read-LocalKey agent)@127.0.0.1:5432/wms_agent"
 Start-WmsProcess agent 8000 backend $py '-m wms_agent.run' @{
+    WMS_SEMANTIC_CONFIG="$local/semantic.json"
     CHECKPOINT_DB_URI=$uri; AUDIT_DB_URI=$uri; WMS_FEATURE_INDEX='true'; WMS_CHECKPOINT_PREPROVISIONED='true'; WMS_AGENT_LOOPBACK='true'; APP_ENV='production'; DEV_AUTH_ENABLED='false'
     MCP_ACCESS_TOKEN=(Read-LocalKey mcp); MCP_SERVER_URL='http://127.0.0.1:8001/mcp'
     WMS_JWT_KEY=(Read-LocalKey jwt); INVENTORY_TOOL_SOURCE='mcp'

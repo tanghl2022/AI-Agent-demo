@@ -57,7 +57,7 @@ async def test_workbench_contract():
                 tools = {t.name:t for t in (await c.list_tools()).tools}
                 assert tools["wms_trace"].annotations.readOnlyHint
                 assert "wms_workbench" not in tools
-                for action in ["strategies","save-strategy","source"]:
+                for action in ["strategies","save-strategy","source","hybrid","vector-status","vector-pending","vector-write"]:
                     assert (await c.call_tool("wms_knowledge",{"action":action,"payload":{"base":"A"}})).structuredContent["success"]
                 assert tools["wms_documents"].annotations.readOnlyHint
                 reply=await c.call_tool("wms_documents",{"kind":"holds","filters":{"material":"M"}})
@@ -68,4 +68,4 @@ async def test_workbench_contract():
                 assert (await c.call_tool("wms_trace", {"code":"M"})).structuredContent["success"]
         finally:
             principal.reset(marker)
-        assert calls == ["/api/wms/knowledge/"+a for a in ("strategies","save-strategy","source")]+["/api/wms/documents/holds","/api/wms/workbench/ledger"]
+        assert calls == ["/api/wms/knowledge/"+a for a in ("strategies","save-strategy","source","hybrid","vector-status","vector-pending","vector-write")]+["/api/wms/documents/holds","/api/wms/workbench/ledger"]

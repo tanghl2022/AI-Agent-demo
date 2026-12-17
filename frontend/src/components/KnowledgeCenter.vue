@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { apiHeaders } from '../services/agent'
 
 import StrategyStudio from './StrategyStudio.vue'
@@ -15,7 +15,12 @@ const usage = ref<{kind:string;total:number;matched:number;hits:number}[]>([])
 const chunks = ref<Chunk[]>([])
 const chunkPage=ref(1)
 const visibleChunks=computed(()=>chunks.value.slice((chunkPage.value-1)*20,chunkPage.value*20))
-const hits = ref<{text:string;source:string;similarity:number}[]>()
+const hits = ref<{text:string;source:string;similarity:number;bm25?:number;cosine?:number;rerank?:number;warning?:string;context?:string}[]>()
+type Coverage={legacy?:boolean;total:number;indexed:number;live:number;ready:number;extension:string;embedding:string;reranker:string}
+const coverage=ref<Coverage>()
+const stopping=ref(false),building=ref(false)
+onUnmounted(()=>{stopping.value=true})
+async function stats(){coverage.value=await call<Coverage>('vector-status')}
 const selected = ref(0)
 const current = computed(()=>versions.value[selected.value])
 const name = ref('')
@@ -41,8 +46,18 @@ async function run(work:()=>Promise<void>, success='') {
   finally { busy.value=false }
 }
 async function buildIndex() {
-  const data=await call<{indexed:number}>('build-index')
-  notice.value='已索引 '+data.indexed+' 个已发布切片'
+  if(!confirm('将当前库缺少向量的切片正文发送到已配置的模型，包含草稿和归档版本。确认继续？'))return
+  stopping.value=false;building.value=true
+  let count=0
+  try{
+    do{
+      const data=await call<{indexed:number;more?:boolean}>('build-index')
+      count+=data.indexed
+      await stats()
+      if(!data.more||!data.indexed)break
+    }while(!stopping.value)
+    notice.value=(stopping.value?'已暂停':'本轮完成')+'，新增 '+count+' 条语义向量。'
+  }finally{building.value=false}
 }
 async function loadChunks() {
   chunkPage.value=1
@@ -66,6 +81,8 @@ async function refresh() {
     bases.value=await call('bases')
   }
   if(!bases.value.some(b=>b.base===base.value)) base.value=bases.value[0]?.base || ''
+  coverage.value=undefined
+  if(base.value && props.page==='retrieval')await stats()
   if(base.value && ['documents','versions','chunks','comparison'].includes(props.page)) {
     versions.value=await call('versions')
     if(props.page==='chunks') await loadChunks()
@@ -89,7 +106,8 @@ onMounted(()=>run(refresh))
 <template>
   <section class="center">
     <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="busy || notice" role="status">{{ busy?'处理中…':notice }}</p>
+    <p v-if="busy || notice" role="status">{{ building?'正在补齐语义向量…':busy?'处理中…':notice }}</p>
+    <button v-if="building" :disabled="stopping" @click="stopping=true">{{stopping?'等待本批完成':'暂停回填'}}</button>
     <fieldset :disabled="busy">
       <template v-if="page==='usage'">
         <h3>当前仓库 · 累计检索</h3>
@@ -127,14 +145,25 @@ onMounted(()=>run(refresh))
         <StrategyStudio v-if="['documents','strategies','comparison'].includes(page)" :key="base" :page="page" :versions="versions" :refresh="refresh" :call="call" v-model:busy="busy"/>
         <template v-if="page==='strategies'||page==='comparison'"></template>
         <template v-else-if="page==='retrieval'">
-          <p>仅检索已发布切片，展示前三条。使用 BM25 和向量混合检索。本机默认采用词项特征向量，可另配本地语义模型。</p>
-          <button class="outline" @click="run(buildIndex)">构建本地向量索引</button>
+          <article v-if="coverage && !coverage.legacy">
+            <strong>pgvector {{coverage.extension}} · HNSW · 1024 维</strong>
+            <p>向量模型　{{coverage.embedding||'未配置，当前仅用 BM25'}}　　精排模型　{{coverage.reranker||'未配置'}}</p>
+            <p>全版本向量 {{coverage.indexed}} / {{coverage.total}}　　已发布启用切片向量 {{coverage.ready}} / {{coverage.live}}</p>
+            <progress :value="coverage.indexed" :max="coverage.total||1"></progress>
+            <p v-if="!coverage.embedding">请在服务端 semantic.json 配置模型。仅已发布且启用的切片参与正式检索。</p>
+            <button :disabled="!coverage.embedding||coverage.indexed>=coverage.total" @click="run(buildIndex)">补齐历史向量</button>
+            <button class="outline" @click="run(stats)">刷新进度</button>
+          </article>
+          <button v-if="coverage?.legacy" class="outline" @click="run(buildIndex)">构建本地向量索引</button>
           <form @submit.prevent="run(async()=>{hits=undefined;hits=await call('search',{query})})">
             <input v-model.trim="query" required maxlength="300" placeholder="输入检索问题" @input="hits=undefined" /><button>测试检索</button>
           </form>
           <p v-if="hits && !hits.length">未命中，请核对发布状态或更换关键词。</p>
           <article v-for="(hit,i) in hits" :key="i">
-            <strong>{{ i+1 }}　{{ hit.source }}</strong>　稀疏相似度 {{ hit.similarity }}
+            <strong>{{ i+1 }}　{{ hit.source }}</strong>
+            <p v-if="hit.warning" role="alert">{{hit.warning}}</p>
+            <p v-if="!coverage?.legacy">BM25 {{hit.bm25?.toFixed(3)??'—'}}　余弦 {{hit.cosine??'—'}}　RRF {{hit.similarity}}　精排 {{hit.rerank?.toFixed(4)??'—'}}</p>
+            <details v-if="hit.context && hit.context!==hit.text"><summary>父段上下文</summary>{{hit.context}}</details>
             <p>{{ hit.text }}</p>
           </article>
         </template>

@@ -99,15 +99,18 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
     from wms_agent.identity import allowed
     from wms_agent.rag import ingest, prepare, rank
     from wms_agent.splitting import config
+    from wms_agent import semantic
     if not allowed("admin:knowledge") or not request_context:
         raise HTTPException(403)
     data = await request.json()
     action, payload = data.get("action"), data.get("payload", {})
     if action not in ("bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
                       "publish", "withdraw", "edit", "search", "build-index","preview","strategies",
-                      "save-strategy","source","compare") or not isinstance(payload, dict):
+                      "save-strategy","source","compare","vector-status") or not isinstance(payload, dict):
         raise HTTPException(400)
     try:
+        if action=="vector-status":
+            return await semantic.status(service.rag.call,payload.get("base")) if semantic.active() else {"legacy":True}
         if action == "build-index":
             return await service.rag.build_index(payload.get("base"))
         if action == "save-strategy":
@@ -147,7 +150,10 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
             return results
         if action == "search":
             return await service.rag.search(payload.get("query"), payload.get("base", ""))
-        return await service.rag.call(action, payload)
+        result=await service.rag.call(action, payload)
+        if action in ("upload","edit","publish") and semantic.active():
+            semantic.schedule(service.rag.call,payload,result.get("rev",payload.get("rev")))
+        return result
     except PermissionError:
         raise HTTPException(403)
     except ValueError as exc:

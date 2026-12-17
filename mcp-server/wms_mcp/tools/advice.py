@@ -21,7 +21,7 @@ def register_advice(server: FastMCP, access_token: str):
             return {"success": False, "status": 403}
         if action not in {"corpus", "record", "policies", "policy", "configure", "evaluate", "scores", "index", "usage", "bases", "create", "toggle", "acl", "roles",
                           "versions", "chunks", "edit", "upload", "publish", "withdraw",
-                          "strategies", "save-strategy", "source"}:
+                          "strategies", "save-strategy", "source", "hybrid", "vector-status", "vector-pending", "vector-write"}:
             return {"success": False, "status": 400}
         client = ctx.request_context.lifespan_context.http_client
         response = await client.post(f"api/wms/knowledge/{action}", json=payload, headers=headers(ctx))

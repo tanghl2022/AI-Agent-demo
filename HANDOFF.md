@@ -1,3 +1,7 @@
+# 语义检索升级 · 2026-12-17
+
+[配置和回填说明](deliveries/D-055/README.md)。沿用 V54 分行结构，Java 51a723a，已安装 pgvector，数据库 BM25 已生效。用户待配置 Embedding 和精排模型，语义回填尚未执行。旧哈希向量不复用。
+
 # V54 本机交接 · 2026-12-17
 
 [分行存储及查询](deliveries/D-054/README.md) 已部署，Java 3cf9c1c。kb_version.body 已移除，历史文档中的旧 SQL 不再适用。

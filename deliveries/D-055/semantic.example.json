@@ -1,0 +1,15 @@
+{
+  "embedding": {
+    "model": "BAAI/bge-m3",
+    "revision": "1",
+    "url": "",
+    "localPath": "",
+    "keyEnv": "WMS_EMBEDDING_API_KEY"
+  },
+  "reranker": {
+    "model": "BAAI/bge-reranker-v2-m3",
+    "url": "",
+    "localPath": "",
+    "keyEnv": "WMS_RERANK_API_KEY"
+  }
+}

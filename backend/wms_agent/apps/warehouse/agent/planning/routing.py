@@ -55,9 +55,8 @@ def requires_interpretation(text):
     from ..devices import device_question
 
     text = text.strip().rstrip("？?。！!")
-    from .policy import POLICY
-    # 口语化现场查询和制度咨询共现，先让语义模型核对原文目标。
-    if TODAY.search(text) and JOIN.search(text) and POLICY.search(text) and not CONTROL.search(text):
+    # 多子句今日查询不能仅因一处命中知识词而截断业务目标。
+    if TODAY.search(text) and JOIN.search(text) and not CONTROL.search(text):
         return True
     if CONTROL.search(text) or not (matches(text) or device_question(text)):
         return False

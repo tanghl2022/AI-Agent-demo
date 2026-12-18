@@ -1,5 +1,6 @@
 import re
 from typing import Any
+from langgraph.runtime import Runtime
 from ...daily import matches
 from ...devices import device_question
 from ...inventory_records import parse_records
@@ -129,6 +130,7 @@ def create_intent_recognition_node(
 
     async def intent_recognition_node(
             state: AgentState,
+            runtime: Runtime = None,
     ) -> dict:
 
         publisher = get_event_publisher()
@@ -180,9 +182,16 @@ def create_intent_recognition_node(
         if result is None:
             from ...planning.contracts import LABELS
             from ...capabilities.catalog import describe
+            from ...capabilities.semantic import available
+            from ...capabilities.search import search
+            from wms_agent.security.context import principal
+            # 独立意图评测无业务上下文，只提供公共标签，不能执行读取。
+            access = runtime.context if runtime is not None else None
+            labels = available(user_message,access,principal.get()) if access else LABELS
+            shortlist = search(user_message, labels)
             messages = [
                 ("system", INTENT_RECOGNITION_SYSTEM_PROMPT +
-                 f"\n填 targets 时，按目标原顺序在 capabilities 逐项填入唯一能力键 {describe(LABELS)}。"
+                 f"\n填 targets 时，按目标原顺序在 capabilities 逐项填入唯一能力键 {describe(shortlist)}。"
                  "未发走、未收完等未完成单据同时将对应键填入 unfinished。没有 targets 时两项均为空。"),
                 *([("system", runtime_context)] if pending_intent else []),
                 ("human", user_message),
@@ -193,7 +202,7 @@ def create_intent_recognition_node(
         from ...capabilities.semantic import grounded_targets
         from ...state.agent_intent import IntentType
         # 目标优先，即使模型给出单项路由，也不能静默舍弃有原文依据的第二项。
-        if (result.intent in {IntentType.QUERY_STOCK, IntentType.QUERY_LOCATION}
+        if (result.intent in {IntentType.QUERY_STOCK, IntentType.QUERY_LOCATION, IntentType.KNOWLEDGE}
                 and grounded_targets(user_message, result.targets, result.confidence)):
             result = result.model_copy(update={"intent": IntentType.COMPOUND_READ})
         if result.intent.value == "COMPOUND_READ" and result.targets:

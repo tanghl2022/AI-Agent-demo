@@ -45,7 +45,7 @@ async def select_targets(text, targets, access, who, draft=None):
     from ..planning.contracts import plan_contract
     from ..planning.planner import infer
     from .search import search
-    catalog = search(text, available(text, access, who), (draft or {}).get("tasks", []))
+    catalog = search(text, available(text, access, who))
     if len(catalog) < len(targets):
         return None
     from pydantic import create_model

@@ -27,3 +27,18 @@ def test_v107():
     assert len(result) == PLANNING.search_limit
     assert list(result)[:3] == ["k98","k99","knowledge"]
     assert result == search("公司要求怎么办",labels,["k98","k99"])
+
+
+async def test_v108(chat):
+    from wms_agent.apps.warehouse.agent.state.agent_intent import IntentResult
+    from wms_agent.apps.knowledge.rag import KnowledgeCenter
+    ask,agent,model = chat
+    agent.rag = KnowledgeCenter(None,None)
+    agent.rag.search = AsyncMock(return_value=[])
+    model.ainvoke.return_value = IntentResult(intent="KNOWLEDGE",confidence=.98,
+        targets=["货还没发走","公司要求怎么办"],capabilities=["shipments","knowledge"],unfinished=["shipments"])
+    reply = await ask("今天哪些货还没发走，公司要求怎么办？")
+    assert "已核对" in reply["answer"]
+    assert agent.documents.await_args.args[1]["state"] == "UNFINISHED"
+    assert "演练设备" not in str(model.ainvoke.await_args.args[0][0][1].split("唯一能力键")[-1])
+    agent.rag.search.assert_awaited_once()

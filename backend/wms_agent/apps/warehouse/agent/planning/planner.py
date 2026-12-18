@@ -58,10 +58,11 @@ async def propose(state: Work, runtime: Runtime):
     semantic_goal = state.get("semantic_goal")
     choices, required, notes = candidates(text, access, semantic_goal)
     targets = state.get("targets")
-    from .conditional import conditional, split
+    from .conditional import conditional, split, business_targets
     if conditional(text) and not targets:
         return dict(tasks=[], analysis=False, fallback=False, notices=["请先说明查询条件。"])
     if targets:
+        targets = business_targets(text, targets, state.get("draft", {}))
         from ..capabilities.semantic import select_targets
         selected = None if notes else await select_targets(text, targets, access, principal.get(), state.get("draft"))
         if not selected or not set(required).issubset(selected[0].tasks):

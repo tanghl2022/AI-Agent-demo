@@ -10,20 +10,25 @@ from ..capabilities.catalog import bind_tools, BUILTINS
 from ..order_inquiry import MATERIAL
 from .routing import order_filter
 from .order_scope import clause, ORDER_NAMES, MATERIAL_ORDERS
-from ...models.diagnosis import DeviceGoal
+from ...models.diagnosis import DeviceGoal, FOLLOW_UP_READS
 
 
 def create_handlers(text, access, who, documents, signals, gate, unfinished=(), scopes=None):
     """每次请求独立绑定已授权的读取器，注册表不缓存身份或结果。"""
+    def operations():
+        return WarehouseOperationSubAgent(documents, who["warehouse"], tuple(who.get("permissions", ())))
+
     async def warehouse():
-        specialist = WarehouseOperationSubAgent(documents, who["warehouse"], tuple(who.get("permissions", ())))
-        result = await specialist.analyze()
+        result = await operations().analyze()
         signals.extend(result.get("evidence", {}).get("signals", []))
         return result
 
     async def device(goal):
         async with gate:
             return await DeviceAnalysisSubAgent(access.devices).analyze(text, goal)
+
+    async def unfinished_orders(action):
+        return await operations().investigate(action)
 
     async def document(key, arg, instance=None):
         scope = text
@@ -92,6 +97,8 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
     handlers = {
         **{key: partial(builtin, key) for key in BUILTINS},
         "warehouse": warehouse,
+        **{action: partial(unfinished_orders, action) for action in FOLLOW_UP_READS
+           if action in (scopes or {})},
         **{goal.value: partial(device, goal) for goal in DeviceGoal},
         **{key: partial(document, key, f"今日{name}订单") for key, name in ORDER_NAMES.items()},
         **{task: partial(document, key, f"今日{ORDER_NAMES[key]}订单", task)

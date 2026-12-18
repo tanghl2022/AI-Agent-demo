@@ -22,21 +22,23 @@ async def reconsider_evidence(state: Work, runtime: Runtime):
     return {"review_progress": False, **await review_once(state, runtime)}
 
 
-def review_context(observed, shortlist):
+def review_context(observed, shortlist, *, facts=None):
     """仅投影完整观察，保留原状态名称与能力键；本地调查标志不进入提示词。"""
     import json
-    facts = {key: item.states or item.status for key, item in observed.items() if item.triggers}
+    if facts is None:
+        from .investigation_guides import material_guide
+        facts = material_guide(observed, {}).facts
     return json.dumps({"已核验": facts, "可选": shortlist}, ensure_ascii=False, separators=(",", ":"))
 
 
 async def review_once(state: Work, runtime: Runtime):
     """在已绑定范围内根据新观察选读，绝不从模型生成物料或单号。"""
-    from ..capabilities.descriptor import DIRECTORY
+    from .investigation_guides import guide_for
+    from ...models.diagnosis import FOLLOW_UP_READS
     from ..capabilities.semantic import available
     from ..capabilities.search import search
     from ..state.observation import observations
     import re
-    from ..order_inquiry import MATERIAL
     from .contracts import plan_contract
     from .planner import infer
     from wms_agent.security.context import principal
@@ -52,35 +54,36 @@ async def review_once(state: Work, runtime: Runtime):
     if EXCLUSION.search(state["text"]) or re.search("不要|不用|不需要|无需|只查|只要|仅查|排除", state["text"]):
         return {"runtime_stop":"按用户限定范围停止"}
     observed = observations(state["results"])
-    states = set().union(*(item.triggers for item in observed.values()))
-    if not states or len(set(MATERIAL.findall(state["text"]))) != 1:
-        return {"runtime_stop":"无可安全绑定的新证据"}
     catalog = available(state["text"], runtime.context, principal.get())
-    options = {k: label for k,label in catalog.items() if k not in state["results"] and k in DIRECTORY
-               and states.intersection(DIRECTORY[k].investigates)}
-    if not options:
+    guide = guide_for(state, observed, catalog)
+    if not guide or not guide.facts:
+        return {"runtime_stop":"无可安全绑定的新证据"}
+    if not guide.options:
         return {"runtime_stop":"无未核查的相关能力"}
-    shortlist = search(state["text"],options,record=False)
+    shortlist = search(state["text"],guide.options,record=False)
     proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
-        "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
-        review_context(observed, shortlist))
+        guide.instruction + "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
+        review_context(observed, shortlist, facts=guide.facts))
     if not proposal or "stop" in proposal.tasks:
         return {"runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
     keys = list(dict.fromkeys(proposal.tasks))
     if len(keys)+len(state["tasks"]) > PLANNING.max_tasks or remaining(state) <= 0:
         return {"runtime_stop":"任务预算不足"}
     labels = {**state["labels"], **shortlist}
-    extra = await collect({**state,"labels":labels,"tasks":keys},runtime)
-    new = set().union(*(item.triggers for item in observations(extra["results"]).values())) - states
-    progress = bool(new)
-    more = any(key not in observed and key not in keys and key in DIRECTORY
-               and (states | new).intersection(DIRECTORY[key].investigates) for key in catalog)
+    scopes = dict(state.get("scopes", {}))
+    # 仅为本轮由证据开放且通过动态枚举校验的运营动作绑定读取器。
+    scopes.update({key: shortlist[key] for key in keys if key in FOLLOW_UP_READS})
+    extra = await collect({**state,"labels":labels,"tasks":keys,"scopes":scopes},runtime)
+    combined = {**state["results"], **extra["results"]}
+    updated = guide_for({**state, "results": combined}, observations(combined), catalog)
+    progress = bool(updated and updated.facts != guide.facts)
+    more = bool(updated and updated.options)
     resume = progress and more and rounds + 1 < PLANNING.max_replans
     stop = ("相关能力已核查" if not more else "没有新的可追查证据" if not progress
             else "已达到复核轮数上限")
     return dict(labels=labels, tasks=state["tasks"]+keys,
                 expected=[*state.get("expected",state["tasks"]),*keys],
                 supplemental=[*state.get("supplemental",[]),*keys],
-                results={**state["results"],**extra["results"]},
+                results=combined,
                 signals=state["signals"]+extra["signals"], runtime_rounds=rounds + 1,
                 review_progress=resume, runtime_stop="" if resume else stop)

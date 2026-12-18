@@ -40,6 +40,22 @@ def clauses(text):
     return [head.strip(" ，,。？?"), parts[1].strip(" ，,。？?")]
 
 
+def business_targets(text, targets, draft):
+    """仅剔除被重复摘录、没有分配能力的尾部调查要求，明确条件仍交由 split 校验。"""
+    if (not draft.get("analysis") or not conditional(text) or trigger(text)
+            or len(targets) < 2 or len(draft.get("tasks", ())) != len(targets) - 1):
+        return targets
+    marker = CONDITION.search(text)
+    head, tail = text[:marker.start()], text[marker.start():]
+    from .routing import ORDER, EQUIPMENT
+    from .policy import POLICY
+    if ORDER.search(tail) or EQUIPMENT.search(tail) or POLICY.search(tail):
+        return targets
+    if tail.startswith(targets[-1]) and all(cue in head for cue in targets[:-1]):
+        return targets[:-1]
+    return targets
+
+
 def split(text, targets, tasks, investigate=False):
     """只处理一个正向条件，先查运营，再判断其余目标。无法绑定时不提前读取。"""
     if not conditional(text):

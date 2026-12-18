@@ -64,7 +64,15 @@ async def select_targets(text, targets, access, who, draft=None):
                           unfinished=(list[OrderKey], []))
     # 已有分类草案只做本地核验。旧模型或独立规划入口未提供时才需要模型选键。
     if draft:
-        initial = schema.model_validate(draft)
+        # 模型偶尔回显已展示的用途。只允许当前目录内唯一、完整的名称或说明，禁止模糊执行。
+        descriptions = describe(catalog)
+        def resolve(value):
+            if value in catalog:
+                return value
+            matches = [key for key in catalog if value in (catalog[key], descriptions[key])]
+            return matches[0] if len(matches) == 1 else value
+
+        initial = schema.model_validate({**draft, "tasks": [resolve(k) for k in draft["tasks"]]})
         if len(initial.tasks) < len(targets) and len(set(initial.tasks)) == len(initial.tasks):
             return await select_targets(text, targets, access, who)
     proposal = initial if draft else await infer(access.planner, schema,

@@ -59,10 +59,12 @@ BINDERS = {RECORDS_BINDING: records}
 
 def bind_tools(text, access, who):
     """同一业务目标只绑定一个提供方，避免重名覆盖及重复读取。"""
+    from ...models.diagnosis import FOLLOW_UP_READS
+    from ..planning.order_scope import MATERIAL_ORDERS
     catalog = {key: item for key, spec in BUILTINS.items() if (item := spec.bind(text, access, who))}
     labels = {item.label for item in catalog.values()}
     for name, (kind, reader) in access.bindings.items():
-        if name in BUILTINS:
+        if name in BUILTINS or name in FOLLOW_UP_READS or name in MATERIAL_ORDERS.values() or name == "stop":
             continue
         factory = BINDERS.get(kind)
         capability = factory(text, reader, who) if factory else None

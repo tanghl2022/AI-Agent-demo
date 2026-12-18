@@ -191,7 +191,7 @@ def create_intent_recognition_node(
             shortlist = preview(user_message, labels)
             messages = [
                 ("system", INTENT_RECOGNITION_SYSTEM_PROMPT +
-                 f"\n填 targets 时，按原文顺序在 capabilities 填入每个目标对应的唯一能力键 {shortlist}。"
+                 f"\n按 targets 顺序在 capabilities 填入候选字典左侧的唯一能力键，不能填右侧的中文说明。{shortlist}。"
                  "候选不足时保留原文目标，capabilities 留空，用 tool_queries 按目标给出业务检索词或业务域名，不写参数。已能选键时不填检索词。"
                  "要求自主调查选 COMPOUND_READ，填 investigate=true，单个调查目标也要摘录。条件后指定具体查询则为 false。"
                  "调查方式、回答格式和建议不单列目标。保留明确要求的仓库概览。"
@@ -207,6 +207,10 @@ def create_intent_recognition_node(
         from ...capabilities.semantic import grounded_targets
         from ...state.agent_intent import IntentType
         from ...planning.conditional import conditional
+        if (result.intent == IntentType.DAILY_OVERVIEW and result.investigate
+                and grounded_targets(user_message, result.targets, result.confidence, investigate=True)):
+            # 概览与调查要求并存时，保留有原文依据的目标，后续仍按条件和授权复核。
+            result = result.model_copy(update={"intent": IntentType.COMPOUND_READ})
         if conditional(user_message) and result.intent not in {IntentType.COMPOUND_READ, IntentType.CANCEL}:
             # 条件未解析时，不能让单项路由绕过条件检查。
             result = result.model_copy(update=dict(intent=IntentType.COMPOUND_READ, targets=[],

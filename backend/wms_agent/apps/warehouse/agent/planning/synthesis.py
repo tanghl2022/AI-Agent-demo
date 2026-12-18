@@ -102,7 +102,6 @@ async def compose(state: Work):
             lines.append("**物料限制核查**\n" + "\n".join(verified))
         if len(verified) != len(checks) or any(c.finding == Finding.CONFLICT for c in checks):
             notes.append("部分依据未通过一致性核验，请核对同一时点的记录。")
-    if state.get("runtime_rounds") or state.get("checks"):
         lines.append("仅凭物料记录不能确认具体订单受影响的原因，还需核对订单关联和当时的库存状态。")
     from .order_scope import MATERIAL_ORDERS
     for task in MATERIAL_ORDERS.values():

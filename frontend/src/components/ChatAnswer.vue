@@ -6,15 +6,19 @@ const md = new MarkdownIt({ html:false, breaks:true }).disable(['link','image','
 <script setup lang="ts">
 import {computed} from 'vue'
 import type { ReferenceDocument } from '../types/agent'
+import {legacyReferences} from '../utils/legacyReferences'
 import DocumentReferences from './DocumentReferences.vue'
 const props=defineProps<{text:string;documents?:ReferenceDocument[]}>()
 const parts=computed(()=>props.text.split(/\r?\n\r?\n参考资料\r?\n(?=\[\d+\])/))
+const files=computed(()=>props.documents?.length ? props.documents :
+  parts.value.length===2 ? legacyReferences(parts.value[1] ?? '') : [])
+const candidates=computed(()=>!props.documents?.length && /以下为检索候选|以下为检索原文/.test(parts.value[0] ?? ''))
 const html=computed(()=>md.render(parts.value[0] ?? ''))
 </script>
 <template>
   <div class="answer">
     <div class="prose" v-html="html"></div>
-    <DocumentReferences v-if="documents?.length" :documents="documents"/>
+    <DocumentReferences v-if="files.length" :documents="files" :candidates="candidates"/>
     <details v-else-if="parts.length>1">
       <summary>参考资料 · 查看出处与原文</summary>
       <div v-for="source in parts.slice(1)" :key="source" class="source">{{ source }}</div>

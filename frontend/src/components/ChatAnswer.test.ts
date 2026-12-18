@@ -36,3 +36,15 @@ it('按版本展示引用，历史原件缺失时保留片段且不重复展示�
   expect(html).not.toContain('旧引用')
   expect(html.match(/下载原文件/g)).toHaveLength(1)
 })
+
+
+it.each([true,false])('旧消息按文档归并并区分候选，禁止通过文本下载 %s',async candidate=>{
+  const text=(candidate?'以下为检索原文。':'按制度执行[1][2]')+
+    '\n\n参考资料\n[1] 模拟立库规程 / 模拟缺货复核 v1 p1 §1\n复核数量\n[2] 模拟立库规程 / 模拟缺货复核 v1 p2 §3\n复核预占'
+  const html=await renderToString(createSSRApp(ChatAnswer,{text}))
+  expect(html).toContain((candidate?'检索候选':'参考资料')+' · 1 份文档')
+  expect(html).toContain('模拟缺货复核')
+  expect(html).toContain('复核预占')
+  expect(html).not.toContain('下载原文件')
+  expect(html).not.toContain('查看出处与原文')
+})

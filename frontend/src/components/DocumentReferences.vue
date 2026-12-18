@@ -2,7 +2,7 @@
 import {ref,nextTick,computed} from 'vue'
 import type {ReferenceDocument} from '../types/agent'
 import {readReference} from '../services/reference'
-defineProps<{documents:ReferenceDocument[]}>()
+defineProps<{documents:ReferenceDocument[];candidates?:boolean}>()
 type Citation=ReferenceDocument['citations'][number]
 const pages=ref<string[]>([]),page=ref(1),title=ref(''),needle=ref('')
 const modal=ref<HTMLDialogElement>(),highlight=ref<HTMLElement>()
@@ -29,7 +29,7 @@ async function openFile(doc:ReferenceDocument,c:Citation,mode:'preview'|'downloa
 </script>
 <template>
   <section class="references">
-    <strong>参考资料 · {{documents.length}} 份文档</strong>
+    <strong>{{candidates?'检索候选':'参考资料'}} · {{documents.length}} 份文档</strong>
     <article v-for="doc in documents" :key="JSON.stringify([doc.base,doc.title,doc.rev])">
       <header>{{doc.filename || doc.title}} <small>V{{doc.rev}}</small></header>
       <div class="meta">{{doc.base}}<template v-if="doc.filename && doc.filename!==doc.title"> · {{doc.title}}</template></div>
@@ -37,9 +37,9 @@ async function openFile(doc:ReferenceDocument,c:Citation,mode:'preview'|'downloa
         <button :disabled="busy" @click="openFile(doc,doc.citations[0],'preview')">预览原文</button>
         <button :disabled="busy" @click="openFile(doc,doc.citations[0],'download')">下载原文件</button>
       </div>
-      <small v-else>此版本无可用原件，可查看引用片段。</small>
+      <small v-else>此版本无可用原件，可展开查看片段。</small>
       <details v-for="c in doc.citations" :key="c.index">
-        <summary>[{{c.index}}] {{c.section || '引用片段'}}<template v-if="doc.filename.toLowerCase().endsWith('.pdf')"> · 第 {{c.page}} 页</template> · §{{c.seq}}</summary>
+        <summary>[{{c.index}}] {{c.section || (candidates?'候选片段':'引用片段')}}<template v-if="doc.filename.toLowerCase().endsWith('.pdf')"> · 第 {{c.page}} 页</template> · §{{c.seq}}</summary>
         <p>{{c.text}}</p>
         <details v-if="c.context!==c.text"><summary>查看上下文</summary><p>{{c.context}}</p></details>
         <button v-if="doc.filename" :disabled="busy" @click="openFile(doc,c,'preview')">定位到原文</button>

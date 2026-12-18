@@ -22,13 +22,22 @@ async def reconsider_evidence(state: Work, runtime: Runtime):
     return {"review_progress": False, **await review_once(state, runtime)}
 
 
-def review_context(observed, shortlist, *, facts=None):
+def review_context(observed, shortlist, *, facts=None, state=None):
     """仅投影完整观察，保留原状态名称与能力键；本地调查标志不进入提示词。"""
     import json
     if facts is None:
         from .investigation_guides import material_guide
         facts = material_guide(observed, {}).facts
-    return json.dumps({"已核验": facts, "可选": shortlist}, ensure_ascii=False, separators=(",", ":"))
+    frame = {"已核验": facts, "可选": shortlist}
+    if state is not None:
+        # 只展示静态能力标签，排除补查任务和动态工具说明。
+        from .contracts import LABELS
+        extra = state.get("supplemental", ())
+        frame["原目标"] = [LABELS[key] for key in state.get("expected", state["tasks"])
+                          if key in LABELS and key not in extra]
+        frame["剩余动作数"] = PLANNING.max_tasks - len(state["tasks"])
+        frame["剩余轮数含本轮"] = PLANNING.max_replans - state.get("runtime_rounds", 0)
+    return json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
 
 
 async def review_once(state: Work, runtime: Runtime):
@@ -62,8 +71,8 @@ async def review_once(state: Work, runtime: Runtime):
         return {"runtime_stop":"无未核查的相关能力"}
     shortlist = search(state["text"],guide.options,record=False)
     proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
-        guide.instruction + "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
-        review_context(observed, shortlist, facts=guide.facts))
+        guide.instruction + "根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
+        review_context(observed, shortlist, facts=guide.facts, state=state))
     if not proposal or "stop" in proposal.tasks:
         return {"runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
     keys = list(dict.fromkeys(proposal.tasks))

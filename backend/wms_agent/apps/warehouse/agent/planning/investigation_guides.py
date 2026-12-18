@@ -17,6 +17,14 @@ class Guide:
 
 def material_guide(observed, catalog):
     facts = {key: item.states or item.status for key, item in observed.items() if item.triggers}
+    # 负证据可推进已有调查，但绝不独立开放一个动作。
+    for key in ("stock", "holds"):
+        item = observed.get(key)
+        if item and item.complete:
+            verified = {name: value for name, value in (("预占", item.active_hold), ("冻结", item.frozen))
+                        if value is not None}
+            if verified:
+                facts[key] = verified
     states = set().union(*(item.triggers for item in observed.values()))
     options = {key: label for key, label in catalog.items() if key not in observed and key in DIRECTORY
                and states.intersection(DIRECTORY[key].investigates)}

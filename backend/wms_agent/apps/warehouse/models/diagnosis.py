@@ -1,6 +1,7 @@
 """跨域诊断的内部契约。模型只能选目标，不能传入查询条件或设备命令。"""
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Literal
 import re
 
 
@@ -33,6 +34,10 @@ FOLLOW_UP_READS = {
     FollowUp.OPEN_OUTBOUND: FollowUpRead("shipments", "出库", "has_outbound", "待料、拣选和输送"),
     FollowUp.OPEN_INBOUND: FollowUpRead("receipts", "入库", "has_inbound", "到货、验收和上架"),
 }
+
+# 复用收发查询契约，模型只能填能力键，不能把原文或订单号当作筛选指令。
+ORDER_NAMES = {spec.kind: spec.direction for spec in FOLLOW_UP_READS.values()}
+OrderKey = Literal[tuple(ORDER_NAMES)]
 
 
 class Specialist(StrEnum):

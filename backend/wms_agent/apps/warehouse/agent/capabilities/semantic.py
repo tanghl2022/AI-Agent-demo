@@ -6,9 +6,10 @@ from ...models.diagnosis import MIN_DIAGNOSIS_CONFIDENCE, MAX_CUE_LENGTH
 from wms_agent.config import PLANNING
 
 
-def grounded_targets(text, targets, confidence):
+def grounded_targets(text, targets, confidence, *, investigate=False):
     """目标必须来自不同原文位置，不能用重复或模型改写的句子扩展查询。"""
-    if confidence < MIN_DIAGNOSIS_CONFIDENCE or not 2 <= len(targets) <= PLANNING.max_tasks:
+    minimum = 1 if investigate else 2
+    if confidence < MIN_DIAGNOSIS_CONFIDENCE or not minimum <= len(targets) <= PLANNING.max_tasks:
         return []
     if targets != sorted(targets, key=text.find):
         return []
@@ -41,31 +42,34 @@ def available(text, access, who):
 
 
 async def select_targets(text, targets, access, who, draft=None):
-    """一次结构化调用按目标顺序选键，未覆盖、越界和重复能力均退回澄清。"""
+    """按目标顺序选键。同一单据能力只有在原文能够区分范围时才允许复用。"""
     from ..planning.contracts import plan_contract
     from ..planning.planner import infer
     from .search import search
-    if not grounded_targets(text, targets, 1):
+    if not grounded_targets(text, targets, 1, investigate=bool(draft and draft.get("analysis"))):
         return None
+    if draft and not draft.get("tasks"):
+        draft = None
     labels = available(text, access, who)
     catalog = search(text, labels) if draft else search(text, labels, goals=targets)
-    if len(catalog) < len(targets):
+    if not catalog:
         return None
     from pydantic import create_model
-    from typing import Literal
+    from ...models.diagnosis import OrderKey
     schema = create_model("GoalPlan", __base__=plan_contract(catalog),
-                          unfinished=(list[Literal["receipts", "shipments"]], []))
+                          unfinished=(list[OrderKey], []))
     # 已有分类草案只做本地核验。旧模型或独立规划入口未提供时才需要模型选键。
     if draft:
         initial = schema.model_validate(draft)
         if len(initial.tasks) < len(targets) and len(set(initial.tasks)) == len(initial.tasks):
             return await select_targets(text, targets, access, who)
     proposal = initial if draft else await infer(access.planner, schema,
-        f"只读能力目录 {describe(catalog)}。按给定目标顺序逐项选择一个最匹配的键，tasks 不可重复。"
+        f"只读能力目录 {describe(catalog)}。按给定目标顺序逐项选择最匹配的键，仅全仓与单物料单据可复用同一个键。"
         "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
         str(targets))
-    if not proposal or len(proposal.tasks) != len(targets) or len(set(proposal.tasks)) != len(targets):
+    if not proposal or len(proposal.tasks) != len(targets):
         return None
     if not set(proposal.unfinished) <= set(proposal.tasks):
         return None
-    return proposal, {key: catalog[key] for key in proposal.tasks}
+    from ..planning.order_scope import bind_orders
+    return bind_orders(text, targets, proposal, catalog)

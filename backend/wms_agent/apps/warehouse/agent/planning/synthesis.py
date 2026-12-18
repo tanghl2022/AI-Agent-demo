@@ -104,6 +104,16 @@ async def compose(state: Work):
             notes.append("部分依据未通过一致性核验，请核对同一时点的记录。")
     if state.get("runtime_rounds") or state.get("checks"):
         lines.append("仅凭物料记录不能确认具体订单受影响的原因，还需核对订单关联和当时的库存状态。")
+    from .order_scope import MATERIAL_ORDERS
+    for task in MATERIAL_ORDERS.values():
+        if task not in results or not state["analysis"]:
+            continue
+        from ..state.observation import Observation
+        item = Observation.from_result(task, results[task])
+        if "SHORT" in item.triggers:
+            lines.append("**建议**　按缺货订单核对需求和当时的可用库存，再核查关联预占的有效性。")
+        elif not item.complete:
+            notes.append("指定物料的单据证据不足，不能确认缺货原因。建议核对订单号、业务日期及明细权限。")
     lines.extend(notes)
     if state["review"]:
         lines.append("**建议核查顺序**\n"+"\n".join(f"{i}. {CHECKS[k]}" for i,k in enumerate(state["review"],1)))

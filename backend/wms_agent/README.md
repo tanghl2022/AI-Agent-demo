@@ -79,3 +79,5 @@ V116 在 capabilities/descriptor.py 的 search_phrases 维护本地口语短语�
 
 ## V117～V124 证据与动态规划
 能力排序见 capabilities/search.py，逐目标选择见 capabilities/semantic.py。state/observation.py 投影本轮信号，planning/replanning.py 按目录决定可选补查，planning/hypotheses.py 交叉核验预占和冻结迹象。见 [评测与边界](../../deliveries/D-124/README.md)。
+
+V125 在意图识别中区分自主调查与明确条件，planning/conditional.py 核对前置条件，planning/order_scope.py 按原文绑定同类单据的全仓和物料范围。见 [复合调查验收](../../deliveries/D-125/README.md)。

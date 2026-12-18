@@ -68,15 +68,20 @@ async def propose(state: Work, runtime: Runtime):
             return dict(tasks=[], analysis=False, fallback=False,
                         notices=notes or ["未能逐项确认查询目标，请分别说明需要的单据、物料或设备。"])
         proposal, labels = selected
-        branch = split(text, targets, proposal.tasks)
+        investigate = state.get("draft", {}).get("analysis", False)
+        branch = split(text, targets, proposal.tasks, investigate)
         if branch is None:
             return dict(tasks=[], analysis=False, fallback=False, notices=["请明确一个运营条件和需要补查的目标。"])
         scopes = dict(zip(proposal.tasks, targets))
+        tasks = list(proposal.tasks)
+        if not branch and investigate:
+            from .order_scope import complete_order_evidence
+            complete_order_evidence(text, tasks, scopes, labels)
         from ..state.goal import Goal
         goals = tuple(Goal(key, cue) for key, cue in scopes.items())
-        return dict({"tasks": proposal.tasks, **branch}, scopes=scopes, labels=labels, objectives=goals,
+        return dict({"tasks": tasks, **branch}, scopes=scopes, labels=labels, objectives=goals,
                     unfinished=proposal.unfinished,
-                    analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
+                    analysis=investigate or proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)
     from .contracts import KNOWLEDGE
     from .policy import mixed

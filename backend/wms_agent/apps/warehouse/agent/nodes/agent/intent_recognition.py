@@ -192,8 +192,12 @@ def create_intent_recognition_node(
             shortlist = search(user_message, labels)
             messages = [
                 ("system", INTENT_RECOGNITION_SYSTEM_PROMPT +
-                 f"\n填 targets 时，按目标原顺序在 capabilities 逐项填入唯一能力键 {describe(shortlist)}。"
-                 "未发走、未收完等未完成单据同时将对应键填入 unfinished。没有 targets 时两项均为空。"),
+                 f"\n填 targets 时，按原文顺序在 capabilities 填入每个目标对应的唯一能力键 {describe(shortlist)}。"
+                 "要求自主调查选 COMPOUND_READ，填 investigate=true，单个调查目标也要摘录。条件后指定具体查询则为 false。"
+                 "调查方式、回答格式和建议不单列目标。保留明确要求的仓库概览。"
+                 "同类单据的全仓查询与指定物料查询分为两个目标，可重复选同一单据键。"
+                 "调查发货缺货时可选出库单核实，目标应保留物料编码和状态限定。"
+                 "未发走、未收完才将对应能力键填入 unfinished，缺货或已完成不填。没有 targets 时两项均为空。"),
                 *([("system", runtime_context)] if pending_intent else []),
                 ("human", user_message),
             ]
@@ -202,6 +206,11 @@ def create_intent_recognition_node(
 
         from ...capabilities.semantic import grounded_targets
         from ...state.agent_intent import IntentType
+        from ...planning.conditional import conditional
+        if conditional(user_message) and result.intent not in {IntentType.COMPOUND_READ, IntentType.CANCEL}:
+            # 条件未解析时，不能让单项路由绕过条件检查。
+            result = result.model_copy(update=dict(intent=IntentType.COMPOUND_READ, targets=[],
+                                                   diagnosis_goal=None, diagnosis_cues=[]))
         # 目标优先，即使模型给出单项路由，也不能静默舍弃有原文依据的第二项。
         if (result.intent in {IntentType.QUERY_STOCK, IntentType.QUERY_LOCATION, IntentType.KNOWLEDGE}
                 and grounded_targets(user_message, result.targets, result.confidence)):
@@ -255,9 +264,10 @@ def create_intent_recognition_node(
         return {
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
-            "turn_draft": dict(tasks=result.capabilities, unfinished=result.unfinished, analysis=False)
-                          if result.targets and result.capabilities else {},
-            "turn_targets": grounded_targets(user_message, result.targets, result.confidence)
+            "turn_draft": dict(tasks=result.capabilities, unfinished=result.unfinished, analysis=result.investigate)
+                          if result.targets and (result.capabilities or result.investigate) else {},
+            "turn_targets": grounded_targets(user_message, result.targets, result.confidence,
+                                             investigate=result.investigate)
                             if result.intent.value == "COMPOUND_READ" and not result.diagnosis_goal else [],
             "turn_material_pair": pair,
             "turn_intent":

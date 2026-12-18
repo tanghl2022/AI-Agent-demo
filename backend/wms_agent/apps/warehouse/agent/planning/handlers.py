@@ -9,6 +9,7 @@ from ..documents import analyze
 from ..capabilities.catalog import bind_tools, BUILTINS
 from ..order_inquiry import MATERIAL
 from .routing import order_filter
+from .order_scope import clause, ORDER_NAMES, MATERIAL_ORDERS
 from ...models.diagnosis import DeviceGoal
 
 
@@ -24,23 +25,26 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         async with gate:
             return await DeviceAnalysisSubAgent(access.devices).analyze(text, goal)
 
-    async def document(key, arg):
+    async def document(key, arg, instance=None):
         scope = text
-        if key in {"receipts", "shipments"}:
+        if key in ORDER_NAMES:
             # 物料可能只修饰最后一个目标，禁止把后置编码套用到前面的全仓单据。
-            label = "入库" if key == "receipts" else "出库"
-            clauses = re.split(r"[，,。；;？?]|顺便|同时|另外", text)
+            label = ORDER_NAMES[key]
+            task = instance or key
             alias = "收货" if key == "receipts" else "发货"
-            target = (scopes or {}).get(key, label if label in text else alias)
-            scope = next((part for part in clauses if target in part), target)
+            target = (scopes or {}).get(task, label if label in text else alias)
+            scope = clause(text, target)
             if "该物料" in scope or "它的" in scope:
                 scope = text
             status = order_filter(scope, key)
-            if key in (scopes or {}) and not status:
+            if task in (scopes or {}) and not status:
                 status = order_filter(label + "订单 " + scope, key)
-            if key in unfinished and status and status.strip() != "未完成":
+            if instance and not MATERIAL.search(scope):
+                raise ValueError("缺少物料范围")
+            if task in unfinished and status.strip() == "已完成":
                 return dict(status="CLARIFICATION_REQUIRED", answer="订单状态条件有冲突，请确认要查询的状态。")
-            arg += " 未完成" if key in unfinished else status
+            # 缺货是用户明确给出的更细筛选，优先于模型的通用未完成标记。
+            arg += status or (" 未完成" if task in unfinished else "")
         material = MATERIAL.search(scope)
         if material:
             arg += " " + material[0]
@@ -89,8 +93,9 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         **{key: partial(builtin, key) for key in BUILTINS},
         "warehouse": warehouse,
         **{goal.value: partial(device, goal) for goal in DeviceGoal},
-        "receipts": partial(document, "receipts", "今日入库订单"),
-        "shipments": partial(document, "shipments", "今日出库订单"),
+        **{key: partial(document, key, f"今日{name}订单") for key, name in ORDER_NAMES.items()},
+        **{task: partial(document, key, f"今日{ORDER_NAMES[key]}订单", task)
+           for key, task in MATERIAL_ORDERS.items() if task in (scopes or {})},
         "holds": partial(document, "holds", "预占明细"),
         "stock": stock,
         "locations": partial(inventory, lambda: access.investigation.locations),

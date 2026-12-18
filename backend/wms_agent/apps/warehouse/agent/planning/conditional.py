@@ -11,39 +11,58 @@ SIGNALS = {"today_shortage":"今日缺货", "overdue_hold":"超期预占",
            "receiving":"未完成入库", "counts":"今日盘点差异"}
 
 
+CONSEQUENCE = re.compile("再|则|就|才")
+
+
+def trigger(text):
+    """仅对可由运营证据准确验证的条件走快捷路径。"""
+    if len(CONDITION.findall(text)) != 1:
+        return None
+    predicate = CONSEQUENCE.split(CONDITION.split(text)[1], maxsplit=1)[0].strip(" ，,").removeprefix("有")
+    if predicate == "缺货":
+        predicate = SIGNALS["today_shortage"]
+    return next((key for key, label in SIGNALS.items() if label == predicate), None)
+
+
 def conditional(text):
-    return bool(CONDITION.search(text) and re.search("再|则|就|才", text))
+    marker = CONDITION.search(text)
+    return bool(marker and CONSEQUENCE.search(text, marker.end()))
 
 
 def clauses(text):
     """明确条件句保留前后原文，去掉谓词，防止将条件本身当成第三项读取。"""
-    if not conditional(text) or len(CONDITION.findall(text)) != 1:
+    if not conditional(text) or not trigger(text):
         return []
     head, tail = CONDITION.split(text)
-    parts = re.split("再|则|就|才", tail, maxsplit=1)
+    parts = CONSEQUENCE.split(tail, maxsplit=1)
     if len(parts) != 2:
         return []
     return [head.strip(" ，,。？?"), parts[1].strip(" ，,。？?")]
 
 
-def split(text, targets, tasks):
+def split(text, targets, tasks, investigate=False):
     """只处理一个正向条件，先查运营，再判断其余目标。无法绑定时不提前读取。"""
     if not conditional(text):
         return {}
+    if investigate and not trigger(text) and len(CONDITION.findall(text)) == 1:
+        # 调查要求不能授权提前执行条件之后的任何新查询。
+        from ..order_inquiry import MATERIAL
+        from ..devices import IDENTIFIER
+        head, tail = CONDITION.split(text)
+        if MATERIAL.search(tail) or IDENTIFIER.search(tail):
+            return None
+        return {} if all(cue in head for cue in targets) else None
     if (tasks[0] != "warehouse" or VCS.intersection(tasks) or len(CONDITION.findall(text)) != 1
             or re.search("没有|无缺货|不存在|未出现|否则|或者|并且", text)):
         return None
     tail = CONDITION.split(text)[1]
-    parts = re.split("再|则|就|才", tail, maxsplit=1)
+    parts = CONSEQUENCE.split(tail, maxsplit=1)
     if len(parts) != 2 or targets[0] not in CONDITION.split(text)[0] or not all(cue in parts[1] for cue in targets[1:]):
         return None
-    predicate = parts[0].strip(" ，,").removeprefix("有")
-    if predicate == "缺货":
-        predicate = SIGNALS["today_shortage"]
-    flags = [key for key, label in SIGNALS.items() if label == predicate]
-    if len(flags) != 1:
+    flag = trigger(text)
+    if not flag:
         return None
-    return dict(trigger=flags[0], deferred=tasks[1:], tasks=tasks[:1])
+    return dict(trigger=flag, deferred=tasks[1:], tasks=tasks[:1])
 
 
 async def reconsider(state: Work, runtime: Runtime):

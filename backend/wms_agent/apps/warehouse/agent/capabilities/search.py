@@ -1,5 +1,6 @@
 """从已授权的请求级候选中检索。索引只保存本地定义，不缓存用户或结果。"""
 from wms_agent.config import PLANNING
+from wms_agent.apps.knowledge.index import cosine, terms as concepts
 from .descriptor import DIRECTORY
 
 
@@ -12,13 +13,20 @@ def terms(text):
 
 
 INDEX = {key:terms(spec.label+" "+spec.description) for key,spec in DIRECTORY.items()}
+VECTORS = {key: concepts(f"{spec.label} {spec.description}", True)
+           for key, spec in DIRECTORY.items()}
 
 
 def search(text, labels, required=(), *, record=True):
     """只返回输入目录的子集。明确目标优先，同分保留注册顺序。"""
     query = terms(text)
-    scores = {key: len(query & (INDEX[key] if key in INDEX else terms(label)))
-              for key,label in labels.items()}
+    vector = concepts(text, True)
+    # 双字命中计数保留精确匹配优势，同义词稀疏向量补足字面不相交的候选。
+    scores = {}
+    for key, label in labels.items():
+        lexical = INDEX[key] if key in INDEX else terms(label)
+        semantic = VECTORS[key] if key in VECTORS else concepts(label, True)
+        scores[key] = len(query & lexical) + cosine(vector, semantic)
     # 完整口语短语优先于零散双字，重复说法不叠加权重。
     matched = {key for key in labels if key in DIRECTORY
                and any(phrase in text for phrase in DIRECTORY[key].search_phrases)}

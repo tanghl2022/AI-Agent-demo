@@ -12,6 +12,15 @@ const labels: Record<string,string> = {
     <summary>{{summary.knowledge ? (summary.goals?.length ? '查看联合核查过程' : '查看知识检索过程') : '查看核查过程'}}（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
       <span v-if="summary.goals?.length">目标完成 {{summary.goals.filter(g=>g.covered).length}}/{{summary.goals.length}}</span>
     </summary>
+    <template v-if="summary.selection">
+      <div v-if="summary.selection.candidates.length">
+        <span>候选能力 {{summary.selection.candidates.length}} / {{summary.selection.eligible}}</span>
+        <span>{{summary.selection.candidates.join('、')}}</span>
+      </div>
+      <div><span>首轮选择</span><span>{{summary.selection.chosen.join('、') || '未执行'}}</span></div>
+      <div v-if="summary.selection.added.length"><span>追加核查</span><span>{{summary.selection.added.join('、')}}</span></div>
+      <div><span>停止原因</span><span>{{summary.selection.stop}}</span></div>
+    </template>
     <KnowledgeTrace v-if="summary.knowledge" :trace="summary.knowledge" />
     <div v-for="(call,index) in summary.mcp" :key="index">
       <span>MCP · {{call.name}}</span>

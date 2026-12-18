@@ -39,3 +39,10 @@ it('区分联合核查与单独知识检索',async()=>{
   expect(html).toContain('查看联合核查过程')
   expect(html).toContain('企业知识检索')
 })
+
+
+it('展示能力筛选和实际补查',async()=>{
+  const html=await renderToString(h(ExecutionCard,{summary:{calls:2,tools:2,tokens:10,missing:0,steps:[],
+    selection:{eligible:9,candidates:['库存','预占'],chosen:['库存'],added:['预占'],stop:'本轮计划结束'}}}))
+  for(const s of ['候选能力 2 / 9','首轮选择','追加核查','本轮计划结束']) expect(html).toContain(s)
+})

@@ -59,6 +59,12 @@ async def compose(state: Work):
             return f"{owner} · {title}" if owner else title
         from .coverage import coverage
         meter["_goals"] = coverage(state)
+        extra = state.get("supplemental",[])
+        selection = meter.setdefault("_selection",dict(eligible=len(state["tasks"]),candidates=[]))
+        selection.update(chosen=[labels[k] for k in state["tasks"] if k not in extra],
+                         added=[labels[k] for k in extra],
+                         stop=state.get("runtime_stop") or state.get("stop_reason") or
+                              ("规划降级" if state["fallback"] else "本轮计划结束"))
         meter["_steps"] = [dict(label=label(key), status=r["status"]) for key,r in results.items()]
         if diagnosis and state.get("stop_reason"):
             meter["_steps"].append(dict(label="停止补查 · " + state["stop_reason"], status="SUCCESS"))

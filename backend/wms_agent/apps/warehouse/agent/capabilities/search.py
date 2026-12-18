@@ -14,11 +14,16 @@ def terms(text):
 INDEX = {key:terms(spec.label+" "+spec.description) for key,spec in DIRECTORY.items()}
 
 
-def search(text, labels, required=()):
+def search(text, labels, required=(), *, record=True):
     """只返回输入目录的子集。明确目标优先，同分保留注册顺序。"""
     query = terms(text)
     scores = {key: len(query & (INDEX[key] if key in INDEX else terms(label)))
               for key,label in labels.items()}
     ordered = sorted(labels,key=lambda key:(key not in required,-scores[key]))
     limit = max(PLANNING.search_limit, len(set(required).intersection(labels)))
-    return {key:labels[key] for key in ordered[:limit]}
+    selected = {key:labels[key] for key in ordered[:limit]}
+    from wms_agent.observability.context import current
+    meter = current.get()
+    if record and meter is not None:
+        meter["_selection"] = dict(eligible=len(labels), candidates=list(selected.values()))
+    return selected

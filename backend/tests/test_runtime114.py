@@ -86,3 +86,16 @@ async def test_v112(chat,prefix):
     agent.documents.assert_not_awaited()
     agent.rag.answer.assert_awaited_once()
     model.ainvoke.assert_not_awaited()
+
+
+def test_v113():
+    from wms_agent.observability.context import current,execution_summary
+    token = current.set(dict(calls=1,tools=[],input=1,output=1,missing=0))
+    try:
+        search("客户名称不应进入记录",LABELS)
+        current.get()["_selection"].update(chosen=["今日出库订单"],added=[],stop="结束")
+        result = execution_summary()["execution"]["selection"]
+        assert "客户名称" not in str(result)
+        assert result["eligible"] == len(LABELS) and "_selection" not in current.get()
+    finally:
+        current.reset(token)

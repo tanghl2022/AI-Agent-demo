@@ -48,7 +48,7 @@ async def reconsider_evidence(state: Work, runtime: Runtime):
                and any(STATES[s] in states for s in DIRECTORY[k].investigates)}
     if not options:
         return {"runtime_stop":"无未核查的相关能力"}
-    shortlist = search(state["text"],options)
+    shortlist = search(state["text"],options,record=False)
     proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
         "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
         f"状态 {facts}，可选 {describe(shortlist)}")

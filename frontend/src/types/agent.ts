@@ -539,6 +539,7 @@ export interface DoneEventData {
       sources: {index:number;source:string;preview:string;chars:number;expanded?:boolean;chunk?:string;chunkChars?:number;sent:boolean;cited:boolean;scores:Record<string,number>}[]
     }
     mcp?: {name:string; ms:number; ok:boolean}[]
+    selection?: {eligible:number;candidates:string[];chosen:string[];added:string[];stop:string}
     goals?: {label:string; capability:string; covered:boolean; supplemental:boolean}[]
     steps: {label: string; status: string}[]
   }

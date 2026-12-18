@@ -33,6 +33,7 @@ class Monitor:
             row.pop("_runs", None)
             row.pop("_steps", None)
             row.pop("_goals", None)
+            row.pop("_selection", None)
             row.update(path=getattr(scope.get("route"), "path", "unknown"),
                        ms=round(1000*(monotonic()-start)), cost=cost(row),
                        ok=row["ok"] and row["status"] < 400)

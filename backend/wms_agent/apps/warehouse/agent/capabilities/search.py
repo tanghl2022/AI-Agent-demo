@@ -1,5 +1,6 @@
 """从已授权的请求级候选中检索。索引只保存本地定义，不缓存用户或结果。"""
-from .catalog import describe
+from wms_agent.config import PLANNING
+from .descriptor import DIRECTORY
 
 
 def terms(text):
@@ -10,10 +11,14 @@ def terms(text):
                                   [word[i:i+2] for i in range(len(word)-1)]))
 
 
+INDEX = {key:terms(spec.label+" "+spec.description) for key,spec in DIRECTORY.items()}
+
+
 def search(text, labels, required=()):
     """只返回输入目录的子集。明确目标优先，同分保留注册顺序。"""
-    descriptions = describe(labels)
     query = terms(text)
-    scores = {key: len(query & terms(label+" "+descriptions[key])) for key,label in labels.items()}
+    scores = {key: len(query & (INDEX[key] if key in INDEX else terms(label)))
+              for key,label in labels.items()}
     ordered = sorted(labels,key=lambda key:(key not in required,-scores[key]))
-    return {key:labels[key] for key in ordered}
+    limit = max(PLANNING.search_limit, len(set(required).intersection(labels)))
+    return {key:labels[key] for key in ordered[:limit]}

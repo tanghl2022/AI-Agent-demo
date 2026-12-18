@@ -1,5 +1,6 @@
 """Server-only model configuration and pgvector retrieval over the scoped knowledge tool."""
 import asyncio
+from .diagnostics import step
 import hashlib
 import json
 import logging
@@ -237,15 +238,32 @@ async def search(call,query,base):
     args=dict(base=base,query=expanded,encoder=fingerprint(e))
     if enabled(e):
         try:
-            args["vector"]=(await measured("embedding_query",embed(e,[query])))[0]
+            async with step("查询向量化") as info:
+                args["vector"]=(await measured("embedding_query",embed(e,[query])))[0]
+                info["detail"] = e.get("model") or "已生成查询向量"
         except ValueError:
             warnings.append("向量服务不可用，使用 BM25")
-    rows=await measured("knowledge_hybrid",call("hybrid",args))
+    async with step("知识检索") as info:
+        rows=await measured("knowledge_hybrid",call("hybrid",args))
+        method = "向量 + BM25" if "vector" in args else "BM25"
+        info["detail"] = f"{method} · 返回 {len(rows)} 个候选" + (" · " + "，".join(warnings) if warnings else "")
     if rows and enabled(cfg["reranker"]):
         try:
-            rows=await measured("reranker",rerank(cfg["reranker"],query,rows))
+            async with step("候选精排") as info:
+                rows=await measured("reranker",rerank(cfg["reranker"],query,rows))
+                info["detail"] = cfg["reranker"].get("model") or "已精排"
         except Exception:
             warnings.append("精排不可用，保留融合顺序")
+    async with step("排序与去重") as info:
+        mode = "无候选" if not rows else "未启用精排" if not enabled(cfg["reranker"]) else (
+            "精排失败，保留融合顺序" if "精排不可用，保留融合顺序" in warnings else "已精排")
+        hits = select_hits(rows, warnings)
+        info["detail"] = f"{mode} · 保留 {len(hits)} 个片段"
+        return hits
+
+
+def select_hits(rows, warnings):
+    """保留原有父段优先策略及引用顺序。"""
     hits=[]
     # 同版同页的重复父段只占一个位置，优先保留排名靠前的原始引用。
     seen=set()

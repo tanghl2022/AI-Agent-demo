@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KnowledgeTrace from './KnowledgeTrace.vue'
 import type { DoneEventData } from '../types/agent'
 defineProps<{summary:NonNullable<DoneEventData['execution']>}>()
 const labels: Record<string,string> = {
@@ -8,9 +9,10 @@ const labels: Record<string,string> = {
 </script>
 <template>
   <details class="summary">
-    <summary>查看核查过程（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
+    <summary>{{summary.knowledge ? '查看知识检索过程' : '查看核查过程'}}（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
       <span v-if="summary.goals?.length">目标完成 {{summary.goals.filter(g=>g.covered).length}}/{{summary.goals.length}}</span>
     </summary>
+    <KnowledgeTrace v-if="summary.knowledge" :trace="summary.knowledge" />
     <div v-for="(call,index) in summary.mcp" :key="index">
       <span>MCP · {{call.name}}</span>
       <strong :class="{warning:!call.ok}">{{call.ok ? '完成' : '未完整返回'}} · {{call.ms}} ms</strong>

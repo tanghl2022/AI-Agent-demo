@@ -14,6 +14,7 @@ from typing import Protocol
 from wms_agent.apps.knowledge.index import Chunk, Index, cosine, pages, terms
 from wms_agent.apps.knowledge.splitting import split
 from . import semantic
+from .diagnostics import step, evidence, mark_sources
 
 
 def ingest(payload):
@@ -158,12 +159,22 @@ class KnowledgeCenter:
     async def search(self, query, base="", kind="test"):
         if not isinstance(query, str) or not 1 <= len(query.strip()) <= 300:
             raise ValueError("请输入 1 至 300 字的问题")
-        if semantic.active():
+        hybrid = semantic.active()
+        if hybrid:
             hits=await semantic.search(self.call,query.strip(),base)
         else:
-            rows = await self.call("corpus", {"base": base, "encoder": encoder_id()})
-            hits = await asyncio.to_thread(rank, rows, query.strip())
-        await self.call("record", dict(kind=kind, hits=len(hits)))
+            async with step("知识检索") as info:
+                rows = await self.call("corpus", {"base": base, "encoder": encoder_id()})
+                hits = await asyncio.to_thread(rank, rows, query.strip())
+                info["detail"] = f"本地排序 · 授权文档 {len(rows)} 份 · 保留 {len(hits)} 个片段"
+        if kind == "answer":
+            async with step("知识证据") as info:
+                info["detail"] = f"当前授权范围 · 选取 {len(hits)} 个片段" if hits else "未命中已发布知识，停止生成"
+        async with step("记录检索") as info:
+            await self.call("record", dict(kind=kind, hits=len(hits)))
+            info["detail"] = f"已记录 {len(hits)} 个命中"
+        if kind == "answer":
+            evidence(hits, hybrid)
         return hits
 
     async def answer(self, question):
@@ -176,21 +187,33 @@ class KnowledgeCenter:
                       "每项结论附来源编号如[1]，依据不足明确说明，不编造规定。")
             model = self.model
             if self.gateway is not None:
-                policies = await self.call("policy", {})
+                async with step("回答策略") as info:
+                    policies = await self.call("policy", {})
+                    info["detail"] = "使用已配置策略" if policies else "使用默认策略"
                 if policies:
                     active = policies[0]
                     if active["model"] not in self.models():
+                        async with step("原文回退") as info:
+                            info["detail"] = "模型停用，未发起生成"
                         return "原模型已停用，以下为检索原文。\n" + sources
                     model = model.bind(model=active["model"])
                     prompt = "回答风格要求：" + active["guidance"] + "\n以下规则始终优先：" + prompt
             data = json.dumps(dict(question=question, sources=sources), ensure_ascii=False)
             from wms_agent.observability.context import stage
-            with stage("knowledge"):
-                answer = (await model.ainvoke([("system", prompt), ("human", data)])).content
-            refs = re.findall(r"\[(\d+)\]", answer)
-            if not refs or any(not 1 <= int(i) <= len(hits) for i in refs):
-                raise ValueError
+            async with step("生成知识回答") as info:
+                with stage("knowledge"):
+                    answer = (await model.ainvoke([("system", prompt), ("human", data)])).content
+                mark_sources()
+                info["detail"] = f"提交 {len(hits)} 个片段"
+            async with step("引用编号核对") as info:
+                refs = set(map(int, re.findall(r"\[(\d+)\]", answer)))
+                if not refs or not all(1 <= i <= len(hits) for i in refs):
+                    raise ValueError
+                mark_sources(refs)
+                info["detail"] = f"回答引用 {len(refs)} 个来源，编号有效"
         except Exception as exc:
+            async with step("原文回退") as info:
+                info["detail"] = "模型或引用未通过，展示检索原文"
             if getattr(exc, "status_code", None) == 401 or type(exc).__name__ == "OpenAIAuthenticationError":
                 return "模型鉴权失败，以下为检索原文。\n\n" + sources
             answer = "未获得带有效引用的模型回答，以下为检索原文。"

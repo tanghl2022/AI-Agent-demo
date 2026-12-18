@@ -1,6 +1,6 @@
-# WMS AI Agent 新窗口交接（V90）
+# WMS AI Agent 新窗口交接（V91）
 
-先读 AGENTS.md、architecture/BASELINE.md、[V90 交付](deliveries/D-090/README.md) 和 [源码导航](backend/wms_agent/README.md)。设备与运营联合诊断已启用，VCS 仍为可选演练，禁止现场归因。无新增 SQL。先更新 WMS MCP，再更新 Agent 和前端。模型配置页查看 MCP 能力目录，新增工具默认未审批，动态规划先接入库存记录。库存与库位目标分开核验。支持口语多目标选择、条件补查与物料补码。模型根据授权证据选择停止或核对今日未完成入库或出库，首查有新增证据时可复核另一方向，每个方向最多一次。
+先读 AGENTS.md、architecture/BASELINE.md、[V91 交付](deliveries/D-091/README.md) 和 [源码导航](backend/wms_agent/README.md)。设备与运营联合诊断已启用，VCS 仍为可选演练，禁止现场归因。无新增 SQL。V91 更新 Agent 和前端。知识检索阶段在执行面板，证据预览在回答上方。模型配置页查看 MCP 能力目录，新增工具默认未审批，动态规划先接入库存记录。库存与库位目标分开核验。支持口语多目标选择、条件补查与物料补码。模型根据授权证据选择停止或核对今日未完成入库或出库，首查有新增证据时可复核另一方向，每个方向最多一次。
 
 ## V63 交接存档
 

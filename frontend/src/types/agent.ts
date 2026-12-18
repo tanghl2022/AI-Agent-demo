@@ -527,6 +527,10 @@ export interface DoneEventData {
     tools: number
     tokens: number
     missing: number
+    knowledge?: {
+      stages: {label:string;detail:string;ok:boolean;ms:number}[]
+      sources: {index:number;source:string;preview:string;chars:number;expanded?:boolean;chunk?:string;chunkChars?:number;sent:boolean;cited:boolean;scores:Record<string,number>}[]
+    }
     mcp?: {name:string; ms:number; ok:boolean}[]
     goals?: {label:string; capability:string; covered:boolean; supplemental:boolean}[]
     steps: {label: string; status: string}[]

@@ -53,3 +53,8 @@ V66 的自动发现由 integrations/mcp/client.py 分页取回元数据，capabi
 ## V90 执行计划和概览
 
 复合请求经 planning/contracts.py 的 ExecutionPlan 校验。分类已有目标草案时 capabilities/semantic.py 在当前目录内验证，缺少草案时保留旧规划器。daily.py 维护概览检查项，planning/collection.py 按参数复用本轮结果，integrations/mcp/advice.py 注入批量读取，wms_mcp/tools/overview.py 通过原有 Java 单据接口转发。
+
+
+## V91 知识检索诊断
+
+apps/warehouse/api/agent_stream_router.py 为每次聊天绑定 apps/knowledge/diagnostics.py 的观察器。semantic.py 记录向量、检索和精排状态，rag.py 核对最终输入、引用编号和原文回退。只有完成事件包含本次授权来源预览。

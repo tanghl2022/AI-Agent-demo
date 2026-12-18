@@ -25,6 +25,16 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
     publisher = AgentEventPublisher(request_id, body.conversation_id)
 
     async def execute_agent():
+        from wms_agent.apps.knowledge.diagnostics import RetrievalTrace, active_trace
+
+        async def emit(start, info):
+            await publisher.publish(AgentEventType.TOOL_START if start else AgentEventType.TOOL_END,
+                node="knowledge", status="RUNNING" if start else "SUCCESS" if info["ok"] else "FAILED",
+                data=dict(specialist="知识库", toolName=info["label"], summary=info["detail"],
+                          **({} if start else dict(success=info["ok"], durationMs=info["ms"]))))
+
+        trace = RetrievalTrace(emit)
+        trace_token = active_trace.set(trace)
         token = set_event_publisher(publisher)
         try:
             await publisher.publish(AgentEventType.AGENT_START, node="agent_main", status="RUNNING",
@@ -33,7 +43,7 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
                                         request_id=request_id, request_context=request_context)
             await publisher.publish(AgentEventType.DONE, node="agent_main", status=result.get("status"),
                 workflow_instance_id=result.get("workflow_instance_id"),
-                data={**execution_summary(), "answer": result.get("answer", ""), "intent": result.get("intent"),
+                data={**trace.attach(execution_summary()), "answer": result.get("answer", ""), "intent": result.get("intent"),
                       "errorCode": result.get("error_code"),
                       **({"health": result["health"]} if result.get("health") else {}),
                       **({"activity": result["activity"]} if result.get("activity") else {})})
@@ -44,6 +54,7 @@ async def chat_stream(body: AgentStreamRequest, service: AgentService = Depends(
             await publisher.publish(AgentEventType.SYSTEM_FAILED, node="agent_main", status="SYSTEM_FAILED",
                                     data={"message": "请求执行失败，请稍后重试"})
         finally:
+            active_trace.reset(trace_token)
             reset_event_publisher(token)
             await publisher.close()
 

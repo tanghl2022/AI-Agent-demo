@@ -51,3 +51,20 @@ def test_v109():
     assert empty.matched is False and empty.evidence and "secret" not in str(empty.summary())
     denied = Observation.from_result("shipments",dict(row,status="FAILED"))
     assert denied.matched is None and not denied.evidence
+
+
+@pytest.mark.parametrize("decision",["stock","stop","write","shipments"])
+async def test_v110(chat,decision):
+    from types import SimpleNamespace as N
+    ask,agent,_ = chat
+    agent.investigation = N(stock=AsyncMock(return_value="本仓库存"))
+    agent.planner = AsyncMock(side_effect=[Plan(tasks=["shipments"],analysis=True),
+                                            Plan(tasks=[decision],analysis=False)])
+    agent.documents.return_value["data"].update(total=1,rows=[dict(
+        doc="OUT-TEST",material="MAT001",lot="",state="SHORT",planned=2,actual=0,evidence="敏感明细")])
+    answer = await ask("今天 MAT001 的出库订单缺货，为什么？")
+    assert agent.documents.await_count == 1
+    assert agent.planner.await_count == 2
+    assert "敏感明细" not in str(agent.planner.await_args)
+    assert ("本仓库存" in answer["answer"]) == (decision=="stock")
+    assert agent.investigation.stock.await_count == int(decision=="stock")

@@ -17,16 +17,17 @@ class Descriptor:
     provider: str
     requires: str = ""
     provides: tuple[str, ...] = ()
+    investigates: tuple[str, ...] = ()
 
 
 KNOWLEDGE = "knowledge"
 DIRECTORY = {
     "warehouse": Descriptor("今日仓库概览", "本仓今日运行、收发量、异常和积压概况", "documents"),
-    "stock": Descriptor("物料库存", "库存数量、可用量、剩多少件", "investigation","material",(Evidence.STOCK,)),
+    "stock": Descriptor("物料库存", "库存数量、可用量、剩多少件", "investigation","material",(Evidence.STOCK,),("SHORT",)),
     "locations": Descriptor("物料库位", "存放位置、在哪取货", "investigation","material",(Evidence.POSITION,)),
     "receipts": Descriptor("今日入库订单", "到货、收货和未入库明细", "documents"),
     "shipments": Descriptor("今日出库订单", "发货、缺货、客户催货和未发走明细", "documents"),
-    "holds": Descriptor("物料预占明细", "占用、锁单、超期预占", "documents","material"),
+    "holds": Descriptor("物料预占明细", "占用、锁单、超期预占", "documents","material",investigates=("SHORT",)),
     "devices": Descriptor("演练设备概览", "演练设备在线与运行状态", "devices"),
     "alarms": Descriptor("演练活动告警", "演练设备异常、故障、报警", "devices"),
     "device": Descriptor("演练单机状态", "指定编号设备的演练状态", "devices","device"),

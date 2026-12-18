@@ -6,7 +6,7 @@ from .planner import plan
 from .synthesis import verify, compose
 from .collection import collect
 from .conditional import reconsider
-from .replanning import fill_gaps
+from .replanning import fill_gaps, reconsider_evidence
 
 
 def dispatch(state: Work):
@@ -18,7 +18,7 @@ def dispatch(state: Work):
 
 def build():
     graph = StateGraph(Work)
-    for node in (plan, collect, reconsider, fill_gaps, verify, compose):
+    for node in (plan, collect, reconsider, fill_gaps, reconsider_evidence, verify, compose):
         graph.add_node(node.__name__, node)
     graph.add_edge(START,"plan")
     graph.add_node("cross_domain_diagnosis", build_diagnosis(Work, collect, verify))
@@ -26,7 +26,8 @@ def build():
     graph.add_edge("cross_domain_diagnosis", "compose")
     graph.add_conditional_edges("collect", lambda s: "reconsider" if s.get("deferred") else "fill_gaps",
                                 ["reconsider", "fill_gaps"])
-    graph.add_edge("fill_gaps", "verify")
+    graph.add_edge("fill_gaps", "reconsider_evidence")
+    graph.add_edge("reconsider_evidence", "verify")
     graph.add_edge("reconsider", "verify")
     graph.add_edge("verify","compose")
     graph.add_edge("compose",END)

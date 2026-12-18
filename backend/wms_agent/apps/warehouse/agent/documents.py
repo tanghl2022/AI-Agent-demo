@@ -124,6 +124,7 @@ async def analyze(text, reader, warehouse, previous=""):
         reply, code = result("\n".join(lines),material=material)
         if kind in {"shipments", "receipts"}:
             # 仅投影已核验的状态，不向模型披露订单号、数量、证据原文。
+            reply["material_bound"] = bool(material)
             reply["policy_scope"] = dict(
                 matched=bool(data["total"]), truncated=data["total"] > len(rows),
                 states=sorted({STATES.get(row["state"], "证据不足") for row in rows}))

@@ -36,7 +36,7 @@
     ],
     "status": "PARTIAL",
     "passed": true,
-    "ms": 1328,
+    "ms": 1636,
     "tokens": {
       "calls": 2,
       "input": 906,
@@ -67,12 +67,12 @@
     "timings": [
       {
         "name": "planning",
-        "ms": 787,
+        "ms": 765,
         "ok": true
       },
       {
         "name": "reasoning",
-        "ms": 526,
+        "ms": 849,
         "ok": true
       }
     ]
@@ -85,7 +85,7 @@
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 546,
+    "ms": 529,
     "tokens": {
       "calls": 1,
       "input": 423,
@@ -108,7 +108,7 @@
     "timings": [
       {
         "name": "planning",
-        "ms": 541,
+        "ms": 518,
         "ok": true
       }
     ]
@@ -121,7 +121,7 @@
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 299,
+    "ms": 324,
     "tokens": {
       "calls": 1,
       "input": 431,
@@ -144,7 +144,7 @@
     "timings": [
       {
         "name": "planning",
-        "ms": 294,
+        "ms": 313,
         "ok": true
       }
     ]
@@ -166,20 +166,20 @@
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 1182,
+    "ms": 1020,
     "tokens": {
       "calls": 2,
-      "input": 1690,
+      "input": 1703,
       "output": 165,
       "missing": 0,
       "cacheCalls": 2,
       "cached": 1280,
-      "total": 1855
+      "total": 1868
     },
     "stages": {
       "intent": {
         "calls": 1,
-        "input": 1204,
+        "input": 1217,
         "output": 84,
         "missing": 0,
         "cacheCalls": 1,
@@ -197,12 +197,12 @@
     "timings": [
       {
         "name": "intent_dispatch",
-        "ms": 442,
+        "ms": 462,
         "ok": true
       },
       {
         "name": "planning",
-        "ms": 729,
+        "ms": 533,
         "ok": true
       }
     ]
@@ -225,21 +225,21 @@
     ],
     "status": "SUCCESS",
     "passed": true,
-    "ms": 991,
+    "ms": 1053,
     "tokens": {
       "calls": 2,
-      "input": 1738,
-      "output": 217,
+      "input": 1751,
+      "output": 288,
       "missing": 0,
       "cacheCalls": 2,
-      "cached": 1280,
-      "total": 1955
+      "cached": 1408,
+      "total": 2039
     },
     "stages": {
       "intent": {
         "calls": 1,
-        "input": 1211,
-        "output": 133,
+        "input": 1224,
+        "output": 204,
         "missing": 0,
         "cacheCalls": 1,
         "cached": 1024
@@ -250,18 +250,18 @@
         "output": 84,
         "missing": 0,
         "cacheCalls": 1,
-        "cached": 256
+        "cached": 384
       }
     },
     "timings": [
       {
         "name": "intent_dispatch",
-        "ms": 493,
+        "ms": 642,
         "ok": true
       },
       {
         "name": "planning",
-        "ms": 489,
+        "ms": 398,
         "ok": true
       }
     ]
@@ -302,7 +302,7 @@
     ],
     "status": "PARTIAL",
     "passed": true,
-    "ms": 465,
+    "ms": 345,
     "tokens": {
       "calls": 1,
       "input": 486,
@@ -325,7 +325,7 @@
     "timings": [
       {
         "name": "planning",
-        "ms": 456,
+        "ms": 331,
         "ok": true
       }
     ]

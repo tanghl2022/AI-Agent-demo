@@ -43,3 +43,8 @@ V66 的自动发现由 integrations/mcp/client.py 分页取回元数据，capabi
 ## V80 口语复合查询
 
 从 apps/warehouse/agent/ 下的 nodes/agent/intent_recognition.py 提取独立原文目标。capabilities/semantic.py 按本轮依赖生成可选目录，planning/planner.py 校验计划，planning/conditional.py 根据授权证据决定补查，state/reference.py 管理一次性补码。仅在请求范围内复用读取器。
+
+
+## V85 目标核验
+
+物料原文目标见 agent/state/goal.py，证据声明见 agent/capabilities/descriptor.py。本轮结果经 state/observation.py 投影，planning/coverage.py 核验，planning/replanning.py 只补一次未执行的绑定目标。路径相对 apps/warehouse，执行卡片复用原 SSE 完成事件。

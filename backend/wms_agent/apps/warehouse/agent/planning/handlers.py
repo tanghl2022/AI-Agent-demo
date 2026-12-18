@@ -45,7 +45,10 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
 
         async def lookup(code):
             async with gate:
-                return await reader(code)
+                value = await reader(code)
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError("缺少有效物料证据")
+                return value
 
         replies = await asyncio.gather(*(lookup(code) for code in codes), return_exceptions=True)
         valid = sum(isinstance(r, str) for r in replies)

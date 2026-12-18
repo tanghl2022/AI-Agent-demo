@@ -109,3 +109,9 @@ test.each(['停止补查 · 模型判断无需补查', '补查今日未完成入
   expect(items[0].description).toContain(label)
   expect(items[0].status).toBe('PARTIAL')
 })
+
+test('复合意图展示目标列表', () => {
+  const items: AgentExecutionItem[] = []
+  applyAgentEvent(items, envelope('intent_result',1,{intent:'COMPOUND_READ',goals:['物料库存','物料库位']}))
+  expect(items[0].description).toContain('目标：物料库存、物料库位')
+})

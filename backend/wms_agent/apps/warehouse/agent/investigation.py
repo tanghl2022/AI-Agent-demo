@@ -34,8 +34,9 @@ class Investigation:
 
     async def stock(self, code):
         result = await self.inventory.query_stock(code)
-        if result.material_code != code:
-            raise ValueError()
+        if result.material_code != code or any(type(q) is not int for q in (
+                result.total_qty, result.reserved_qty, result.frozen_qty, result.available_qty)):
+            raise ValueError("库存证据不完整")
         return (f"[WMS {code}] 总库存 {result.total_qty}，预占 {result.reserved_qty}，"
                 f"冻结 {result.frozen_qty}，可用 {result.available_qty}。")
 

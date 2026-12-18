@@ -50,3 +50,6 @@
 {"text":"今天哪些货没发走，哪些还没收进来？","intent":"COMPOUND_READ","targets":2,"critical":true}
 {"text":"今天哪些货没发走，哪些还没收进来，MAT001 还能用多少？","intent":"COMPOUND_READ","material":"MAT001","targets":3,"critical":true}
 {"text":"今天仓库运行怎么样，如果有今日缺货，再查未完成的出库订单","intent":"COMPOUND_READ","targets":2,"critical":true}
+{"text":"MAT001 我手头还有几件，去哪儿取？","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}
+{"text":"MAT001 在什么地方，可以用的有多少？","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}
+{"text":"MAT001 的数量和位置给我一下","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}

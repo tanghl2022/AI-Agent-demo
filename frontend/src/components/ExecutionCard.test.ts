@@ -8,3 +8,11 @@ it('显示证据状态并转义标签',async()=>{
   expect(html).toContain('证据不足')
   expect(html).toContain('&lt;b&gt;')
 })
+
+it('部分目标无证据时展示覆盖与补查',async()=>{
+  const html=await renderToString(h(ExecutionCard,{summary:{calls:1,tools:2,tokens:100,missing:0,steps:[],
+    goals:[{label:'库存',capability:'stock',covered:false,supplemental:true},
+           {label:'库位',capability:'locations',covered:true,supplemental:false}]}}))
+  expect(html).toContain('目标完成 1/2')
+  expect(html).toContain('补查')
+})

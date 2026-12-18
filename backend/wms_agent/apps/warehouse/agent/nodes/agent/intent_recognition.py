@@ -25,7 +25,7 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 - DAILY_OVERVIEW 今日当前仓概况或接班优先事项。SHIPMENT_OPEN 发货受阻或发不走，即便指定物料也选此项，只有明确提到库存矛盾或库存构成才转库存分析。RECEIPT_OPEN 收货卡住，HOLD_DETAILS 查占用单据。
 - KNOWLEDGE 制度手续和操作方法，含现金业务所需材料、证件等口语咨询。VCS_DEMO 仅问演练设备。
 优先识别完整目标：只查发货、收货进展才选单据意图。若还问机器、输送、自动化异常与作业的关联，必须选 COMPOUND_READ，即便故障只是假设。
-其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。以下两类专用组合优先，使用 diagnosis_cues，targets 必须留空。
+优先逐项提取独立目标，不能只回答最后一个问题。其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。以下两类专用组合优先，使用 diagnosis_cues，targets 必须留空。
 设备与作业的 COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。
 示例：“机械出问题了吗？货都发不走” → COMPOUND_READ，alarms，["货都发不走","机械出问题"]。
 单个 MAT 编码同时问数量和存储位置时选 COMPOUND_READ，填 material_code，diagnosis_goal=null。例：还剩几箱，在哪取 → diagnosis_cues=["还剩几箱","在哪取"]，不含编码，targets=[]。
@@ -61,6 +61,11 @@ def rule_intent(text: str) -> IntentResult | None:
         if targets:
             return IntentResult(intent="COMPOUND_READ", confidence=1, targets=targets)
         return None
+    from ...state.goal import material_objectives, MATERIAL
+    goals = material_objectives(text)
+    if goals and not text.startswith(("/", "知识库", "查知识库")):
+        return IntentResult(intent="COMPOUND_READ", material_code=MATERIAL.search(text)[0],
+                            diagnosis_cues=[g.cue for g in goals], confidence=1)
     if compound(text):
         return IntentResult(intent="COMPOUND_READ", confidence=1)
     if requires_interpretation(text):
@@ -180,6 +185,12 @@ def create_intent_recognition_node(
             with stage("intent"):
                 result = await measured("intent_dispatch", structured_model.ainvoke(messages))
 
+        from ...capabilities.semantic import grounded_targets
+        from ...state.agent_intent import IntentType
+        # 目标优先，即使模型给出单项路由，也不能静默舍弃有原文依据的第二项。
+        if (result.intent in {IntentType.QUERY_STOCK, IntentType.QUERY_LOCATION}
+                and grounded_targets(user_message, result.targets, result.confidence)):
+            result = result.model_copy(update={"intent": IntentType.COMPOUND_READ})
         if result.intent.value == "COMPOUND_READ" and result.targets:
             from ...order_inquiry import MATERIAL
             codes = set(MATERIAL.findall(user_message))
@@ -187,6 +198,13 @@ def create_intent_recognition_node(
 
         # ========================================
         # 2. 意图识别完成
+        from ...planning.routing import grounded_goal, material_pair
+        from ...planning.contracts import LABELS
+        from ...state.goal import material_objectives
+        pair = result.intent == IntentType.COMPOUND_READ and material_pair(user_message, result)
+        keys = [g.key for g in material_objectives(user_message)] if pair else []
+        if pair and not keys:
+            keys = ["stock", "locations"]
         focus = []
         if result.intent.value == "QUERY_STOCK":
             focus = list(dict.fromkeys(item.value for item in result.query_focus))
@@ -198,6 +216,7 @@ def create_intent_recognition_node(
                 node="intent_recognition",
                 status="SUCCESS",
                 data={
+                    "goals": [LABELS[k] for k in keys],
                     "queryFocus": focus,
                     "source": "rule" if direct else "model",
                     "intent":
@@ -217,15 +236,13 @@ def create_intent_recognition_node(
                 }
             )
 
-        from ...capabilities.semantic import grounded_targets
-        from ...planning.routing import grounded_goal, material_pair
         goal = grounded_goal(user_message, result) if result.intent.value == "COMPOUND_READ" else None
         return {
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
             "turn_targets": grounded_targets(user_message, result.targets, result.confidence)
                             if result.intent.value == "COMPOUND_READ" and not result.diagnosis_goal else [],
-            "turn_material_pair": result.intent.value == "COMPOUND_READ" and material_pair(user_message, result),
+            "turn_material_pair": pair,
             "turn_intent":
                 result.intent.value,
 

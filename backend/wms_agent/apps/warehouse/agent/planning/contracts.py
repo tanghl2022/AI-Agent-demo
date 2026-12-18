@@ -48,6 +48,9 @@ class Work(TypedDict, total=False):
     trigger: str
     deferred: list[str]
     unfinished: list[str]
+    expected: list[str]
+    supplemental: list[str]
+    objectives: tuple
     material_pair: bool
     semantic_goal: str | None
     tasks: list[str]

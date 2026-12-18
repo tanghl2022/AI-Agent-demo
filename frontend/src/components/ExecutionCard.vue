@@ -8,7 +8,15 @@ const labels: Record<string,string> = {
 </script>
 <template>
   <details class="summary">
-    <summary>查看核查过程（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）</summary>
+    <summary>查看核查过程（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
+      <span v-if="summary.goals?.length">目标完成 {{summary.goals.filter(g=>g.covered).length}}/{{summary.goals.length}}</span>
+    </summary>
+    <template v-if="summary.goals?.length">
+      <div v-for="goal in summary.goals" :key="goal.capability">
+        <span>{{goal.label}} · {{goal.capability}}{{goal.supplemental ? '（补查）' : ''}}</span>
+        <strong :class="{warning:!goal.covered}">{{goal.covered ? '已核验' : '证据不足'}}</strong>
+      </div>
+    </template>
     <div v-for="(step,i) in summary.steps" :key="i">
       <span>{{step.label}}</span>
       <strong :class="{warning:step.status!=='SUCCESS'}">{{labels[step.status] || '未确认'}}</strong>

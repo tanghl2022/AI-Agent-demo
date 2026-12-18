@@ -33,10 +33,11 @@ def execution_summary():
     if row is None:
         return {}
     steps = row.pop("_steps", [])
+    goals = row.pop("_goals", [])
     card = {"card": {"version":1, "type":"execution"}} if steps else {}
     return {**card, "execution": dict(calls=row["calls"], tools=sum(bool(t.get("server")) for t in row["tools"]),
                               tokens=row["input"] + row["output"], missing=row["missing"],
-                              steps=steps)}
+                              steps=steps, **({"goals": goals} if goals else {}))}
 
 
 def trace_id():

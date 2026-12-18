@@ -22,7 +22,7 @@
           "SUMMARY"
         ]
       ],
-      "ms": 2
+      "ms": 26
     },
     {
       "case": 2,
@@ -62,7 +62,7 @@
           "FROZEN_QTY"
         ]
       ],
-      "ms": 1
+      "ms": 7
     },
     {
       "case": 4,
@@ -324,7 +324,7 @@
         "MAT001",
         null
       ],
-      "ms": 0
+      "ms": 3
     },
     {
       "case": 27,
@@ -375,7 +375,7 @@
         null,
         null
       ],
-      "ms": 0
+      "ms": 1
     },
     {
       "case": 30,
@@ -564,7 +564,7 @@
         null,
         null
       ],
-      "ms": 0
+      "ms": 3
     },
     {
       "case": 45,
@@ -621,7 +621,7 @@
         null,
         null
       ],
-      "ms": 0
+      "ms": 1
     },
     {
       "case": 48,
@@ -642,9 +642,22 @@
     },
     {
       "case": 49,
-      "source": "model",
+      "source": "rule",
       "critical": true,
-      "status": "skipped"
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "ms": 0
     },
     {
       "case": 50,
@@ -675,11 +688,68 @@
         null,
         2
       ],
-      "ms": 2
+      "ms": 6
+    },
+    {
+      "case": 53,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "ms": 0
+    },
+    {
+      "case": 54,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "ms": 0
+    },
+    {
+      "case": 55,
+      "source": "rule",
+      "critical": true,
+      "status": "pass",
+      "expected": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "actual": [
+        "COMPOUND_READ",
+        "MAT001",
+        null,
+        true
+      ],
+      "ms": 0
     }
   ],
   "rule_counts": {
-    "pass": 30,
+    "pass": 34,
     "fail": 0,
     "error": 0,
     "skipped": 0
@@ -688,13 +758,13 @@
     "pass": 0,
     "fail": 0,
     "error": 0,
-    "skipped": 22
+    "skipped": 21
   },
   "critical_counts": {
-    "pass": 9,
+    "pass": 13,
     "fail": 0,
     "error": 0,
-    "skipped": 6
+    "skipped": 5
   },
   "answers": [
     {

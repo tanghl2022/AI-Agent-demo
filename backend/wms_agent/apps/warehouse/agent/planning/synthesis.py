@@ -57,6 +57,8 @@ async def compose(state: Work):
             owner = specialist_for(key)
             title = "补查" + FOLLOW_UP_READS[key].label if key in FOLLOW_UP_READS else labels[key]
             return f"{owner} · {title}" if owner else title
+        from .coverage import coverage
+        meter["_goals"] = coverage(state)
         meter["_steps"] = [dict(label=label(key), status=r["status"]) for key,r in results.items()]
         if diagnosis and state.get("stop_reason"):
             meter["_steps"].append(dict(label="停止补查 · " + state["stop_reason"], status="SUCCESS"))

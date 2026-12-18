@@ -67,6 +67,10 @@ async def plan(state: Work, runtime: Runtime):
         # 仍经过 candidates 的范围、写入、身份约束；证据不完整就澄清。
         if notes or not access.investigation or any(k not in {"stock","locations"} for k in choices):
             return dict(tasks=[], analysis=False, fallback=False, notices=notes or ["请明确物料数量与存放位置。"])
+        if state.get("objectives"):
+            keys = [goal.key for goal in state["objectives"]]
+            return dict(tasks=keys, labels={k: LABELS[k] for k in keys}, analysis=False,
+                        fallback=False, notices=[])
         choices, required = ["stock","locations"], []
     extensions = {}
     if choices and not semantic_goal and not pair:
@@ -85,7 +89,7 @@ async def plan(state: Work, runtime: Runtime):
         "不生成参数、指令或用户未要求的查询。", text)
     fallback = proposal is None or not set(proposal.tasks).issubset(choices)
     tasks = list(dict.fromkeys(([] if fallback else proposal.tasks) + required))
-    if pair and set(tasks) != set(choices):
+    if pair and not tasks:
         return dict(tasks=[], analysis=False, fallback=fallback, notices=["请确认是否同时查询该物料的库存与库位。"])
     if extensions and not extensions.keys() <= set(tasks):
         notes.append("计划未覆盖全部扩展查询，请单独查询遗漏的记录。")
@@ -98,4 +102,5 @@ async def plan(state: Work, runtime: Runtime):
     if len(tasks) > PLANNING.max_tasks:
         return dict(tasks=[],analysis=False,fallback=False,notices=[f"任务超过 {PLANNING.max_tasks} 项，请分两次查询。"])
     analysis = bool(IMPACT.search(text) or (not fallback and proposal.analysis))
-    return dict(tasks=tasks, labels=catalog, analysis=analysis, fallback=fallback, notices=notes)
+    return dict(tasks=tasks, labels=catalog, analysis=analysis, fallback=fallback, notices=notes,
+                expected=choices if pair else tasks)

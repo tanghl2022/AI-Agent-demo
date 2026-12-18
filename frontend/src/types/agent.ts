@@ -195,6 +195,7 @@ export interface IntentStartEventData {
  * intent_result 的 data。
  */
 export interface IntentResultEventData {
+  goals?: string[]
   queryFocus?: string[]
   source?: string
 
@@ -526,6 +527,7 @@ export interface DoneEventData {
     tools: number
     tokens: number
     missing: number
+    goals?: {label:string; capability:string; covered:boolean; supplemental:boolean}[]
     steps: {label: string; status: string}[]
   }
   health?: import('../utils/diagnosis').Report

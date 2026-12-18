@@ -91,7 +91,8 @@ class AgentService:
         from .planning import compound
         from .planning.routing import requires_interpretation
         from .planning.conditional import conditional
-        if (conditional(message) or compound(message) or device_question(message) or requires_interpretation(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：", "知识库问答")):
+        from .state.goal import material_objectives
+        if (material_objectives(message) or conditional(message) or compound(message) or device_question(message) or requires_interpretation(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：", "知识库问答")):
             self.health_focus.forget(focus_key)
             return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
         question = knowledge_question(message) if self.rag else None

@@ -177,8 +177,11 @@ def create_intent_recognition_node(
         direct = rule_intent(user_message)
         result = direct
         if result is None:
+            from ...planning.contracts import LABELS
             messages = [
-                ("system", INTENT_RECOGNITION_SYSTEM_PROMPT),
+                ("system", INTENT_RECOGNITION_SYSTEM_PROMPT +
+                 f"\n填 targets 时，按目标原顺序在 capabilities 逐项填入唯一能力键 {LABELS}。"
+                 "未发走、未收完等未完成单据同时将对应键填入 unfinished。没有 targets 时两项均为空。"),
                 *([("system", runtime_context)] if pending_intent else []),
                 ("human", user_message),
             ]
@@ -240,6 +243,8 @@ def create_intent_recognition_node(
         return {
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
+            "turn_draft": dict(tasks=result.capabilities, unfinished=result.unfinished, analysis=False)
+                          if result.targets and result.capabilities else {},
             "turn_targets": grounded_targets(user_message, result.targets, result.confidence)
                             if result.intent.value == "COMPOUND_READ" and not result.diagnosis_goal else [],
             "turn_material_pair": pair,

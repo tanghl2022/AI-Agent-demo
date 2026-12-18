@@ -27,8 +27,8 @@ def matches(text):
     return bool((today and warehouse and overview) or priority)
 
 
-async def overview(reader, warehouse, permissions, *, signals=None, facts=None):
-    today = date.today().isoformat()
+def overview_checks(today, permissions):
+    """概览的唯一查询清单。只按当前用户授权纳入调拨项。"""
     day = {"from":today, "to":today}
     checks = [
         ("今日入库","receipts",day),
@@ -41,6 +41,21 @@ async def overview(reader, warehouse, permissions, *, signals=None, facts=None):
     ]
     if set(permissions).intersection({"transfer:request","transfer:approve"}):
         checks.append(("待执行调拨","transferlog",{"state":"OUTSTANDING"}))
+
+    return checks
+
+
+async def overview(reader, warehouse, permissions, *, signals=None, facts=None):
+    today = date.today().isoformat()
+    checks = overview_checks(today, permissions)
+    batch = getattr(reader, "__dict__", {}).get("overview_batch")
+    if batch:
+        items = await batch(checks)
+        lookup = {(kind,tuple(sorted(filters.items()))):item
+                  for (_,kind,filters),item in zip(checks,items,strict=True)}
+
+        async def reader(kind, filters):
+            return lookup[(kind,tuple(sorted(filters.items())))]
 
     async def check(label, kind, filters):
         reply = await specialist(label,reader(kind,dict(filters)))

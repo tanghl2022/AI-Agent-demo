@@ -48,3 +48,8 @@ V66 的自动发现由 integrations/mcp/client.py 分页取回元数据，capabi
 ## V85 目标核验
 
 物料原文目标见 agent/state/goal.py，证据声明见 agent/capabilities/descriptor.py。本轮结果经 state/observation.py 投影，planning/coverage.py 核验，planning/replanning.py 只补一次未执行的绑定目标。路径相对 apps/warehouse，执行卡片复用原 SSE 完成事件。
+
+
+## V90 执行计划和概览
+
+复合请求经 planning/contracts.py 的 ExecutionPlan 校验。分类已有目标草案时 capabilities/semantic.py 在当前目录内验证，缺少草案时保留旧规划器。daily.py 维护概览检查项，planning/collection.py 按参数复用本轮结果，integrations/mcp/advice.py 注入批量读取，wms_mcp/tools/overview.py 通过原有 Java 单据接口转发。

@@ -16,3 +16,10 @@ it('部分目标无证据时展示覆盖与补查',async()=>{
   expect(html).toContain('目标完成 1/2')
   expect(html).toContain('补查')
 })
+
+it('显示 MCP 实际调用耗时与部分失败',async()=>{
+  const html=await renderToString(h(ExecutionCard,{summary:{calls:1,tools:1,tokens:100,missing:0,steps:[],
+    mcp:[{name:'wms_overview',ms:128,ok:false}]}}))
+  expect(html).toContain('wms_overview')
+  expect(html).toContain('未完整返回 · 128 ms')
+})

@@ -41,6 +41,7 @@ class AgentState(TypedDict, total=False):
     turn_intent: str | None
 
     turn_confidence: float | None
+    turn_draft: dict
     turn_targets: list[str]
     turn_material_pair: bool
     turn_diagnosis_goal: str | None

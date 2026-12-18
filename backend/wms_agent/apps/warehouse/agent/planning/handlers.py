@@ -28,9 +28,17 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         scope = text
         if key in {"receipts", "shipments"}:
             # 物料可能只修饰最后一个目标，禁止把后置编码套用到前面的全仓单据。
-            if scopes and key in scopes:
-                scope = text[:text.index(scopes[key]) + len(scopes[key])]
-            arg += " 未完成" if key in unfinished else order_filter(scopes.get(key,text) if scopes else text, key)
+            label = "入库" if key == "receipts" else "出库"
+            clauses = re.split(r"[，,。；;？?]|顺便|同时|另外", text)
+            alias = "收货" if key == "receipts" else "发货"
+            target = (scopes or {}).get(key, label if label in text else alias)
+            scope = next((part for part in clauses if target in part), target)
+            if "该物料" in scope or "它的" in scope:
+                scope = text
+            status = order_filter(scope, key)
+            if key in unfinished and status and status.strip() != "未完成":
+                return dict(status="CLARIFICATION_REQUIRED", answer="订单状态条件有冲突，请确认要查询的状态。")
+            arg += " 未完成" if key in unfinished else status
         material = MATERIAL.search(scope)
         if material:
             arg += " " + material[0]

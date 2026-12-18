@@ -21,7 +21,20 @@ def advice_reader(settings: McpSettings):
 
 def document_reader(settings):
     invoke = _reader(settings, "wms_documents")
-    return lambda kind, filters: invoke({"kind": kind, "filters": filters})
+    grouped = _reader(settings, "wms_overview")
+
+    async def read(kind, filters):
+        return await invoke({"kind": kind, "filters": filters})
+
+    async def batch(checks):
+        reply = await grouped({"views":[dict(kind=k, filters=f) for _, k, f in checks]})
+        items = reply.get("items")
+        if not isinstance(items, list) or len(items) != len(checks):
+            return [{"success":False} for _ in checks]
+        return items
+
+    read.overview_batch = batch
+    return read
 
 
 def records_reader(settings, name=RECORDS):

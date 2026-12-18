@@ -527,6 +527,7 @@ export interface DoneEventData {
     tools: number
     tokens: number
     missing: number
+    mcp?: {name:string; ms:number; ok:boolean}[]
     goals?: {label:string; capability:string; covered:boolean; supplemental:boolean}[]
     steps: {label: string; status: string}[]
   }

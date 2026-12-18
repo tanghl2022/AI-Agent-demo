@@ -41,6 +41,15 @@ async def infer(reader, schema, prompt, question):
 
 
 async def plan(state: Work, runtime: Runtime):
+    """在任何读取发生之前统一检查快捷和语义计划。"""
+    from .contracts import ExecutionPlan
+    try:
+        return ExecutionPlan.model_validate(await propose(state, runtime)).validated()
+    except ValueError:
+        return dict(tasks=[], analysis=False, fallback=False, notices=["计划与可用能力不符，请明确查询范围。"])
+
+
+async def propose(state: Work, runtime: Runtime):
     text, access = state["text"], runtime.context
     semantic_goal = state.get("semantic_goal")
     choices, required, notes = candidates(text, access, semantic_goal)
@@ -50,7 +59,7 @@ async def plan(state: Work, runtime: Runtime):
         return dict(tasks=[], analysis=False, fallback=False, notices=["请先说明查询条件。"])
     if targets:
         from ..capabilities.semantic import select_targets
-        selected = None if notes else await select_targets(text, targets, access, principal.get())
+        selected = None if notes else await select_targets(text, targets, access, principal.get(), state.get("draft"))
         if not selected or not set(required).issubset(selected[0].tasks):
             return dict(tasks=[], analysis=False, fallback=False,
                         notices=notes or ["未能逐项确认查询目标，请分别说明需要的单据、物料或设备。"])

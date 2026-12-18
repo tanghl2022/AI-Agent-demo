@@ -11,6 +11,10 @@ const labels: Record<string,string> = {
     <summary>查看核查过程（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
       <span v-if="summary.goals?.length">目标完成 {{summary.goals.filter(g=>g.covered).length}}/{{summary.goals.length}}</span>
     </summary>
+    <div v-for="(call,index) in summary.mcp" :key="index">
+      <span>MCP · {{call.name}}</span>
+      <strong :class="{warning:!call.ok}">{{call.ok ? '完成' : '未完整返回'}} · {{call.ms}} ms</strong>
+    </div>
     <template v-if="summary.goals?.length">
       <div v-for="goal in summary.goals" :key="goal.capability">
         <span>{{goal.label}} · {{goal.capability}}{{goal.supplemental ? '（补查）' : ''}}</span>

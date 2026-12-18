@@ -44,6 +44,8 @@ class IntentResult(BaseModel):
     intent: IntentType
     diagnosis_goal: DeviceGoal | None = None
 
+    capabilities: list[str] = Field(default_factory=list, max_length=PLANNING.max_tasks)
+    unfinished: list[str] = Field(default_factory=list, max_length=PLANNING.max_tasks)
     targets: list[str] = Field(default_factory=list, max_length=PLANNING.max_tasks)
     diagnosis_cues: list[str] = Field(default_factory=list, max_length=CUE_COUNT)
 

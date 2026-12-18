@@ -61,7 +61,7 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
             goal = state.get("turn_diagnosis_goal")
             if not goal:
                 return clarify("未能确认全部查询目标，请分别说明要查的单据、物料或设备。")
-        result = await workflow.ainvoke({"text": text, "semantic_goal": goal, "material_pair": pair, "targets": targets, "objectives": objectives}, context=access)
+        result = await workflow.ainvoke({"text": text, "semantic_goal": goal, "material_pair": pair, "targets": targets, "objectives": objectives, "draft": state.get("turn_draft", {})}, context=access)
         return dict(**reset, status=result["status"], answer=result["answer"])
     if intent == "VCS_DEMO":
         if not device_question(text):

@@ -34,10 +34,13 @@ def execution_summary():
         return {}
     steps = row.pop("_steps", [])
     goals = row.pop("_goals", [])
+    # 只公开当前请求的调用名称、耗时和状态，不返回请求参数和凭证。
+    calls = [dict(name=t["name"], ms=t["ms"], ok=t["ok"]) for t in row["tools"]
+             if t.get("server") and all(k in t for k in ("name","ms","ok"))]
     card = {"card": {"version":1, "type":"execution"}} if steps else {}
     return {**card, "execution": dict(calls=row["calls"], tools=sum(bool(t.get("server")) for t in row["tools"]),
                               tokens=row["input"] + row["output"], missing=row["missing"],
-                              steps=steps, **({"goals": goals} if goals else {}))}
+                              steps=steps, **({"mcp": calls} if calls else {}), **({"goals": goals} if goals else {}))}
 
 
 def trace_id():

@@ -41,7 +41,32 @@ class Review(BaseModel):
         min_length=1, max_length=3)
 
 
+class ExecutionPlan(BaseModel):
+    """复合图唯一执行入口。只接受本轮目录内的任务，条件任务必须与首轮隔离。"""
+    model_config = ConfigDict(extra="forbid", strict=True)
+    tasks: list[str] = Field(max_length=PLANNING.max_tasks)
+    labels: dict[str, str] = Field(default_factory=lambda: dict(LABELS))
+    scopes: dict[str, str] = Field(default_factory=dict)
+    unfinished: list[str] = Field(default_factory=list)
+    expected: list[str] | None = None
+    deferred: list[str] = Field(default_factory=list)
+    trigger: str | None = None
+    analysis: bool
+    fallback: bool
+    notices: list[str]
+
+    def validated(self):
+        keys = self.tasks + self.deferred
+        if (len(keys) > PLANNING.max_tasks or len(keys) != len(set(keys))
+                or not set(keys + (self.expected or [])) <= self.labels.keys()
+                or not set(self.unfinished) <= (set(keys) & {"shipments", "receipts"})
+                or not self.scopes.keys() <= set(keys)):
+            raise ValueError("执行计划超出绑定范围")
+        return self.model_dump(exclude_none=True)
+
+
 class Work(TypedDict, total=False):
+    draft: dict
     text: str
     targets: list[str]
     scopes: dict[str, str]

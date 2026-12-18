@@ -80,6 +80,9 @@ def compound(text):
 
 def order_filter(text, key):
     """Only share a modifier if it precedes a coordinated list of orders."""
+    text = re.sub(r"(?:还)?没(?:有)?完成|尚未完成|未发完|未收完", "未完成", text)
+    text = re.sub("入库单|收货单", "入库订单", text)
+    text = re.sub("出库单|发货单", "出库订单", text)
     label = "入库订单" if key == "receipts" else "出库订单"
     each = re.split(r"[，,。；;？?]|顺便|同时|另外", text)
     fragment = next((part for part in each if label in part), "")

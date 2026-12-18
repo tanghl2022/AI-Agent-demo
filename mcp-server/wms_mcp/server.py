@@ -15,6 +15,8 @@ _TLS_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 def create_server(settings: ServerSettings | None = None, *, http_client_factory=None) -> FastMCP:
     settings = settings or ServerSettings()
+    if settings.batch_parallel <= 0:
+        raise ValueError("概览并发数必须为正")
     if settings.timeout <= 0:
         raise ValueError("WMS_SERVICE_TIMEOUT 必须大于零")
 
@@ -37,6 +39,8 @@ def create_server(settings: ServerSettings | None = None, *, http_client_factory
         from wms_mcp.tools.advice import register_advice
         from wms_mcp.tools.records import register_records
         register_advice(server, settings.access_token)
+        from wms_mcp.tools.overview import register_overview
+        register_overview(server, settings)
         register_records(server, settings.access_token)
     return server
 

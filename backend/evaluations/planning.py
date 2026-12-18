@@ -50,7 +50,7 @@ async def run():
             ("今天仓库整体运行情况怎么样？顺便帮我判断一下设备故障有没有影响出库效率。",2,None),
             ("查询 MAT001 库存，顺便看看 ST01 的状态",1,{"stock","device"}),
             ("查 MAT001 库存流水，同时查库位",1,{RECORDS,"locations"}),
-            *((text, 1 if goals == {"warehouse"} else 2, goals) for text, goals in semantic.items()),
+            *((text, 1, goals) for text, goals in semantic.items()),
         ]:
             reads.clear()
             row = dict(input=0,output=0,calls=0,missing=0,tools=[])
@@ -61,6 +61,7 @@ async def run():
                 if text in semantic:
                     intent = await classify(dict(user_message=text))
                     state["targets"] = intent["turn_targets"]
+                    state["draft"] = intent["turn_draft"]
                 result = await workflow.ainvoke(state,context=access)
                 ok = (not result["fallback"] and row["calls"]==expected and not row["missing"]
                       and (("仓库运行概览" in result["answer"] and "无法判断" in result["answer"]

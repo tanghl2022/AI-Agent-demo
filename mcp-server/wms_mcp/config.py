@@ -13,11 +13,13 @@ class ServerSettings:
     host: str = "127.0.0.1"
     port: int = 8001
     access_token: str = field(default="", repr=False)
+    batch_parallel: int = 4
 
 
 def load_settings() -> ServerSettings:
     load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     return ServerSettings(
+        batch_parallel=int(os.getenv("MCP_OVERVIEW_PARALLEL", "4")),
         wms_url=os.getenv("WMS_SERVICE_BASE_URL", "http://127.0.0.1:8080"),
         timeout=float(os.getenv("WMS_SERVICE_TIMEOUT", "10")),
         wms_token=os.getenv("WMS_SERVICE_TOKEN", ""),

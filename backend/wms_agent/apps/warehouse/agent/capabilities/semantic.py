@@ -46,7 +46,7 @@ def available(text, access, who):
     return catalog
 
 
-async def select_targets(text, targets, access, who):
+async def select_targets(text, targets, access, who, draft=None):
     """一次结构化调用按目标顺序选键，未覆盖、越界和重复能力均退回澄清。"""
     from ..planning.contracts import plan_contract
     from ..planning.planner import infer
@@ -57,7 +57,8 @@ async def select_targets(text, targets, access, who):
     from typing import Literal
     schema = create_model("GoalPlan", __base__=plan_contract(catalog),
                           unfinished=(list[Literal["receipts", "shipments"]], []))
-    proposal = await infer(access.planner, schema,
+    # 已有分类草案只做本地核验。旧模型或独立规划入口未提供时才需要模型选键。
+    proposal = schema.model_validate(draft) if draft else await infer(access.planner, schema,
         f"只读能力目录 {catalog}。按给定目标顺序逐项选择一个最匹配的键，tasks 不可重复。"
         "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
         str(targets))

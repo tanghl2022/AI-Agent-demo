@@ -97,6 +97,12 @@ async def analyze(text, reader, warehouse, previous=""):
         if reply.get("success") is not True or data["warehouse"]!=warehouse:
             raise ValueError()
         rows=data["rows"]
+        if kind in {"shipments", "receipts"}:
+            expected = filters.get("state")
+            if expected == "UNFINISHED" and any(row.get("state") not in {"OPEN","SHORT","UNKNOWN"} for row in rows):
+                raise ValueError("订单状态与查询条件不符")
+            if expected in {"DONE","SHORT"} and any(row.get("state") != expected for row in rows):
+                raise ValueError("返回了范围外的订单")
         if material and any(r["material"]!=material for r in rows):
             raise ValueError()
         if kind=="batches" and len({(r["material"],r["lot"]) for r in rows})>1:

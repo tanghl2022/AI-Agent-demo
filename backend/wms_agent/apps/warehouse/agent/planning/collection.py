@@ -17,12 +17,27 @@ async def collect(state: Work, runtime: Runtime):
     gate = asyncio.Semaphore(PLANNING.max_parallel)
     pending = {}
 
+    # 首个概览子项启动批量读取，同一请求内完全相同的明细查询共享其结果。
+    batch = getattr(access.documents, "__dict__", {}).get("overview_batch")
+    grouped = None
+    if batch and "warehouse" in tasks:
+        from datetime import date
+        from ..daily import overview_checks
+        checks = overview_checks(date.today().isoformat(), who.get("permissions", ()))
+        positions = {(k,tuple(sorted(f.items()))):i for i,(_,k,f) in enumerate(checks)}
+
     async def fetch(kind, filters):
         async with gate:
             return await access.documents(kind, filters)
 
     async def documents(kind, filters):
         key = (kind, tuple(sorted(filters.items())))
+        nonlocal grouped
+        if batch and "warehouse" in tasks and key in positions:
+            if grouped is None:
+                grouped = asyncio.create_task(batch(checks))
+                pending["overview"] = grouped
+            return (await asyncio.shield(grouped))[positions[key]]
         if key not in pending:
             pending[key] = asyncio.create_task(fetch(kind,filters))
         return await asyncio.shield(pending[key])

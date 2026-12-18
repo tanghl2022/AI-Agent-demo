@@ -22,12 +22,18 @@ async def reconsider_evidence(state: Work, runtime: Runtime):
     return {"review_progress": False, **await review_once(state, runtime)}
 
 
+def review_context(observed, shortlist):
+    """仅投影完整观察，保留原状态名称与能力键；本地调查标志不进入提示词。"""
+    import json
+    facts = {key: item.states or item.status for key, item in observed.items() if item.triggers}
+    return json.dumps({"已核验": facts, "可选": shortlist}, ensure_ascii=False, separators=(",", ":"))
+
+
 async def review_once(state: Work, runtime: Runtime):
     """在已绑定范围内根据新观察选读，绝不从模型生成物料或单号。"""
     from ..capabilities.descriptor import DIRECTORY
     from ..capabilities.semantic import available
     from ..capabilities.search import search
-    from ..capabilities.catalog import describe
     from ..state.observation import observations
     import re
     from ..order_inquiry import MATERIAL
@@ -46,10 +52,9 @@ async def review_once(state: Work, runtime: Runtime):
     if EXCLUSION.search(state["text"]) or re.search("不要|不用|不需要|无需|只查|只要|仅查|排除", state["text"]):
         return {"runtime_stop":"按用户限定范围停止"}
     observed = observations(state["results"])
-    facts = {key: obs.summary() for key, obs in observed.items() if obs.triggers}
-    if not facts or len(set(MATERIAL.findall(state["text"]))) != 1:
-        return {"runtime_stop":"无可安全绑定的新证据"}
     states = set().union(*(item.triggers for item in observed.values()))
+    if not states or len(set(MATERIAL.findall(state["text"]))) != 1:
+        return {"runtime_stop":"无可安全绑定的新证据"}
     catalog = available(state["text"], runtime.context, principal.get())
     options = {k: label for k,label in catalog.items() if k not in state["results"] and k in DIRECTORY
                and states.intersection(DIRECTORY[k].investigates)}
@@ -58,7 +63,7 @@ async def review_once(state: Work, runtime: Runtime):
     shortlist = search(state["text"],options,record=False)
     proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
         "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
-        f"状态 {facts}，可选 {describe(shortlist)}")
+        review_context(observed, shortlist))
     if not proposal or "stop" in proposal.tasks:
         return {"runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
     keys = list(dict.fromkeys(proposal.tasks))

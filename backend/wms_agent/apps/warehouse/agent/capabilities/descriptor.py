@@ -26,7 +26,7 @@ KNOWLEDGE = "knowledge"
 DIRECTORY = {
     "warehouse": Descriptor("今日仓库概览", "本仓今日运行、收发量、异常和积压概况", "documents",
         search_phrases=("仓里忙不忙", "仓库忙不忙", "仓里怎么样")),
-    "stock": Descriptor("物料库存", "库存数量、可用量、剩多少件", "investigation","material",(Evidence.STOCK,),("SHORT",),
+    "stock": Descriptor("物料库存", "库存数量、可用量、剩多少件", "investigation","material",(Evidence.STOCK,),("SHORT","HELD"),
         search_phrases=("多少能用", "还能用多少", "能动用多少")),
     "locations": Descriptor("物料库位", "存放位置、在哪取货", "investigation","material",(Evidence.POSITION,),
         search_phrases=("哪个货架", "放在哪儿", "存在哪儿", "去哪取")),
@@ -34,7 +34,7 @@ DIRECTORY = {
         search_phrases=("没收完", "未收完", "没收齐", "没入完")),
     "shipments": Descriptor("今日出库订单", "发货、缺货、客户催货和未发走明细", "documents",
         search_phrases=("没发走", "没发完", "没出完", "发不出去")),
-    "holds": Descriptor("物料预占明细", "占用、锁单、超期预占", "documents","material",investigates=("SHORT",),
+    "holds": Descriptor("物料预占明细", "占用、锁单、超期预占", "documents","material",investigates=("SHORT","HELD"),
         search_phrases=("谁占着", "哪些单占", "被谁占", "哪张单占", "哪个订单占", "占了哪些货")),
     "devices": Descriptor("演练设备概览", "演练设备在线与运行状态", "devices",
         search_phrases=("都在线", "机器概况", "设备都正常")),

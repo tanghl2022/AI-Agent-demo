@@ -45,6 +45,9 @@ async def plan(state: Work, runtime: Runtime):
     try:
         deadline = monotonic()+PLANNING.runtime_seconds
         plan_data = ExecutionPlan.model_validate(await propose(state, runtime)).validated()
+        from .routing import excluded_material
+        if excluded_material(state["text"]).intersection(plan_data["tasks"] + plan_data["deferred"]):
+            raise ValueError("计划包含明确排除的目标")
         return dict(plan_data,deadline=deadline)
     except ValueError:
         return dict(tasks=[], analysis=False, fallback=False, notices=["计划与可用能力不符，请明确查询范围。"])

@@ -90,7 +90,7 @@ async def compose(state: Work):
         notes.append(f"**影响判断**　无法判断设备故障是否影响实际{target}。演练状态不能证明现场故障，"
                      "还缺少真实故障起止时间、订单与设备任务的关联记录，以及同期作业耗时基线。")
     if state.get("runtime_rounds"):
-        lines.append("**调查结论**　订单记录显示缺货。仅凭当前物料的查询结果，不能确认具体订单缺货的原因。")
+        lines.append("**调查结论**　仅凭当前物料的查询结果，不能确认具体订单受影响的原因。")
     lines.extend(notes)
     if state["review"]:
         lines.append("**建议核查顺序**\n"+"\n".join(f"{i}. {CHECKS[k]}" for i,k in enumerate(state["review"],1)))

@@ -29,7 +29,7 @@ async def review_once(state: Work, runtime: Runtime):
     from ..capabilities.search import search
     from ..capabilities.catalog import describe
     from ..state.observation import observations
-    from ..documents import STATES
+    import re
     from ..order_inquiry import MATERIAL
     from .contracts import plan_contract
     from .planner import infer
@@ -42,23 +42,19 @@ async def review_once(state: Work, runtime: Runtime):
     if (rounds >= PLANNING.max_replans or len(state["tasks"]) >= PLANNING.max_tasks
             or remaining(state) < PLANNING.inference_seconds or not within_budget()):
         return {"runtime_stop":"复核预算不足"}
-    facts = {}
+    from .routing import EXCLUSION
+    if EXCLUSION.search(state["text"]) or re.search("不要|不用|不需要|无需|只查|只要|仅查|排除", state["text"]):
+        return {"runtime_stop":"按用户限定范围停止"}
     observed = observations(state["results"])
-    for key, obs in observed.items():
-        if obs.matched and obs.material_bound and obs.states:
-            facts[key] = obs.summary()
+    facts = {key: obs.summary() for key, obs in observed.items() if obs.triggers}
     if not facts or len(set(MATERIAL.findall(state["text"]))) != 1:
         return {"runtime_stop":"无可安全绑定的新证据"}
-    states = {name for data in facts.values() for name in data["states"]}
+    states = set().union(*(item.triggers for item in observed.values()))
     catalog = available(state["text"], runtime.context, principal.get())
     options = {k: label for k,label in catalog.items() if k not in state["results"] and k in DIRECTORY
-               and any(STATES[s] in states for s in DIRECTORY[k].investigates)}
+               and states.intersection(DIRECTORY[k].investigates)}
     if not options:
         return {"runtime_stop":"无未核查的相关能力"}
-    for key in state.get("supplemental", ()):
-        item = observed.get(key)
-        if item and item.active_hold:
-            facts[key] = item.summary()
     shortlist = search(state["text"],options,record=False)
     proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
         "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
@@ -70,8 +66,10 @@ async def review_once(state: Work, runtime: Runtime):
         return {"runtime_stop":"任务预算不足"}
     labels = {**state["labels"], **shortlist}
     extra = await collect({**state,"labels":labels,"tasks":keys},runtime)
-    progress = any(item.complete and item.active_hold for item in observations(extra["results"]).values())
-    more = bool(options.keys() - set(keys))
+    new = set().union(*(item.triggers for item in observations(extra["results"]).values())) - states
+    progress = bool(new)
+    more = any(key not in observed and key not in keys and key in DIRECTORY
+               and (states | new).intersection(DIRECTORY[key].investigates) for key in catalog)
     resume = progress and more and rounds + 1 < PLANNING.max_replans
     stop = ("相关能力已核查" if not more else "没有新的可追查证据" if not progress
             else "已达到复核轮数上限")

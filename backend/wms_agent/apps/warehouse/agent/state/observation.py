@@ -16,6 +16,17 @@ class Observation:
     active_hold: bool | None = None
 
     @property
+    def triggers(self):
+        """只在本地把已核实的业务状态映射到可调查信号。"""
+        from ..documents import STATES
+        if not self.complete:
+            return frozenset()
+        codes = {code for code, value in STATES.items() if self.material_bound and value in self.states}
+        if self.active_hold:
+            codes.add("HELD")
+        return frozenset(codes)
+
+    @property
     def complete(self):
         """读取成功仍可能只有部分记录或没有匹配事实。"""
         return bool(self.evidence) and not self.truncated and self.matched is not False

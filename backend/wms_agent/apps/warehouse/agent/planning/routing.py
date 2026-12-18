@@ -105,6 +105,16 @@ def order_filter(text, key):
     return " " + flag[0] if flag else ""
 
 
+EXCLUSION = re.compile(r"(?:不要|不用|不需要|无需|别|不)(?:再)?(?:查|看|核对|查询)([^，,。；;？?]+)")
+
+
+def excluded_material(text):
+    """否定的物料视图既不能成为必查项，也不能由模型重新选入。"""
+    from ..capabilities.selector import FACETS
+    return {key for clause in EXCLUSION.findall(text) for key, words in FACETS.items()
+            if any(word in clause for word in words)}
+
+
 def candidates(text, access, semantic_goal=None):
     choices, required, notes = [], [], []
     codes = set(MATERIAL.findall(text))
@@ -141,7 +151,8 @@ def candidates(text, access, semantic_goal=None):
             required.append("stock")
         else:
             keys, _ = material_goals(text)
-            required.extend(keys)
+            excluded = excluded_material(text)
+            required.extend(key for key in keys if key not in excluded)
     if has_devices:
         if len(ids)>1:
             notes.append("请一次指定一台设备或查询设备概览。")

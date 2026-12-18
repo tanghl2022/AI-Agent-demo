@@ -12,6 +12,13 @@ class Observation:
     matched: bool | None = None
     truncated: bool = False
     states: tuple[str, ...] = ()
+    material_bound: bool = False
+    active_hold: bool | None = None
+
+    @property
+    def complete(self):
+        """读取成功仍可能只有部分记录或没有匹配事实。"""
+        return bool(self.evidence) and not self.truncated and self.matched is not False
 
     def summary(self):
         """供复核模型使用的有限投影，不包含原始工具文本、用户标识或订单行。"""
@@ -25,8 +32,18 @@ class Observation:
         status = result["status"]
         facts = PROVIDES.get(key, (key,)) if status == "SUCCESS" else ()
         scope = result.get("policy_scope") or {}
-        if status != "SUCCESS" or type(scope.get("matched")) is not bool:
+        if status != "SUCCESS":
             return cls(key,status,facts)
+        active = result.get("active_hold")
+        local = dict(material_bound=result.get("material_bound") is True,
+                     active_hold=active if type(active) is bool else None)
+        if type(scope.get("matched")) is not bool:
+            return cls(key, status, facts, **local)
         from ..documents import STATES
         states = tuple(s for s in scope.get("states",()) if s in STATES.values())
-        return cls(key,status,facts,scope["matched"],scope.get("truncated") is True,states)
+        return cls(key,status,facts,scope["matched"],scope.get("truncated") is True,states, **local)
+
+
+def observations(results):
+    """按调用键建立本轮只读视图，保留失败项，供去重、覆盖和核验共用。"""
+    return {key: Observation.from_result(key, result) for key, result in results.items()}

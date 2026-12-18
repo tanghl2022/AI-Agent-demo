@@ -28,7 +28,7 @@ async def review_once(state: Work, runtime: Runtime):
     from ..capabilities.semantic import available
     from ..capabilities.search import search
     from ..capabilities.catalog import describe
-    from ..state.observation import Observation
+    from ..state.observation import observations
     from ..documents import STATES
     from ..order_inquiry import MATERIAL
     from .contracts import plan_contract
@@ -43,9 +43,9 @@ async def review_once(state: Work, runtime: Runtime):
             or remaining(state) < PLANNING.inference_seconds or not within_budget()):
         return {"runtime_stop":"复核预算不足"}
     facts = {}
-    for key, result in state["results"].items():
-        obs = Observation.from_result(key,result)
-        if obs.matched and result.get("material_bound") and obs.states:
+    observed = observations(state["results"])
+    for key, obs in observed.items():
+        if obs.matched and obs.material_bound and obs.states:
             facts[key] = obs.summary()
     if not facts or len(set(MATERIAL.findall(state["text"]))) != 1:
         return {"runtime_stop":"无可安全绑定的新证据"}
@@ -56,9 +56,9 @@ async def review_once(state: Work, runtime: Runtime):
     if not options:
         return {"runtime_stop":"无未核查的相关能力"}
     for key in state.get("supplemental", ()):
-        result = state["results"].get(key, {})
-        if result.get("active_hold") is True and result["status"] == "SUCCESS":
-            facts[key] = Observation.from_result(key, result).summary()
+        item = observed.get(key)
+        if item and item.active_hold:
+            facts[key] = item.summary()
     shortlist = search(state["text"],options,record=False)
     proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
         "依据已核验状态选择必要补查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
@@ -70,8 +70,7 @@ async def review_once(state: Work, runtime: Runtime):
         return {"runtime_stop":"任务预算不足"}
     labels = {**state["labels"], **shortlist}
     extra = await collect({**state,"labels":labels,"tasks":keys},runtime)
-    progress = any(r["status"] == "SUCCESS" and r.get("active_hold") is True
-                   for r in extra["results"].values())
+    progress = any(item.complete and item.active_hold for item in observations(extra["results"]).values())
     more = bool(options.keys() - set(keys))
     resume = progress and more and rounds + 1 < PLANNING.max_replans
     stop = ("相关能力已核查" if not more else "没有新的可追查证据" if not progress

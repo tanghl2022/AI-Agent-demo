@@ -92,6 +92,7 @@ class Work(TypedDict, total=False):
     deadline: float
     runtime_stop: str
     runtime_rounds: int
+    review_progress: bool
     stop_reason: str
     answer: str
     status: str

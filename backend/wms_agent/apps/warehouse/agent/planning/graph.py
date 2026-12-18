@@ -27,7 +27,9 @@ def build():
     graph.add_conditional_edges("collect", lambda s: "reconsider" if s.get("deferred") else "fill_gaps",
                                 ["reconsider", "fill_gaps"])
     graph.add_edge("fill_gaps", "reconsider_evidence")
-    graph.add_edge("reconsider_evidence", "verify")
+    graph.add_conditional_edges("reconsider_evidence",
+                                lambda state: "reconsider_evidence" if state.get("review_progress") else "verify",
+                                ["reconsider_evidence", "verify"])
     graph.add_edge("reconsider", "verify")
     graph.add_edge("verify","compose")
     graph.add_edge("compose",END)

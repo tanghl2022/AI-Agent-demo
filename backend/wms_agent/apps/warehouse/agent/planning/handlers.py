@@ -49,6 +49,14 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         result, _ = await analyze(arg, documents, who["warehouse"])
         return result
 
+    async def stock():
+        codes = set(MATERIAL.findall(text))
+        observe = getattr(access.investigation, "stock_observation", None)
+        if len(codes) == 1 and observe:
+            async with gate:
+                return await observe(next(iter(codes)))
+        return await inventory(lambda: access.investigation.stock)
+
     async def inventory(reader_factory):
         reader = reader_factory()
         codes = list(dict.fromkeys(MATERIAL.findall(text)))
@@ -84,7 +92,7 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         "receipts": partial(document, "receipts", "今日入库订单"),
         "shipments": partial(document, "shipments", "今日出库订单"),
         "holds": partial(document, "holds", "预占明细"),
-        "stock": partial(inventory, lambda: access.investigation.stock),
+        "stock": stock,
         "locations": partial(inventory, lambda: access.investigation.locations),
     }
 

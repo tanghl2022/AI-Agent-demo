@@ -33,12 +33,17 @@ class Investigation:
         self.preferences = OrderedDict()
 
     async def stock(self, code):
+        return (await self.stock_observation(code))["answer"]
+
+    async def stock_observation(self, code):
+        """复用同一次权威读取，预占标记仅在本轮本地判断是否值得继续核查。"""
         result = await self.inventory.query_stock(code)
         if result.material_code != code or any(type(q) is not int for q in (
                 result.total_qty, result.reserved_qty, result.frozen_qty, result.available_qty)):
             raise ValueError("库存证据不完整")
-        return (f"[WMS {code}] 总库存 {result.total_qty}，预占 {result.reserved_qty}，"
-                f"冻结 {result.frozen_qty}，可用 {result.available_qty}。")
+        answer = (f"[WMS {code}] 总库存 {result.total_qty}，预占 {result.reserved_qty}，"
+                  f"冻结 {result.frozen_qty}，可用 {result.available_qty}。")
+        return dict(status="SUCCESS", answer=answer, active_hold=result.reserved_qty > 0)
 
     async def locations(self, code):
         result = await self.inventory.query_locations(code)

@@ -44,7 +44,8 @@ async def select_targets(text, targets, access, who, draft=None):
     """一次结构化调用按目标顺序选键，未覆盖、越界和重复能力均退回澄清。"""
     from ..planning.contracts import plan_contract
     from ..planning.planner import infer
-    catalog = available(text, access, who)
+    from .search import search
+    catalog = search(text, available(text, access, who), (draft or {}).get("tasks", []))
     if len(catalog) < len(targets):
         return None
     from pydantic import create_model

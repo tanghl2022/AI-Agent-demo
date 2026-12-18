@@ -9,3 +9,12 @@ from wms_agent.apps.warehouse.agent.planning.contracts import LABELS, Plan
 def test_v105():
     assert DIRECTORY.keys() == LABELS.keys()
     assert all(d.description and d.provider for d in DIRECTORY.values())
+
+
+from wms_agent.apps.warehouse.agent.capabilities.search import search
+
+
+def test_v106():
+    assert next(iter(search("客户催货，发货明细", LABELS))) == "shipments"
+    assert search("发货", {"stock":"物料库存"}) == {"stock":"物料库存"}
+    assert not search("查全部", {})

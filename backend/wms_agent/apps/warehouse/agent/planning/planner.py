@@ -101,6 +101,8 @@ async def propose(state: Work, runtime: Runtime):
         # 意图模型已联合给出目标，复用通过范围校验的计划，避免再次拆句。
         return dict(tasks=required, analysis=True, fallback=False, notices=notes)
     catalog = {key:extensions[key].label if key in extensions else LABELS[key] for key in choices}
+    from ..capabilities.search import search
+    catalog = search(text, catalog, required)
     proposal = await infer(access.planner, plan_contract(catalog),
         f"逐项覆盖用户明确要求的查询，tasks 只填下列字典的键，不能填中文标签。候选 {describe(catalog)}。"
         "同时要求实时事实与制度时分别选择业务和知识能力，询问审批要求只读。"

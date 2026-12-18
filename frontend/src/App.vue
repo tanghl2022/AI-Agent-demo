@@ -201,6 +201,8 @@
                 <DiagnosisCard :report="message.health" :disabled="loading || !!input.trim()" @ask="fillExample" />
                 <details :open="!message.health.rows.some(r=>r.diagnosis?.length) || !!message.activity"><summary>查看完整分析与建议</summary><ChatAnswer :text="message.content" /></details>
               </template>
+              <KnowledgeReply v-else-if="message.knowledgeAnswer" :answer="message.knowledgeAnswer"
+                :text="message.content" :question="originalQuestion(index)" :disabled="loading || !!input.trim()" @ask="fillExample"/>
               <ChatAnswer v-else-if="message.role==='assistant' && message.content && !message.streaming" :text="message.content" />
               <div
                   v-else-if="message.content"
@@ -354,6 +356,7 @@ import AiSettings from './components/AiSettings.vue'
 import SimulationPanel from './components/SimulationPanel.vue'
 import DiagnosisCard from './components/DiagnosisCard.vue'
 import ExecutionCard from './components/ExecutionCard.vue'
+import KnowledgeReply from './components/KnowledgeReply.vue'
 import ChatAnswer from './components/ChatAnswer.vue'
 import ChatTools from './components/ChatTools.vue'
 
@@ -881,6 +884,7 @@ function handleAgentEvent(
           event.data as DoneEventData
       if(data.card?.version===1 && data.card.type==='execution' && Array.isArray(data.execution?.steps)){
         assistant.summary=data.execution
+        assistant.knowledgeAnswer=data.knowledgeAnswer
       }
       assistant.activity=data.activity
       assistant.health=data.health

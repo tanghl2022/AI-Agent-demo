@@ -12,11 +12,14 @@ active_trace = ContextVar("retrieval_trace", default=None)
 class RetrievalTrace:
     """每次 SSE 请求单独创建，不写入监控库和会话记忆。"""
     def __init__(self, emit):
+        self.answer = None
         self.emit = emit
         self.steps = []
         self.sources = []
 
     def attach(self, summary):
+        if self.answer:
+            summary["knowledgeAnswer"] = {**self.answer, "citations": [s["index"] for s in self.sources if s["cited"]]}
         if self.steps:
             summary["card"] = {"version":1, "type":"execution"}
             execution = summary.setdefault("execution", dict(calls=0, tools=0, tokens=0, missing=1, steps=[]))

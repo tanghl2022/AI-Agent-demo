@@ -19,7 +19,7 @@ def register_advice(server: FastMCP, access_token: str):
         auth = ctx.request_context.request.headers.get("authorization", "")
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
             return {"success": False, "status": 403}
-        if action not in {"corpus", "record", "policies", "policy", "configure", "evaluate", "scores", "index", "usage", "bases", "create", "toggle", "acl", "roles",
+        if action not in {"feedback", "issues", "resolve", "corpus", "record", "policies", "policy", "configure", "evaluate", "scores", "index", "usage", "bases", "create", "toggle", "acl", "roles",
                           "versions", "chunks", "edit", "upload", "publish", "withdraw",
                           "strategies", "save-strategy", "source", "hybrid", "vector-status", "vector-pending", "vector-write"}:
             return {"success": False, "status": 400}

@@ -257,7 +257,8 @@ async def search(call,query,base):
     async with step("排序与去重") as info:
         mode = "无候选" if not rows else "未启用精排" if not enabled(cfg["reranker"]) else (
             "精排失败，保留融合顺序" if "精排不可用，保留融合顺序" in warnings else "已精排")
-        hits = select_hits(rows, warnings)
+        from .specialist import prioritize
+        hits = select_hits(prioritize(query, rows), warnings)
         info["detail"] = f"{mode} · 保留 {len(hits)} 个片段"
         return hits
 
@@ -273,7 +274,8 @@ def select_hits(rows, warnings):
         key = (r["base"], r["title"], r["rev"], r["page"], body if len(body)<=6000 else r["text"])
         (repeated if key in seen else unique).append(r)
         seen.add(key)
-    for r in (unique + repeated)[:3]:
+    from .specialist import LIMIT
+    for r in (unique + repeated)[:LIMIT]:
         hit=dict(source=f'{r["base"]} / {r["title"]} v{r["rev"]} p{r["page"]} §{r["seq"]}',
                  text=r["text"],similarity=round(r["rrf"],6),bm25=r.get("bm25"),
                  cosine=None if r.get("distance") is None else round(1-r["distance"],4),

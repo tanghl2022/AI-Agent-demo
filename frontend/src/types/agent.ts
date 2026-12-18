@@ -522,6 +522,12 @@ export interface SystemFailedEventData {
  */
 export interface DoneEventData {
   card?: {version:number;type:string}
+  knowledgeAnswer?: {
+    status:'ANSWERED'|'PARTIAL'|'NEED_CLARIFICATION'|'NO_EVIDENCE'|'DEGRADED'
+    body:string
+    citations?:number[]
+    followup?:string
+  }
   execution?: {
     calls: number
     tools: number

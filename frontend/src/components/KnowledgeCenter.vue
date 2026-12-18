@@ -11,6 +11,13 @@ const labels = {live:'已发布',draft:'草稿',archived:'已归档'}
 const roles = ref<string[]>([])
 const bases = ref<{base:string;enabled:boolean;roles:string[]}[]>([])
 const versions = ref<Version[]>([])
+const issues=ref<{id:string,question:string,created:string}[]>([])
+async function resolveIssue(id:string){
+  try {
+    await call('resolve',{id})
+    issues.value=await call('issues')
+  } catch {error.value='处理失败，请刷新后重试'}
+}
 const usage = ref<{kind:string;total:number;matched:number;hits:number}[]>([])
 const chunks = ref<Chunk[]>([])
 const chunkPage=ref(1)
@@ -75,7 +82,7 @@ async function refresh() {
   versions.value=[]
   selected.value=0
   chunks.value=[]
-  if(props.page==='usage') { usage.value=await call('usage'); return }
+  if(props.page==='usage') { usage.value=await call('usage'); issues.value=await call('issues'); return }
   if(props.page==='bases') {
     const [list, grants] = await Promise.all([
       call<typeof bases.value>('bases'), call<string[]>('roles')
@@ -115,6 +122,12 @@ onMounted(()=>run(refresh))
     <button v-if="building" :disabled="stopping" @click="stopping=true">{{stopping?'等待本批完成':'暂停回填'}}</button>
     <fieldset :disabled="busy">
       <template v-if="page==='usage'">
+        <h3>用户反馈 · 待解决问题</h3>
+        <p v-if="!issues.length">暂无待处理问题</p>
+        <article v-for="issue in issues" :key="issue.id">
+          {{new Date(issue.created).toLocaleString()}} · {{issue.question}}
+          <button @click="resolveIssue(issue.id)">标记已解决</button>
+        </article>
         <h3>当前仓库 · 累计检索</h3>
         <p v-if="!usage.length">暂无检索记录</p>
         <article v-for="u in usage" :key="u.kind">

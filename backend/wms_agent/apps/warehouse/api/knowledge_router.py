@@ -15,11 +15,14 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
     from wms_agent.apps.knowledge.rag import ingest, prepare, rank
     from wms_agent.apps.knowledge.splitting import config
     from wms_agent.apps.knowledge import semantic
-    if not allowed("admin:knowledge") or not request_context:
-        raise HTTPException(403)
     data = await request.json()
     action, payload = data.get("action"), data.get("payload", {})
-    if action not in ("bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
+    if not request_context or not allowed("inventory:read" if action == "feedback" else "admin:knowledge"):
+        raise HTTPException(403)
+    if action == "feedback":
+        from wms_agent.security.publication import public
+        payload = public(payload)
+    if action not in ("feedback", "issues", "resolve", "bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
                       "publish", "withdraw", "edit", "search", "build-index","preview","strategies",
                       "save-strategy","source","compare","vector-status") or not isinstance(payload, dict):
         raise HTTPException(400)

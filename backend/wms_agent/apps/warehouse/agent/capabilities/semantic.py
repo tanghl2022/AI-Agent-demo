@@ -26,11 +26,13 @@ def grounded_targets(text, targets, confidence):
 
 def available(text, access, who):
     """通过范围检查后再按依赖和原文实体绑定，枚举以本地标签为准。"""
-    from ..planning.contracts import LABELS
+    from ..planning.contracts import KNOWLEDGE, LABELS
     codes = set(MATERIAL.findall(text))
     if not who or not who.get("warehouse") or len(codes) > 1 or IDENTIFIER.search(text):
         return {}
     keys = []
+    if getattr(access, "rag", None):
+        keys.append(KNOWLEDGE)
     if access.documents:
         keys.extend(("warehouse", "receipts", "shipments"))
         if codes:

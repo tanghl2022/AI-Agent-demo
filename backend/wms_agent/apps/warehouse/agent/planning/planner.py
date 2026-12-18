@@ -24,12 +24,16 @@ def create_planner(model):
     return invoke
 
 
-async def infer(reader, schema, prompt, question):
-    name = "planning" if issubclass(schema, Plan) else "reasoning"
+def within_budget(reserve=0):
     meter = current.get() or {}
     # A soft stop before each call, never estimate missing provider usage as zero.
-    if (not reader or meter.get("missing") or meter.get("calls",0) >= PLANNING.max_model_calls
-            or meter.get("input",0) + meter.get("output",0) >= PLANNING.max_known_tokens):
+    return not (meter.get("missing") or meter.get("calls",0) + reserve >= PLANNING.max_model_calls
+            or meter.get("input",0) + meter.get("output",0) >= PLANNING.max_known_tokens)
+
+
+async def infer(reader, schema, prompt, question):
+    name = "planning" if issubclass(schema, Plan) else "reasoning"
+    if not reader or not within_budget():
         return None
     try:
         with stage(name):
@@ -72,6 +76,9 @@ async def propose(state: Work, runtime: Runtime):
                     unfinished=proposal.unfinished,
                     analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)
+    from .contracts import KNOWLEDGE
+    if KNOWLEDGE in choices:
+        pair = False
     if pair:
         # 仍经过 candidates 的范围、写入、身份约束；证据不完整就澄清。
         if notes or not access.investigation or any(k not in {"stock","locations"} for k in choices):
@@ -91,8 +98,12 @@ async def propose(state: Work, runtime: Runtime):
         # 意图模型已联合给出目标，复用通过范围校验的计划，避免再次拆句。
         return dict(tasks=required, analysis=True, fallback=False, notices=notes)
     catalog = {key:extensions[key].label if key in extensions else LABELS[key] for key in choices}
+    if KNOWLEDGE in required and set(choices) == set(required) and len(required) <= PLANNING.max_tasks:
+        # 确定目标无需再次让模型排列任务，保留检索与综合回答的预算。
+        return dict(tasks=required, labels=catalog, analysis=True, fallback=False, notices=notes)
     proposal = await infer(access.planner, plan_contract(catalog),
         f"逐项覆盖用户明确要求的查询，tasks 只填下列字典的键，不能填中文标签。候选 {catalog}。"
+        "同时要求实时事实与制度时分别选择业务和知识能力，询问审批要求只读。"
         "仓库概览包含今日收发与缺货汇总，只有需要订单明细才选订单。设备全为演练。"
         "设备概览已含告警，仅查告警可单独选 alarms。需因果或对比分析时 analysis=true。"
         "不生成参数、指令或用户未要求的查询。", text)

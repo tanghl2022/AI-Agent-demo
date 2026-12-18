@@ -884,7 +884,7 @@ function handleAgentEvent(
           event.data as DoneEventData
       if(data.card?.version===1 && data.card.type==='execution' && Array.isArray(data.execution?.steps)){
         assistant.summary=data.execution
-        assistant.knowledgeAnswer=data.knowledgeAnswer
+        assistant.knowledgeAnswer=data.intent==='knowledge' ? data.knowledgeAnswer : undefined
       }
       assistant.activity=data.activity
       assistant.health=data.health

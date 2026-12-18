@@ -121,6 +121,12 @@ async def analyze(text, reader, warehouse, previous=""):
             lines.append(f"{r['doc']} · {r['material']} {r['lot']} · {STATES.get(r['state'],r['state'])} · {qty}。{r['evidence']}")
         if data["total"]>len(rows):
             lines.append("仅展示前 20 条，完整结果请在单据查询页翻页。")
-        return result("\n".join(lines),material=material)
+        reply, code = result("\n".join(lines),material=material)
+        if kind in {"shipments", "receipts"}:
+            # 仅投影已核验的状态，不向模型披露订单号、数量、证据原文。
+            reply["policy_scope"] = dict(
+                matched=bool(data["total"]), truncated=data["total"] > len(rows),
+                states=sorted({STATES.get(row["state"], "证据不足") for row in rows}))
+        return reply, code
     except Exception:
         return result("单据证据暂不可用，请核对会话和数据服务。","FAILED")

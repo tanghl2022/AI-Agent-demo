@@ -2,7 +2,7 @@
 from ...models.diagnosis import FOLLOW_UP_READS, FollowUp, OUTBOUND, specialist_for
 from langgraph.runtime import Runtime
 from wms_agent.observability.context import current
-from .contracts import LABELS, VCS, CHECKS, Review, Work
+from .contracts import KNOWLEDGE, LABELS, VCS, CHECKS, Review, Work
 from .routing import EQUIPMENT
 from ..devices import IDENTIFIER
 from .planner import infer
@@ -68,6 +68,8 @@ async def compose(state: Work):
     if state["fallback"]:
         lines.append("规划未返回有效结果，已按原文中可确认的目标查询。")
     for key, result in results.items():
+        if key == KNOWLEDGE:
+            continue
         prefix = "**运营补查**　" if key in FOLLOW_UP_READS else ""
         lines.append(prefix + result["answer"])
     if diagnosis:
@@ -84,6 +86,8 @@ async def compose(state: Work):
     lines.extend(notes)
     if state["review"]:
         lines.append("**建议核查顺序**\n"+"\n".join(f"{i}. {CHECKS[k]}" for i,k in enumerate(state["review"],1)))
+    if KNOWLEDGE in results:
+        lines.append("**制度核对**\n" + results[KNOWLEDGE]["answer"])
     ok = [r["status"] for r in results.values()]
     status = "PARTIAL" if notes or any(x!="SUCCESS" for x in ok) else "SUCCESS"
     if not any(x in {"SUCCESS","PARTIAL"} for x in ok):

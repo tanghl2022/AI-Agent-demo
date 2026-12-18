@@ -9,6 +9,7 @@ from ..documents import analyze
 from ..capabilities.catalog import bind_tools
 from ..order_inquiry import MATERIAL
 from .routing import order_filter
+from .contracts import KNOWLEDGE
 from ...models.diagnosis import DeviceGoal
 
 
@@ -36,6 +37,8 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
             if "该物料" in scope or "它的" in scope:
                 scope = text
             status = order_filter(scope, key)
+            if key in (scopes or {}) and not status:
+                status = order_filter(label + "订单 " + scope, key)
             if key in unfinished and status and status.strip() != "未完成":
                 return dict(status="CLARIFICATION_REQUIRED", answer="订单状态条件有冲突，请确认要查询的状态。")
             arg += " 未完成" if key in unfinished else status
@@ -68,7 +71,13 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         async with gate:
             return await tool.invoke()
 
+    async def knowledge():
+        from .fusion import retrieve
+        async with gate:
+            return await retrieve(access.rag, text)
+
     handlers = {
+        KNOWLEDGE: knowledge,
         "warehouse": warehouse,
         **{goal.value: partial(device, goal) for goal in DeviceGoal},
         "receipts": partial(document, "receipts", "今日入库订单"),

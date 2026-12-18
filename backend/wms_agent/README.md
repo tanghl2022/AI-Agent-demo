@@ -58,3 +58,8 @@ V66 的自动发现由 integrations/mcp/client.py 分页取回元数据，capabi
 ## V91 知识检索诊断
 
 apps/warehouse/api/agent_stream_router.py 为每次聊天绑定 apps/knowledge/diagnostics.py 的观察器。semantic.py 记录向量、检索和精排状态，rag.py 核对最终输入、引用编号和原文回退。只有完成事件包含本次授权来源预览。
+
+
+### 业务和制度联合查询
+
+`apps/warehouse/agent/planning/policy.py` 负责识别明确混合请求。口语多目标经意图模型和 `capabilities/semantic.py` 核对原文与可用能力。`planning/fusion.py` 复用知识中心检索、补查和生成，接收 Java 校验后的订单状态摘要。业务行由单据读取器直接展示，不进入综合回答提示词。审批条件仅作参考。

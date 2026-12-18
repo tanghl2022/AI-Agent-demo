@@ -71,4 +71,6 @@ async def collect(state: Work, runtime: Runtime):
             if not task.done():
                 task.cancel()
         await asyncio.gather(*pending.values(), return_exceptions=True)
+    from .fusion import reconcile
+    await reconcile(results, access, text, state.get("results", {}))
     return dict(results=results, signals=signals)

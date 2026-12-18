@@ -23,7 +23,8 @@ INTENT_RECOGNITION_SYSTEM_PROMPT = """
 - QUERY_LOCATION 查库位。INVENTORY_ANALYSIS 分析具体物料异常、库存组成或有货却无法出库的原因。
 - FREEZE_INVENTORY 仅识别冻结命令，询问已冻结量是只读查询。
 - DAILY_OVERVIEW 今日当前仓概况或接班优先事项。SHIPMENT_OPEN 发货受阻或发不走，即便指定物料也选此项，只有明确提到库存矛盾或库存构成才转库存分析。RECEIPT_OPEN 收货卡住，HOLD_DETAILS 查占用单据。
-- KNOWLEDGE 制度手续和操作方法，含现金业务所需材料、证件等口语咨询。VCS_DEMO 仅问演练设备。
+- 同时问实时数据与制度时选 COMPOUND_READ，制度和审批条件合为一个 knowledge 目标。询问是否需要审批只读。
+- KNOWLEDGE 仅问制度手续和操作方法，含现金业务所需材料、证件等口语咨询。VCS_DEMO 仅问演练设备。
 优先识别完整目标：只查发货、收货进展才选单据意图。若还问机器、输送、自动化异常与作业的关联，必须选 COMPOUND_READ，即便故障只是假设。
 优先逐项提取独立目标，不能只回答最后一个问题。其他多个独立只读目标（包括口语收发进度）选 COMPOUND_READ，targets 按原文顺序逐项摘录独立且不重叠的短语，保留否定词。以下两类专用组合优先，使用 diagnosis_cues，targets 必须留空。
 设备与作业的 COMPOUND_READ 必填 diagnosis_cues，依次逐字摘录作业问题、设备线索各一段，不改写、不重叠。diagnosis_goal 选 alarms（红灯、疑似故障）、devices（整体或离线）、device（仅原文明确单机编号）。设备类别不是编号。

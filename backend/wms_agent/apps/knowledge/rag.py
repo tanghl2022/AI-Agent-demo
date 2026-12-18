@@ -180,8 +180,12 @@ class KnowledgeCenter:
 
     async def answer(self, question):
         from .specialist import collect
-        from .answer import PROMPT, Status, finish, parse
         hits, related = await collect(self.search, question, semantic.active())
+        return await self.generate(question, hits, related)
+
+    async def generate(self, question, hits, related=None, *, observations=None):
+        """复用已经授权的片段，联合分析只接收受控业务摘要。"""
+        from .answer import PROMPT, Status, finish, parse
         if related == "":
             return finish(Status.NEED_CLARIFICATION,
                           "检索到的资料未注明所问岗位[1]。请补充具体业务环节或制度名称。", hits, {1})
@@ -208,7 +212,12 @@ class KnowledgeCenter:
                         return finish(Status.DEGRADED, "原模型已停用，以下为检索原文。", hits)
                     model = model.bind(model=active["model"])
                     prompt = "回答风格要求：" + active["guidance"] + "\n以下规则始终优先：" + prompt
-            data = json.dumps(dict(question=question, sources=sources), ensure_ascii=False)
+            payload = dict(question=question, sources=sources)
+            if observations is not None:
+                from .answer import JOINT
+                prompt += JOINT
+                payload["observations"] = observations
+            data = json.dumps(payload, ensure_ascii=False)
             from wms_agent.observability.context import stage
             async with step("生成知识回答") as info:
                 with stage("knowledge"):

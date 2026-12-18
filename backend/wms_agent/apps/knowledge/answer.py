@@ -1,5 +1,8 @@
 """回答协议与引用校验。保留非流式客户端的可读原文。"""
 import json
+from contextvars import ContextVar
+
+result_status = ContextVar("knowledge_status", default=None)
 import re
 from enum import Enum
 from .diagnostics import active_trace, mark_sources
@@ -37,6 +40,7 @@ def parse(raw, count):
 
 
 def finish(status, body, hits, refs=(), followup=""):
+    result_status.set(status)
     mark_sources(refs)
     trace = active_trace.get()
     if trace is not None:
@@ -44,3 +48,8 @@ def finish(status, body, hits, refs=(), followup=""):
     sources = "\n".join(f'[{i}] {h["source"]}\n{h.get("context") or h["text"]}'
                         for i,h in enumerate(hits,1) if i in refs or status == Status.DEGRADED)
     return body + ("\n\n参考资料\n" + sources if sources else "")
+
+
+JOINT = ("业务明细由系统单独展示，仅解释与授权摘要相关的制度和适用条件，不要求用户重新提供订单。"
+         "matched 为假时说明没有匹配记录。仅当制度明确且状态适用时给出处理建议。不输出单号或推断缺失状态，不执行审批。人工审批不能推断为主管审批。"
+         "缺少具体审批人或订单适用条件时标为 PARTIAL，明确缺口。不得套用其他业务流程。")

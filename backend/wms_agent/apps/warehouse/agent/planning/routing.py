@@ -4,6 +4,7 @@ from ..devices import CONTROL, IDENTIFIER
 from ..order_inquiry import MATERIAL
 from ..capabilities.selector import material_goals, multi_material_goal
 from .contracts import VCS
+from .policy import mixed, bind_policy, READ_APPROVAL
 from ...models.diagnosis import CUE_COUNT, MAX_CUE_LENGTH, MIN_DIAGNOSIS_CONFIDENCE
 
 
@@ -54,6 +55,10 @@ def requires_interpretation(text):
     from ..devices import device_question
 
     text = text.strip().rstrip("？?。！!")
+    from .policy import POLICY
+    # 口语化现场查询和制度咨询共现，先让语义模型核对原文目标。
+    if TODAY.search(text) and JOIN.search(text) and POLICY.search(text) and not CONTROL.search(text):
+        return True
     if CONTROL.search(text) or not (matches(text) or device_question(text)):
         return False
     return bool(JOIN.search(text) or IMPACT.search(text) or "有关" in text)
@@ -62,7 +67,7 @@ def requires_interpretation(text):
 def compound(text):
     if text.strip().startswith(("/rag ", "查知识库", "知识库问答", "知识库：")):
         return False
-    if multi_material_goal(text):
+    if mixed(text) or multi_material_goal(text):
         return True
     device = EQUIPMENT.search(text) or IDENTIFIER.search(text)
     warehouse = TODAY.search(text) and WAREHOUSE.search(text)
@@ -106,7 +111,8 @@ def candidates(text, access, semantic_goal=None):
     if len(text) > 1200 or re.search(
             r"历史|上次|前日|昨日|明日|上季度|跨仓|各仓|所有仓|全部仓|其他仓|全公司|每个仓|号仓|WH[0-9]|昨天|昨日|前天|明天|上周|本周|月|季度|去年|最近|过去|近.{1,3}天|\d{4}[-年]",text,re.I):
         return [], [], ["请限定当前仓、今日业务或当前状态，其他日期和跨仓查询请分开提出。"]
-    if CONTROL.search(text) or re.search("释放|冻结|解冻|扣减|过账|提交|审批|移库|确认出库|调整库存|发起调拨",text):
+    action = READ_APPROVAL.sub("", text)
+    if CONTROL.search(text) or re.search("释放|冻结|解冻|扣减|过账|提交|审批|移库|确认出库|调整库存|发起调拨",action):
         return [], [], ["复合分析只读，不发送设备指令或办理库存操作。请单独说明查询目标。"]
     if semantic_goal:
         if (codes or len(ids) > 1 or bool(ids) != (semantic_goal == "device")
@@ -141,6 +147,7 @@ def candidates(text, access, semantic_goal=None):
                 required.append(semantic_goal)
             else:
                 choices.extend(["devices","alarms"])
+    bind_policy(text, access, required, notes)
     if not access.documents and any(t in choices+required for t in ("warehouse","receipts","shipments","holds")):
         notes.append("当前未启用仓库单据查询。")
         choices = [k for k in choices if k!="warehouse"]

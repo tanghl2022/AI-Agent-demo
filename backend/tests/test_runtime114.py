@@ -68,3 +68,12 @@ async def test_v110(chat,decision):
     assert "敏感明细" not in str(agent.planner.await_args)
     assert ("本仓库存" in answer["answer"]) == (decision=="stock")
     assert agent.investigation.stock.await_count == int(decision=="stock")
+
+
+def test_v111():
+    from wms_agent.apps.warehouse.agent.planning.budget import remaining, pending
+    from wms_agent.config import PLANNING
+    assert remaining(dict(deadline=0)) == 0
+    assert pending(dict(results={"holds":{"status":"FAILED"}},tasks=["holds","stock","stock"])) == ["stock"]
+    with pytest.raises(ValueError):
+        pending(dict(tasks=list(range(PLANNING.max_tasks+1))))

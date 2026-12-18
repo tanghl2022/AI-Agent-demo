@@ -7,7 +7,7 @@ from wms_agent.apps.knowledge.answer import Status, result_status, finish
 from wms_agent.apps.knowledge.diagnostics import evidence, step
 from wms_agent.apps.knowledge.specialist import LIMIT, collect, target
 from .contracts import KNOWLEDGE, LABELS
-from .planner import within_budget
+from .budget import within_budget
 
 
 SPECIAL_DOMAINS = ("现金", "箱包", "金库")

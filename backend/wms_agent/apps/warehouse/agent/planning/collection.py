@@ -12,7 +12,8 @@ from .handlers import create_handlers
 
 async def collect(state: Work, runtime: Runtime):
     text, access, who = state["text"], runtime.context, principal.get()
-    tasks = state["tasks"]
+    from .budget import pending as untried, remaining
+    tasks = untried(state)
     signals = []
     gate = asyncio.Semaphore(PLANNING.max_parallel)
     pending = {}
@@ -57,7 +58,7 @@ async def collect(state: Work, runtime: Runtime):
                           **({"specialist": owner} if owner else {})})
         await emit(AgentEventType.TOOL_START,"RUNNING")
         try:
-            result = await asyncio.wait_for(handlers[key](), PLANNING.task_seconds)
+            result = await asyncio.wait_for(handlers[key](), remaining(state))
             if not result.get("answer"):
                 raise ValueError
         except Exception:
@@ -73,5 +74,11 @@ async def collect(state: Work, runtime: Runtime):
                 task.cancel()
         await asyncio.gather(*pending.values(), return_exceptions=True)
     from .fusion import reconcile
-    await reconcile(results, access, text, state.get("results", {}))
+    from .contracts import KNOWLEDGE
+    if KNOWLEDGE in results:
+        try:
+            async with asyncio.timeout(remaining(state)):
+                await reconcile(results, access, text, state.get("results", {}))
+        except TimeoutError:
+            results[KNOWLEDGE] = dict(status="PARTIAL",answer="已达到运行时限，未完成知识核对。")
     return dict(results=results, signals=signals)

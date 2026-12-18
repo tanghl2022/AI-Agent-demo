@@ -61,7 +61,13 @@ async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:
             goal = state.get("turn_diagnosis_goal")
             if not goal:
                 return clarify("未能确认全部查询目标，请分别说明要查的单据、物料或设备。")
-        result = await workflow.ainvoke({"text": text, "semantic_goal": goal, "material_pair": pair, "targets": targets, "objectives": objectives, "draft": state.get("turn_draft", {})}, context=access)
+        import asyncio
+        from wms_agent.config import PLANNING
+        try:
+            async with asyncio.timeout(PLANNING.runtime_seconds):
+                result = await workflow.ainvoke({"text": text, "semantic_goal": goal, "material_pair": pair, "targets": targets, "objectives": objectives, "draft": state.get("turn_draft", {})}, context=access)
+        except TimeoutError:
+            return dict(**reset,status="FAILED",answer="复合查询达到运行时限，请缩小查询范围。")
         return dict(**reset, status=result["status"], answer=result["answer"])
     if intent == "VCS_DEMO":
         if not device_question(text):

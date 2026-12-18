@@ -1,9 +1,11 @@
 """构造模型调用器，控制预算并校验任务计划。"""
 import asyncio
+from time import monotonic
+from .budget import within_budget
 import re
 from wms_agent.config import PLANNING
 from langgraph.runtime import Runtime
-from wms_agent.observability.context import current, measured, stage
+from wms_agent.observability.context import measured, stage
 from .contracts import LABELS, VCS, Plan, Review, Work, plan_contract
 from .routing import IMPACT, candidates
 from wms_agent.security.context import principal
@@ -24,13 +26,6 @@ def create_planner(model):
     return invoke
 
 
-def within_budget(reserve=0):
-    meter = current.get() or {}
-    # A soft stop before each call, never estimate missing provider usage as zero.
-    return not (meter.get("missing") or meter.get("calls",0) + reserve >= PLANNING.max_model_calls
-            or meter.get("input",0) + meter.get("output",0) >= PLANNING.max_known_tokens)
-
-
 async def infer(reader, schema, prompt, question):
     name = "planning" if issubclass(schema, Plan) else "reasoning"
     if not reader or not within_budget():
@@ -48,7 +43,9 @@ async def plan(state: Work, runtime: Runtime):
     """在任何读取发生之前统一检查快捷和语义计划。"""
     from .contracts import ExecutionPlan
     try:
-        return ExecutionPlan.model_validate(await propose(state, runtime)).validated()
+        deadline = monotonic()+PLANNING.runtime_seconds
+        plan_data = ExecutionPlan.model_validate(await propose(state, runtime)).validated()
+        return dict(plan_data,deadline=deadline)
     except ValueError:
         return dict(tasks=[], analysis=False, fallback=False, notices=["计划与可用能力不符，请明确查询范围。"])
 

@@ -32,6 +32,9 @@ async def reconsider_evidence(state: Work, runtime: Runtime):
 
     if not state["analysis"] or state["fallback"] or not state["results"]:
         return {}
+    from .budget import remaining, within_budget
+    if state.get("runtime_rounds",0) >= PLANNING.max_replans or remaining(state) < PLANNING.inference_seconds or not within_budget():
+        return {"runtime_stop":"复核预算不足"}
     facts = {}
     for key, result in state["results"].items():
         obs = Observation.from_result(key,result)

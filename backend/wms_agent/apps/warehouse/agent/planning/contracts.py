@@ -89,6 +89,7 @@ class Work(TypedDict, total=False):
     diagnosis: dict
     reassess: bool
     follow_up: FollowUp
+    deadline: float
     runtime_stop: str
     runtime_rounds: int
     stop_reason: str

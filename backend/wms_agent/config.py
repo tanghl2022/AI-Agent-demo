@@ -11,6 +11,8 @@ from wms_agent.integrations.mcp.config import McpSettings
 class PlanningLimits:
     """复合规划与诊断共享同一请求预算，包含条件补查。"""
     max_tasks: int = 6
+    max_replans: int = 1
+    runtime_seconds: int = 45
     search_limit: int = 6
     max_parallel: int = 5
     task_seconds: int = 14

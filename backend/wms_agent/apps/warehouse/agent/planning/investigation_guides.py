@@ -10,7 +10,6 @@ from .conditional import SIGNALS
 @dataclass(frozen=True)
 class Guide:
     """模型只接收有限状态、业务方法及本轮允许的候选。"""
-    instruction: str
     facts: dict
     options: dict
 
@@ -28,8 +27,12 @@ def material_guide(observed, catalog):
     states = set().union(*(item.triggers for item in observed.values()))
     options = {key: label for key, label in catalog.items() if key not in observed and key in DIRECTORY
                and states.intersection(DIRECTORY[key].investigates)}
-    return Guide("核查物料可用性。区分库存汇总与预占明细，不从当前库存断定历史订单原因。",
-                 facts, options)
+    # 无当前预占已排除这条调查路径，不能靠旧缺货信号反向重开。
+    for source, related in (("stock", "holds"), ("holds", "stock")):
+        item = observed.get(source)
+        if item and item.complete and item.active_hold is False:
+            options.pop(related, None)
+    return Guide(facts, options)
 
 
 def operations_guide(state, catalog):
@@ -56,9 +59,7 @@ def operations_guide(state, catalog):
             options[action.value] = spec.label
         elif results[action]["status"] == "SUCCESS" and type(results[action].get("backlog")) is bool:
             facts[spec.label] = results[action]["backlog"]
-    return Guide("用户要求深入调查。概览只有汇总，有当日异常时优先核对相应方向未完成单据；已有明细则停止。"
-                 "未完成不等于延误，不能用历史记录推断今日积压。",
-                 facts, options)
+    return Guide(facts, options)
 
 
 def guide_for(state, observed, catalog):

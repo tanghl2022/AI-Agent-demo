@@ -70,8 +70,11 @@ async def review_once(state: Work, runtime: Runtime):
     if not guide.options:
         return {"runtime_stop":"无未核查的相关能力"}
     shortlist = search(state["text"],guide.options,record=False)
-    proposal = await infer(runtime.context.planner,plan_contract([*shortlist,"stop"]),
-        guide.instruction + "根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查，已足够或不确定仅选 stop。不得生成参数，analysis=false。",
+    from .investigation_skills import prompt_for
+    prompt = prompt_for(shortlist)
+    if not prompt:
+        return {"runtime_stop": "调查方法不可用"}
+    proposal = await infer(runtime.context.planner, plan_contract([*shortlist, "stop"]), prompt,
         review_context(observed, shortlist, facts=guide.facts, state=state))
     if not proposal or "stop" in proposal.tasks:
         return {"runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}

@@ -84,3 +84,7 @@ V125 在意图识别中区分自主调查与明确条件，planning/conditional.
 
 ## V126～V127 按需发现与运营调查
 capabilities/search.py 生成业务域预览并检索模型建议词。capabilities/semantic.py 根据当前身份复核候选。planning/investigation_guides.py 选择物料或运营调查指引，replanning.py 控制复核预算。见 [参考框架分析与验收](../../deliveries/D-127/README.md)。
+
+## V128～V129 复核与调查 Skills
+
+planning/investigation_guides.py 由授权证据形成待查范围，replanning.py 复用 LangGraph 决策循环。investigation_skills.py 从 planning/skills/ 按候选组合方法。扩展与验收见 [D-129](../../deliveries/D-129/README.md)。

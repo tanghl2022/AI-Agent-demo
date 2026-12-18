@@ -94,8 +94,16 @@ async def compose(state: Work):
         target = "出库效率" if OUTBOUND.search(state["text"]) else "仓库作业"
         notes.append(f"**影响判断**　无法判断设备故障是否影响实际{target}。演练状态不能证明现场故障，"
                      "还缺少真实故障起止时间、订单与设备任务的关联记录，以及同期作业耗时基线。")
-    if state.get("runtime_rounds"):
-        lines.append("**调查结论**　仅凭当前物料的查询结果，不能确认具体订单受影响的原因。")
+    if state.get("checks"):
+        from .hypotheses import verified_lines, Finding
+        checks = state["checks"]
+        verified = verified_lines(checks, results, labels)
+        if verified:
+            lines.append("**物料限制核查**\n" + "\n".join(verified))
+        if len(verified) != len(checks) or any(c.finding == Finding.CONFLICT for c in checks):
+            notes.append("部分依据未通过一致性核验，请核对同一时点的记录。")
+    if state.get("runtime_rounds") or state.get("checks"):
+        lines.append("仅凭物料记录不能确认具体订单受影响的原因，还需核对订单关联和当时的库存状态。")
     lines.extend(notes)
     if state["review"]:
         lines.append("**建议核查顺序**\n"+"\n".join(f"{i}. {CHECKS[k]}" for i,k in enumerate(state["review"],1)))

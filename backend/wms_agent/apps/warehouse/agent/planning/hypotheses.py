@@ -32,3 +32,17 @@ def assess(observed):
             finding = Finding.PRESENT if True in values else Finding.ABSENT
         checks.append(Check(subject, finding, tuple(facts)))
     return tuple(checks)
+
+
+def verified_lines(checks, results, labels):
+    """展示前重验当前事实、来源和判断；失效或未登记的引用不进入答复。"""
+    from ..state.observation import observations
+    valid = assess(observations(results))
+    lines = []
+    for check in checks:
+        if check not in valid or not all(key in labels for key in check.sources):
+            continue
+        source = "、".join(labels[key] for key in check.sources)
+        suffix = f"（依据：{source}）" if source else ""
+        lines.append(f"- {check.subject}：{check.finding.value}{suffix}")
+    return lines

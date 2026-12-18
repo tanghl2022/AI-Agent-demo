@@ -65,7 +65,8 @@ def rule_intent(text: str) -> IntentResult | None:
         return None
     from ...state.goal import material_objectives, MATERIAL
     goals = material_objectives(text)
-    if goals and not text.startswith(("/", "知识库", "查知识库")):
+    from ...planning.policy import EXPLICIT
+    if goals and not EXPLICIT.match(text) and not text.startswith("/"):
         return IntentResult(intent="COMPOUND_READ", material_code=MATERIAL.search(text)[0],
                             diagnosis_cues=[g.cue for g in goals], confidence=1)
     if compound(text):

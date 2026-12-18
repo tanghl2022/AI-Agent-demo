@@ -77,3 +77,12 @@ def test_v111():
     assert pending(dict(results={"holds":{"status":"FAILED"}},tasks=["holds","stock","stock"])) == ["stock"]
     with pytest.raises(ValueError):
         pending(dict(tasks=list(range(PLANNING.max_tasks+1))))
+
+
+@pytest.mark.parametrize("prefix",["/rag ","查知识库:","知识库问答：","知识库 "])
+async def test_v112(chat,prefix):
+    ask,agent,model = chat
+    await ask(prefix+"今天有哪些出库订单，按规定如何处理？")
+    agent.documents.assert_not_awaited()
+    agent.rag.answer.assert_awaited_once()
+    model.ainvoke.assert_not_awaited()

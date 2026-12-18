@@ -1,10 +1,10 @@
 """识别复合目标、绑定范围并限制可选能力。"""
 import re
 from ..devices import CONTROL, IDENTIFIER
-from ..order_inquiry import MATERIAL
+from ..order_inquiry import MATERIAL, release_simulation
 from ..capabilities.selector import material_goals, multi_material_goal
 from .contracts import VCS
-from .policy import mixed, READ_APPROVAL
+from .policy import mixed, READ_APPROVAL, EXPLICIT, ORDER
 from ...models.diagnosis import CUE_COUNT, MAX_CUE_LENGTH, MIN_DIAGNOSIS_CONFIDENCE
 
 
@@ -56,6 +56,8 @@ def requires_interpretation(text):
 
     text = text.strip().rstrip("？?。！!")
     # 多子句今日查询不能仅因一处命中知识词而截断业务目标。
+    if release_simulation(text):
+        return False
     if TODAY.search(text) and JOIN.search(text) and not CONTROL.search(text):
         return True
     if CONTROL.search(text) or not (matches(text) or device_question(text)):
@@ -64,9 +66,8 @@ def requires_interpretation(text):
 
 
 def compound(text):
-    if text.strip().startswith(("/rag ", "查知识库", "知识库问答", "知识库：")):
+    if EXPLICIT.match(text.strip()):
         return False
-    from .policy import ORDER
     if TODAY.search(text) and ORDER.search(text) and JOIN.search(text.rstrip("？?。！!")):
         return True
     if mixed(text) or multi_material_goal(text):
@@ -76,13 +77,15 @@ def compound(text):
     material = MATERIAL.search(text) and re.search("库存|库位|预占", text)
     if len(set(MATERIAL.findall(text)))>1 and "库存" in text:
         return True
-    if device and (warehouse or material or re.search("入库|出库|发货|收货", text)):
+    # 按独立业务维度计数，不枚举跨域配对。这里只判定是否需要规划。
+    orders = set(ORDER.findall(text))
+    operation = warehouse and re.search("概览|运行|整体|运营", text)
+    if device and (warehouse or re.search("入库|出库|发货|收货",text)):
         return True
-    if TODAY.search(text) and "入库订单" in text and "出库订单" in text:
+    if TODAY.search(text) and len(orders)>1:
         return True
-    return bool(JOIN.search(text.rstrip("？?。")) and (
-        warehouse and material or material and "库存" in text and "库位" in text
-        or warehouse and re.search("概览|运行|整体|运营",text) and re.search("入库订单|出库订单",text)))
+    facets = (device,material,operation,orders and TODAY.search(text))
+    return bool((device or JOIN.search(text.rstrip("？?。"))) and sum(map(bool,facets)) >= 2)
 
 
 def order_filter(text, key):

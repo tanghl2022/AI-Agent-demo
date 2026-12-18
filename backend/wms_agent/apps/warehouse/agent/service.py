@@ -8,9 +8,12 @@ from typing import Any
 from wms_agent.apps.warehouse.models.request_context import RequestContext
 
 
+from .planning.policy import EXPLICIT
+
+
 def knowledge_question(message):
     text = message.strip()
-    explicit = re.match(r"^(?:/rag\s+|(?:知识库问答|查知识库|知识库)[：:\s]+)(.+)$", text, re.S)
+    explicit = EXPLICIT.match(text)
     if explicit:
         return explicit[1].strip()
     # Keep live order diagnostics and operational follow-ups on their existing routes.
@@ -92,7 +95,7 @@ class AgentService:
         from .planning.routing import requires_interpretation
         from .planning.conditional import conditional
         from .state.goal import material_objectives
-        if (material_objectives(message) or conditional(message) or compound(message) or device_question(message) or requires_interpretation(message)) and not message.strip().startswith(("/rag ", "知识库：", "查知识库：", "知识库问答")):
+        if (material_objectives(message) or conditional(message) or compound(message) or device_question(message) or requires_interpretation(message)) and not EXPLICIT.match(message.strip()):
             self.health_focus.forget(focus_key)
             return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
         question = knowledge_question(message) if self.rag else None
@@ -100,11 +103,11 @@ class AgentService:
             if rule_intent(message) is not None:
                 self.health_focus.forget(focus_key)
                 return await self._graph_chat(conversation_id, message, request_id, request_context, focus_key)
-            from .order_inquiry import dispatch, HOLD
+            from .order_inquiry import dispatch, HOLD, release_simulation
             previous = self.health_focus.get(focus_key)
             code = previous.material if previous else ""
             text = message.strip()
-            if re.search("假设释放|如果释放|模拟释放|释放后",text) and "预占" in text and re.search("今日|今天",text):
+            if release_simulation(text):
                 from .order_inquiry import MATERIAL
                 codes=MATERIAL.findall(text)
                 target=codes[0] if len(codes)==1 else code if not codes and previous and previous.topic=="holds" else ""

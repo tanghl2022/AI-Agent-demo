@@ -10,6 +10,12 @@ POLICY = re.compile(r"结合制度|参照制度|按照制度|根据制度|按制
 MATERIAL = re.compile(r"(?<![A-Za-z0-9_-])MAT[A-Za-z0-9_-]+", re.I)
 
 
+def release_simulation(text):
+    """只读预占测算使用既有会话绑定，不能转为实际释放。"""
+    return bool(HOLD.search(text) and re.search("假设释放|如果释放|模拟释放|释放后",text)
+                and re.search("今日|今天",text))
+
+
 async def investigate(text, reader, warehouse, previous, rag):
     """Join current reservations with outgoing shortages, optionally cite authorized policy."""
     codes = re.findall(r"[A-Za-z][A-Za-z0-9_-]*",text)

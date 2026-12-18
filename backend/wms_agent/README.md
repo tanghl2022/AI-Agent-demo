@@ -69,3 +69,6 @@ V103 在 `apps/warehouse/agent/capabilities/catalog.py` 注册企业知识检索
 
 
 V104 的 apps/knowledge/references.py 按知识库、标题和版本聚合已核验引用。原件仅在点击时经 reference 操作访问，Java 每次重新鉴权。
+
+## V105～V114 只读规划
+在 apps/warehouse/agent 下，capabilities/descriptor.py 维护内置能力，semantic.py 根据请求绑定可用范围，search.py 在本地排序。planning 负责计划校验和有界执行，state/observation.py 生成供复核的证据摘要。新增能力先核对授权、输入输出和执行处理器。见 [评测与回退](../../deliveries/D-114/README.md)。

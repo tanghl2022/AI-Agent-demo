@@ -99,3 +99,13 @@ def test_v113():
         assert result["eligible"] == len(LABELS) and "_selection" not in current.get()
     finally:
         current.reset(token)
+
+
+async def test_v114(chat):
+    ask,agent,model = chat
+    agent.planner = AsyncMock(return_value=Plan(tasks=["shipments"],analysis=True))
+    result = await ask("今天 MAT001 的出库订单缺货，为什么？")
+    assert "未查到" in result["answer"]
+    agent.planner.assert_awaited_once()
+    model.ainvoke.assert_not_awaited()
+    agent.documents.assert_awaited_once()

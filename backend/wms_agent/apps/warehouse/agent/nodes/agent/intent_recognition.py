@@ -182,17 +182,17 @@ def create_intent_recognition_node(
         result = direct
         if result is None:
             from ...planning.contracts import LABELS
-            from ...capabilities.catalog import describe
             from ...capabilities.semantic import available
-            from ...capabilities.search import search
+            from ...capabilities.search import preview
             from wms_agent.security.context import principal
             # 独立意图评测无业务上下文，只提供公共标签，不能执行读取。
             access = runtime.context if runtime is not None else None
             labels = available(user_message,access,principal.get()) if access else LABELS
-            shortlist = search(user_message, labels)
+            shortlist = preview(user_message, labels)
             messages = [
                 ("system", INTENT_RECOGNITION_SYSTEM_PROMPT +
-                 f"\n填 targets 时，按原文顺序在 capabilities 填入每个目标对应的唯一能力键 {describe(shortlist)}。"
+                 f"\n填 targets 时，按原文顺序在 capabilities 填入每个目标对应的唯一能力键 {shortlist}。"
+                 "候选不足时保留原文目标，capabilities 留空，用 tool_queries 按目标给出业务检索词或业务域名，不写参数。已能选键时不填检索词。"
                  "要求自主调查选 COMPOUND_READ，填 investigate=true，单个调查目标也要摘录。条件后指定具体查询则为 false。"
                  "调查方式、回答格式和建议不单列目标。保留明确要求的仓库概览。"
                  "同类单据的全仓查询与指定物料查询分为两个目标，可重复选同一单据键。"
@@ -261,11 +261,16 @@ def create_intent_recognition_node(
             )
 
         goal = grounded_goal(user_message, result) if result.intent.value == "COMPOUND_READ" else None
+        discovery = {}
+        if direct is None and result.targets and result.tool_queries and not result.capabilities:
+            from ...capabilities.search import discover
+            discovery = {"discovered": discover(result.tool_queries, labels)}
         return {
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
-            "turn_draft": dict(tasks=result.capabilities, unfinished=result.unfinished, analysis=result.investigate)
-                          if result.targets and (result.capabilities or result.investigate) else {},
+            "turn_draft": dict(tasks=result.capabilities, unfinished=result.unfinished,
+                               analysis=result.investigate, **discovery)
+                          if result.targets and (result.capabilities or result.investigate or discovery) else {},
             "turn_targets": grounded_targets(user_message, result.targets, result.confidence,
                                              investigate=result.investigate)
                             if result.intent.value == "COMPOUND_READ" and not result.diagnosis_goal else [],

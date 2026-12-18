@@ -16,6 +16,38 @@ INDEX = {key:terms(spec.label+" "+spec.description) for key,spec in DIRECTORY.it
 VECTORS = {key: concepts(f"{spec.label} {spec.description}", True)
            for key, spec in DIRECTORY.items()}
 
+# 目录名仅用于发现，不是可执行键或外部服务地址。
+DOMAINS = {"documents": "仓库单据", "investigation": "库存库位",
+           "devices": "设备演练", "rag": "制度知识"}
+
+
+def domain(key):
+    spec = DIRECTORY.get(key)
+    return DOMAINS.get(spec.provider, "扩展记录") if spec else "扩展记录"
+
+
+def preview(text, labels):
+    """优先展示命中项的用途，剩余候选用短标签，域名只从本次可用能力生成。"""
+    import json
+    from .catalog import describe
+    candidates = search(text, labels)
+    details = describe(dict(list(candidates.items())[:PLANNING.preview_limit]))
+    domains = list(dict.fromkeys(domain(key) for key in labels))
+    return json.dumps({"业务域": domains, "候选": {**candidates, **details}},
+                      ensure_ascii=False, separators=(",", ":"))
+
+
+def discover(queries, labels):
+    """按业务词、英文能力名或域名检索，保留每个搜索词的首选，不以零分项填充。"""
+    rankings = []
+    for query in dict.fromkeys(q.strip().lower() for q in queries if q.strip()):
+        ordered, hits = _rank(query, labels)
+        direct = [key for key in labels if query in (domain(key), key.lower())]
+        rankings.append(direct or [key for key in ordered if key in hits])
+    unique = dict.fromkeys(keys[i] for i in range(PLANNING.search_limit)
+                           for keys in rankings if i < len(keys))
+    return list(unique)[:PLANNING.search_limit]
+
 
 def _rank(text, labels, required=()):
     """返回本次候选排序及实际命中集合。"""

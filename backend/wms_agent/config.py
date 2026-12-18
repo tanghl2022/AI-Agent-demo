@@ -14,6 +14,7 @@ class PlanningLimits:
     max_replans: int = 2
     runtime_seconds: int = 45
     search_limit: int = 6
+    preview_limit: int = 3  # 首轮仅对最相关的能力披露详细描述
     max_parallel: int = 5
     task_seconds: int = 14
     inference_seconds: int = 7

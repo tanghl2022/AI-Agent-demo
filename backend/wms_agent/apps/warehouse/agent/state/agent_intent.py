@@ -1,6 +1,7 @@
 from enum import Enum
+from typing import Annotated
 from wms_agent.config import PLANNING
-from ...models.diagnosis import DeviceGoal, CUE_COUNT, OrderKey
+from ...models.diagnosis import DeviceGoal, CUE_COUNT, OrderKey, MAX_CUE_LENGTH
 
 from pydantic import BaseModel, Field
 
@@ -45,6 +46,8 @@ class IntentResult(BaseModel):
     diagnosis_goal: DeviceGoal | None = None
 
     capabilities: list[str] = Field(default_factory=list, max_length=PLANNING.max_tasks)
+    tool_queries: list[Annotated[str, Field(max_length=MAX_CUE_LENGTH)]] = Field(
+        default_factory=list, max_length=PLANNING.max_tasks)
     investigate: bool = Field(default=False, description="要求根据证据自主调查，且未指定条件成立后才执行的具体查询")
     unfinished: list[OrderKey] = Field(default_factory=list, max_length=PLANNING.max_tasks)
     targets: list[str] = Field(default_factory=list, max_length=PLANNING.max_tasks)

@@ -48,9 +48,13 @@ async def select_targets(text, targets, access, who, draft=None):
     from .search import search
     if not grounded_targets(text, targets, 1, investigate=bool(draft and draft.get("analysis"))):
         return None
+    discovered = (draft or {}).get("discovered")
     if draft and not draft.get("tasks"):
         draft = None
     labels = available(text, access, who)
+    if discovered is not None:
+        # 绑定时再次求交，检索命中不能直接成为执行计划。
+        labels = {key: labels[key] for key in discovered if key in labels}
     catalog = search(text, labels) if draft else search(text, labels, goals=targets)
     if not catalog:
         return None

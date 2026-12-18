@@ -42,3 +42,12 @@ async def test_v108(chat):
     assert agent.documents.await_args.args[1]["state"] == "UNFINISHED"
     assert "演练设备" not in str(model.ainvoke.await_args.args[0][0][1].split("唯一能力键")[-1])
     agent.rag.search.assert_awaited_once()
+
+
+def test_v109():
+    from wms_agent.apps.warehouse.agent.state.observation import Observation
+    row = dict(status="SUCCESS",answer="secret",policy_scope=dict(matched=False,states=["secret"]))
+    empty = Observation.from_result("shipments",row)
+    assert empty.matched is False and empty.evidence and "secret" not in str(empty.summary())
+    denied = Observation.from_result("shipments",dict(row,status="FAILED"))
+    assert denied.matched is None and not denied.evidence

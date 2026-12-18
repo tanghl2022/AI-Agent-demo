@@ -62,8 +62,9 @@ async def reconcile(results, access, text, previous):
         return
     hits = item.pop("hits")
     related = item.pop("related")
+    from ..state.observation import Observation
     observations = {
-        LABELS[k]: {"status": v["status"], **v.get("policy_scope", {})}
+        LABELS[k]: Observation.from_result(k,v).summary()
         for k, v in {**previous, **results}.items() if k in LABELS and k != KNOWLEDGE
     }
     token = result_status.set(None)

@@ -23,7 +23,7 @@ def test_isolation_and_composition():
 
 
 def test_missing_method_stops(monkeypatch):
-    def missing(name):
-        raise FileNotFoundError(name)
-    monkeypatch.setattr(skills, "_read", missing)
+    def missing():
+        raise FileNotFoundError("SKILL.md")
+    monkeypatch.setattr(skills, "catalog", missing)
     assert not skills.prompt_for(["stock"])

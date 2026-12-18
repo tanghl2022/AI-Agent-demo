@@ -1,33 +1,27 @@
-"""只从随应用交付的显式注册表加载调查方法，不解析外部路径或执行脚本。"""
+"""仓储复核的能力范围和决策提示，业务方法由独立目录提供。"""
 from functools import cache
-from importlib.resources import files
-from types import MappingProxyType
+import logging
 
-from ...models.diagnosis import FollowUp
+from wms_agent.apps import skills
+from ...models.diagnosis import FOLLOW_UP_READS
+from ..capabilities.descriptor import DIRECTORY
 
-
-METHODS = MappingProxyType({
-    "stock": "stock.md",
-    "holds": "holds.md",
-    FollowUp.OPEN_INBOUND: "inbound.md",
-    FollowUp.OPEN_OUTBOUND: "outbound.md",
-})
+ACTIONS = frozenset(key for key, spec in DIRECTORY.items() if spec.investigates).union(FOLLOW_UP_READS)
 DECISION = ("根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
             "证据已足够或不确定仅选 stop。不得生成参数，analysis=false。")
 
 
 @cache
-def _read(name: str) -> str:
-    """只缓存包内静态方法文本，更新随应用重启生效。"""
-    return files(__package__).joinpath("skills", name).read_text(encoding="utf8").strip()
+def catalog() -> skills.Catalog:
+    """每进程首次复核时发现，随应用重启更新。仅缓存静态方法。"""
+    return skills.discover(skills.WAREHOUSE_ROOT, ACTIONS)
 
 
 def prompt_for(actions) -> str:
-    """输入已绑定候选。方法缺失时保留已有结果并停止本轮复核。"""
+    """方法缺失或目录损坏时停止补查，已有结果仍进入核验。"""
     try:
-        methods = [_read(METHODS[key]) for key in dict.fromkeys(actions)]
-    except (KeyError, OSError, UnicodeError):
+        methods = catalog().methods(actions)
+    except (OSError, ValueError) as exc:
+        logging.getLogger(__name__).warning("业务 Skills 目录不可用 %s", exc)
         return ""
-    if not methods or not all(methods):
-        return ""
-    return "\n".join([DECISION, *methods])
+    return "\n".join([DECISION, *methods]) if methods else ""

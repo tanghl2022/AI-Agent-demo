@@ -18,7 +18,7 @@ def test_package_root_is_only_entry_points_config_and_composition():
 
 
 def test_knowledge_and_observability_do_not_open_mcp_or_database_connections():
-    for folder in ("apps/knowledge", "observability", "apps/warehouse/agent/planning"):
+    for folder in ("apps/knowledge", "apps/skills", "observability", "apps/warehouse/agent/planning"):
         for path in (ROOT / folder).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.ImportFrom):

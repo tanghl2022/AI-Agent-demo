@@ -74,3 +74,5 @@ V104 的 apps/knowledge/references.py 按知识库、标题和版本聚合已核
 在 apps/warehouse/agent 下，capabilities/descriptor.py 维护内置能力，semantic.py 根据请求绑定可用范围，search.py 在本地排序。planning 负责计划校验和有界执行，state/observation.py 生成供复核的证据摘要。新增能力先核对授权、输入输出和执行处理器。见 [评测与回退](../../deliveries/D-114/README.md)。
 
 V115 在 planning/replanning.py 判断补查是否产生新证据，graph.py 仅在仍有调查目标时继续。见 [受控复核](../../deliveries/D-115/README.md)。
+
+V116 在 capabilities/descriptor.py 的 search_phrases 维护本地口语短语。search.py 在本次允许的候选内排序，catalog.describe 保持精简。见 [检索验收](../../deliveries/D-116/README.md)。

@@ -19,7 +19,10 @@ def search(text, labels, required=(), *, record=True):
     query = terms(text)
     scores = {key: len(query & (INDEX[key] if key in INDEX else terms(label)))
               for key,label in labels.items()}
-    ordered = sorted(labels,key=lambda key:(key not in required,-scores[key]))
+    # 完整口语短语优先于零散双字，重复说法不叠加权重。
+    matched = {key for key in labels if key in DIRECTORY
+               and any(phrase in text for phrase in DIRECTORY[key].search_phrases)}
+    ordered = sorted(labels, key=lambda key: (key not in required, key not in matched, -scores[key]))
     limit = max(PLANNING.search_limit, len(set(required).intersection(labels)))
     selected = {key:labels[key] for key in ordered[:limit]}
     from wms_agent.observability.context import current

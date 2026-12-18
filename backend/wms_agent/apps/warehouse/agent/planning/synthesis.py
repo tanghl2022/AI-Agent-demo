@@ -87,7 +87,7 @@ async def compose(state: Work):
     if state["review"]:
         lines.append("**建议核查顺序**\n"+"\n".join(f"{i}. {CHECKS[k]}" for i,k in enumerate(state["review"],1)))
     if KNOWLEDGE in results:
-        lines.append("**制度核对**\n" + results[KNOWLEDGE]["answer"])
+        lines.append(f"**{labels[KNOWLEDGE]}**\n" + results[KNOWLEDGE]["answer"])
     ok = [r["status"] for r in results.values()]
     status = "PARTIAL" if notes or any(x!="SUCCESS" for x in ok) else "SUCCESS"
     if not any(x in {"SUCCESS","PARTIAL"} for x in ok):

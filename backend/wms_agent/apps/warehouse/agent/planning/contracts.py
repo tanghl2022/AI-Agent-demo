@@ -5,9 +5,9 @@ from ...models.diagnosis import DeviceGoal, FollowUp
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
-KNOWLEDGE = "knowledge"
+from ..capabilities.catalog import KNOWLEDGE, KNOWLEDGE_LABEL
 Capability = Literal["knowledge","warehouse","stock","locations","receipts","shipments","holds","devices","alarms","device"]
-LABELS = {KNOWLEDGE:"管理制度与审批依据", "warehouse":"今日仓库概览", "stock":"物料库存", "locations":"物料库位",
+LABELS = {KNOWLEDGE:KNOWLEDGE_LABEL, "warehouse":"今日仓库概览", "stock":"物料库存", "locations":"物料库位",
           "receipts":"今日入库订单", "shipments":"今日出库订单", "holds":"物料预占明细",
           "devices":"演练设备概览", "alarms":"演练活动告警", "device":"演练单机状态"}
 VCS = frozenset(DeviceGoal)

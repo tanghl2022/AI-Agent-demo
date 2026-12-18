@@ -50,7 +50,8 @@ async def collect(state: Work, runtime: Runtime):
         publisher = get_event_publisher()
         async def emit(event, status):
             if publisher:
-                owner = specialist_for(key)
+                from ..capabilities.catalog import BUILTINS
+                owner = "能力" if key in BUILTINS else specialist_for(key)
                 await publisher.publish(event, node="investigation", status=status,
                     data={"toolName": labels[key], "success": status == "SUCCESS",
                           **({"specialist": owner} if owner else {})})

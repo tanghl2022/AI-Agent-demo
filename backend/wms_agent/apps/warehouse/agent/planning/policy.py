@@ -1,6 +1,5 @@
 """识别同时需要现场事实和制度解释的请求，不为每对能力定义工作流。"""
 import re
-from .contracts import KNOWLEDGE
 
 POLICY = re.compile("制度|规程|规范|管理办法|操作流程|处理流程|知识库|审批|如何处理|怎么处理")
 ORDER = re.compile("(?:出库|入库)订?单|发货单|收货单")
@@ -20,12 +19,3 @@ def mixed(text):
     return bool((TODAY.search(text) and (ORDER.search(text) or re.search("概览|运行情况|运营情况", text)))
                 or (MATERIAL.search(text) and any(material_goals(text)) and not ORDER.search(text))
                 or (EQUIPMENT.search(text) and re.search("当前|今天|状态|告警", text)))
-
-
-def bind_policy(text, access, required, notes):
-    if not mixed(text):
-        return
-    if not getattr(access, "rag", None):
-        notes.append("当前未启用知识检索，未核实制度依据。")
-    elif required or not notes:
-        required.append(KNOWLEDGE)

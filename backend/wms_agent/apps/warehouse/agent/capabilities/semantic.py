@@ -1,7 +1,7 @@
 """让已有规划模型从本轮可用目录选择能力。模型不接收工具声明、凭证或参数。"""
 from ..order_inquiry import MATERIAL
 from ..devices import IDENTIFIER
-from .catalog import bind_tools
+from .catalog import bind_tools, describe, BUILTINS
 from ...models.diagnosis import MIN_DIAGNOSIS_CONFIDENCE, MAX_CUE_LENGTH
 from wms_agent.config import PLANNING
 
@@ -26,13 +26,11 @@ def grounded_targets(text, targets, confidence):
 
 def available(text, access, who):
     """通过范围检查后再按依赖和原文实体绑定，枚举以本地标签为准。"""
-    from ..planning.contracts import KNOWLEDGE, LABELS
+    from ..planning.contracts import LABELS
     codes = set(MATERIAL.findall(text))
     if not who or not who.get("warehouse") or len(codes) > 1 or IDENTIFIER.search(text):
         return {}
     keys = []
-    if getattr(access, "rag", None):
-        keys.append(KNOWLEDGE)
     if access.documents:
         keys.extend(("warehouse", "receipts", "shipments"))
         if codes:
@@ -43,7 +41,7 @@ def available(text, access, who):
         keys.extend(("devices", "alarms"))
     catalog = {key: LABELS[key] for key in keys}
     for key, tool in bind_tools(text, access, who).items():
-        if key not in LABELS:
+        if key in BUILTINS or key not in LABELS:
             catalog[key] = tool.label
     return catalog
 
@@ -61,7 +59,7 @@ async def select_targets(text, targets, access, who, draft=None):
                           unfinished=(list[Literal["receipts", "shipments"]], []))
     # 已有分类草案只做本地核验。旧模型或独立规划入口未提供时才需要模型选键。
     proposal = schema.model_validate(draft) if draft else await infer(access.planner, schema,
-        f"只读能力目录 {catalog}。按给定目标顺序逐项选择一个最匹配的键，tasks 不可重复。"
+        f"只读能力目录 {describe(catalog)}。按给定目标顺序逐项选择一个最匹配的键，tasks 不可重复。"
         "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
         str(targets))
     if not proposal or len(proposal.tasks) != len(targets) or len(set(proposal.tasks)) != len(targets):

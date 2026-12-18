@@ -63,3 +63,6 @@ apps/warehouse/api/agent_stream_router.py 为每次聊天绑定 apps/knowledge/d
 ### 业务和制度联合查询
 
 `apps/warehouse/agent/planning/policy.py` 负责识别明确混合请求。口语多目标经意图模型和 `capabilities/semantic.py` 核对原文与可用能力。`planning/fusion.py` 复用知识中心检索、补查和生成，接收 Java 校验后的订单状态摘要。业务行由单据读取器直接展示，不进入综合回答提示词。审批条件仅作参考。
+
+
+V103 在 `apps/warehouse/agent/capabilities/catalog.py` 注册企业知识检索。描述供模型选键，工厂按本轮请求绑定检索器。不得从模型读取身份或服务地址。

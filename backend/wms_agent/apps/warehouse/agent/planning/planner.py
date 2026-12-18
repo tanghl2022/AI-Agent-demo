@@ -7,7 +7,7 @@ from wms_agent.observability.context import current, measured, stage
 from .contracts import LABELS, VCS, Plan, Review, Work, plan_contract
 from .routing import IMPACT, candidates
 from wms_agent.security.context import principal
-from ..capabilities.catalog import extend_choices
+from ..capabilities.catalog import extend_choices, describe
 
 
 def create_planner(model):
@@ -77,7 +77,8 @@ async def propose(state: Work, runtime: Runtime):
                     analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)
     from .contracts import KNOWLEDGE
-    if KNOWLEDGE in choices:
+    from .policy import mixed
+    if mixed(text):
         pair = False
     if pair:
         # 仍经过 candidates 的范围、写入、身份约束；证据不完整就澄清。
@@ -91,6 +92,8 @@ async def propose(state: Work, runtime: Runtime):
     extensions = {}
     if choices and not semantic_goal and not pair:
         extensions = extend_choices(text, access, principal.get(), choices, notes)
+        if mixed(text) and KNOWLEDGE not in choices:
+            notes.append("当前未启用知识检索，未核实制度依据。")
 
     if not choices:
         return dict(tasks=[], analysis=False, fallback=False, notices=notes or ["请明确需要查询的业务范围。"])
@@ -98,17 +101,17 @@ async def propose(state: Work, runtime: Runtime):
         # 意图模型已联合给出目标，复用通过范围校验的计划，避免再次拆句。
         return dict(tasks=required, analysis=True, fallback=False, notices=notes)
     catalog = {key:extensions[key].label if key in extensions else LABELS[key] for key in choices}
-    if KNOWLEDGE in required and set(choices) == set(required) and len(required) <= PLANNING.max_tasks:
-        # 确定目标无需再次让模型排列任务，保留检索与综合回答的预算。
-        return dict(tasks=required, labels=catalog, analysis=True, fallback=False, notices=notes)
     proposal = await infer(access.planner, plan_contract(catalog),
-        f"逐项覆盖用户明确要求的查询，tasks 只填下列字典的键，不能填中文标签。候选 {catalog}。"
+        f"逐项覆盖用户明确要求的查询，tasks 只填下列字典的键，不能填中文标签。候选 {describe(catalog)}。"
         "同时要求实时事实与制度时分别选择业务和知识能力，询问审批要求只读。"
         "仓库概览包含今日收发与缺货汇总，只有需要订单明细才选订单。设备全为演练。"
         "设备概览已含告警，仅查告警可单独选 alarms。需因果或对比分析时 analysis=true。"
         "不生成参数、指令或用户未要求的查询。", text)
     fallback = proposal is None or not set(proposal.tasks).issubset(choices)
     tasks = list(dict.fromkeys(([] if fallback else proposal.tasks) + required))
+    # 无规划器的离线部署仅兼容旧版明确混合查询。有效模型计划优先。
+    if access.planner is None and mixed(text) and KNOWLEDGE in choices:
+        tasks.append(KNOWLEDGE)
     if pair and not tasks:
         return dict(tasks=[], analysis=False, fallback=fallback, notices=["请确认是否同时查询该物料的库存与库位。"])
     if extensions and not extensions.keys() <= set(tasks):

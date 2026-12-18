@@ -9,7 +9,7 @@ const labels: Record<string,string> = {
 </script>
 <template>
   <details class="summary">
-    <summary>{{summary.knowledge ? '查看知识检索过程' : '查看核查过程'}}（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
+    <summary>{{summary.knowledge ? (summary.goals?.length ? '查看联合核查过程' : '查看知识检索过程') : '查看核查过程'}}（模型 {{summary.calls}} 次，工具 {{summary.tools}} 次）
       <span v-if="summary.goals?.length">目标完成 {{summary.goals.filter(g=>g.covered).length}}/{{summary.goals.length}}</span>
     </summary>
     <KnowledgeTrace v-if="summary.knowledge" :trace="summary.knowledge" />

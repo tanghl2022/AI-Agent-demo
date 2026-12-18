@@ -4,7 +4,7 @@ from ..devices import CONTROL, IDENTIFIER
 from ..order_inquiry import MATERIAL
 from ..capabilities.selector import material_goals, multi_material_goal
 from .contracts import VCS
-from .policy import mixed, bind_policy, READ_APPROVAL
+from .policy import mixed, READ_APPROVAL
 from ...models.diagnosis import CUE_COUNT, MAX_CUE_LENGTH, MIN_DIAGNOSIS_CONFIDENCE
 
 
@@ -67,6 +67,9 @@ def requires_interpretation(text):
 def compound(text):
     if text.strip().startswith(("/rag ", "查知识库", "知识库问答", "知识库：")):
         return False
+    from .policy import ORDER
+    if TODAY.search(text) and ORDER.search(text) and JOIN.search(text.rstrip("？?。！!")):
+        return True
     if mixed(text) or multi_material_goal(text):
         return True
     device = EQUIPMENT.search(text) or IDENTIFIER.search(text)
@@ -147,7 +150,6 @@ def candidates(text, access, semantic_goal=None):
                 required.append(semantic_goal)
             else:
                 choices.extend(["devices","alarms"])
-    bind_policy(text, access, required, notes)
     if not access.documents and any(t in choices+required for t in ("warehouse","receipts","shipments","holds")):
         notes.append("当前未启用仓库单据查询。")
         choices = [k for k in choices if k!="warehouse"]

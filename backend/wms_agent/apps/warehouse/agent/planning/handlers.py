@@ -6,10 +6,9 @@ from functools import partial
 from ...subagents.device_analysis.agent import DeviceAnalysisSubAgent
 from ...subagents.warehouse_operation.agent import WarehouseOperationSubAgent
 from ..documents import analyze
-from ..capabilities.catalog import bind_tools
+from ..capabilities.catalog import bind_tools, BUILTINS
 from ..order_inquiry import MATERIAL
 from .routing import order_filter
-from .contracts import KNOWLEDGE
 from ...models.diagnosis import DeviceGoal
 
 
@@ -71,13 +70,15 @@ def create_handlers(text, access, who, documents, signals, gate, unfinished=(), 
         async with gate:
             return await tool.invoke()
 
-    async def knowledge():
-        from .fusion import retrieve
-        async with gate:
-            return await retrieve(access.rag, text)
+    async def builtin(key):
+        # 注册所有内建处理器，执行时再校验本轮的身份和读取器。
+        tool = BUILTINS[key].bind(text, access, who)
+        if tool is None:
+            raise PermissionError("当前请求未绑定该能力")
+        return await execute(tool)
 
     handlers = {
-        KNOWLEDGE: knowledge,
+        **{key: partial(builtin, key) for key in BUILTINS},
         "warehouse": warehouse,
         **{goal.value: partial(device, goal) for goal in DeviceGoal},
         "receipts": partial(document, "receipts", "今日入库订单"),

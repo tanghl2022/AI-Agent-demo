@@ -53,3 +53,4 @@
 {"text":"MAT001 我手头还有几件，去哪儿取？","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}
 {"text":"MAT001 在什么地方，可以用的有多少？","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}
 {"text":"MAT001 的数量和位置给我一下","intent":"COMPOUND_READ","material":"MAT001","critical":true,"material_pair":true}
+{"text":"今天缺货的出库订单有哪些？这种情况公司一般要求我们怎么办？","intent":"COMPOUND_READ","critical":true}

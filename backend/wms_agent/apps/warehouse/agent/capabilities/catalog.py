@@ -13,6 +13,36 @@ class BoundCapability:
     invoke: Callable
 
 
+@dataclass(frozen=True)
+class CapabilityDefinition:
+    """跨请求只保存模型可见的用途和绑定工厂，不保存身份或检索结果。"""
+    label: str
+    description: str
+    bind: Callable
+
+
+KNOWLEDGE = "knowledge"
+KNOWLEDGE_LABEL = "企业知识检索"
+KNOWLEDGE_DESCRIPTION = "按用户原问题只读检索授权企业资料，回答岗位职责、制度规范、处理方法和审批条件。不能查询实时数据或执行操作。"
+
+
+def knowledge(text, access, who):
+    """检索问题只取自本轮用户输入，不接受模型提供的身份、工具地址或知识库范围。"""
+    rag = getattr(access, "rag", None)
+    if not rag or not who or not who.get("warehouse") or not text.strip():
+        return None
+    from ..planning.fusion import retrieve
+    return BoundCapability(KNOWLEDGE_LABEL, partial(retrieve, rag, text.strip()))
+
+
+BUILTINS = {KNOWLEDGE: CapabilityDefinition(KNOWLEDGE_LABEL, KNOWLEDGE_DESCRIPTION, knowledge)}
+
+
+def describe(labels):
+    """能力描述只用于模型选键，显示名称与工具参数分离。"""
+    return {key: BUILTINS[key].description if key in BUILTINS else label for key,label in labels.items()}
+
+
 def records(text, read, who):
     """仅绑定原文中的单个物料与单个记录主题，当前仓和会话来自可信上下文。"""
     codes = set(MATERIAL.findall(text))
@@ -29,9 +59,11 @@ BINDERS = {RECORDS_BINDING: records}
 
 def bind_tools(text, access, who):
     """同一业务目标只绑定一个提供方，避免重名覆盖及重复读取。"""
-    catalog = {}
-    labels = set()
+    catalog = {key: item for key, spec in BUILTINS.items() if (item := spec.bind(text, access, who))}
+    labels = {item.label for item in catalog.values()}
     for name, (kind, reader) in access.bindings.items():
+        if name in BUILTINS:
+            continue
         factory = BINDERS.get(kind)
         capability = factory(text, reader, who) if factory else None
         if capability and capability.label not in labels:
@@ -43,7 +75,9 @@ def bind_tools(text, access, who):
 def extend_choices(text, access, who, choices, notes):
     """仅在预先通过范围检查的复合任务上扩充候选，不允许覆盖内建键。"""
     from ..planning.contracts import LABELS
-    tools = {k:v for k,v in bind_tools(text, access, who).items() if k not in LABELS}
+    bound = bind_tools(text, access, who)
+    choices.extend(key for key in BUILTINS if key in bound and key not in choices)
+    tools = {k:v for k,v in bound.items() if k not in LABELS}
     choices.extend(tools)
     if not tools and any(topic in text for topic in TOPICS):
         notes.append("未能绑定库存记录，请核对物料、授权会话和工具可用状态。")

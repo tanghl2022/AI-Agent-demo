@@ -30,3 +30,12 @@ it('展示知识证据、分数和阶段，安全转义片段',async()=>{
       sources:[{index:1,source:'制度 p2',preview:'<script>x</script>',chars:18,sent:true,cited:true,scores:{RRF:0.03}}]}}}))
   for(const value of ['知识检索过程','12 ms','RRF 0.03','已引用','&lt;script&gt;']) expect(html).toContain(value)
 })
+
+
+it('区分联合核查与单独知识检索',async()=>{
+  const html=await renderToString(h(ExecutionCard,{summary:{calls:1,tools:2,tokens:100,missing:0,steps:[],
+    goals:[{label:'企业知识检索',capability:'knowledge',covered:true,supplemental:false}],
+    knowledge:{stages:[],sources:[]}}}))
+  expect(html).toContain('查看联合核查过程')
+  expect(html).toContain('企业知识检索')
+})

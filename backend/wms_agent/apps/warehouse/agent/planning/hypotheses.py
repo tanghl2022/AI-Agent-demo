@@ -46,3 +46,39 @@ def verified_lines(checks, results, labels):
         suffix = f"（依据：{source}）" if source else ""
         lines.append(f"- {check.subject}：{check.finding.value}{suffix}")
     return lines
+
+
+def compare(results):
+    """并列评估当前限制与未结迹象。反证仅在该读取范围内有效。"""
+    from ..state.observation import observations
+    from ...models.diagnosis import FOLLOW_UP_READS
+    observed = observations(results)
+    comparisons = {}
+    if any(item.active_hold is not None or item.frozen is not None or "SHORT" in item.triggers
+           for item in observed.values()):
+        for check in assess(observed):
+            comparisons[check.subject] = check.finding
+    for action, spec in FOLLOW_UP_READS.items():
+        if action not in results:
+            continue
+        row = results[action]
+        value = row.get("backlog")
+        valid = observed[action].complete and type(value) is bool
+        comparisons[spec.label] = (Finding.UNKNOWN if not valid else
+                                   Finding.PRESENT if value else Finding.ABSENT)
+    return comparisons
+
+
+def competing_lines(results):
+    """区分并存、反证、缺失和来源冲突，不给未经证实的原因排概率。"""
+    findings = compare(results)
+    lines = []
+    if Finding.CONFLICT in findings.values():
+        return ["来源有冲突，暂缓判断主因，先核对查询时点和范围。"]
+    positive = [key for key, finding in findings.items() if finding == Finding.PRESENT]
+    negative = [key for key, finding in findings.items() if finding == Finding.ABSENT]
+    if len(positive) > 1:
+        lines.append("、".join(positive) + "均有记录，尚不能区分主因。")
+    if negative:
+        lines.append("当前记录不支持“" + "、".join(negative) + "”，不能据此排除历史情况。")
+    return lines

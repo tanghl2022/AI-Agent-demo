@@ -113,6 +113,15 @@ async def compose(state: Work):
             lines.append("**建议**　按缺货订单核对需求和当时的可用库存，再核查关联预占的有效性。")
         elif not item.complete:
             notes.append("指定物料的单据证据不足，不能确认缺货原因。建议核对订单号、业务日期及明细权限。")
+    if state["analysis"] and not state["fallback"]:
+        from .evidence_gaps import gaps
+        from .hypotheses import competing_lines
+        comparison = competing_lines(results)
+        if comparison:
+            lines.append("**假设对照**　" + " ".join(comparison))
+        missing = gaps(results, state.get("remaining_checks", ()))
+        if missing:
+            lines.append("**尚缺证据**　" + "；".join(missing))
     lines.extend(notes)
     if state["review"]:
         lines.append("**建议核查顺序**\n"+"\n".join(f"{i}. {CHECKS[k]}" for i,k in enumerate(state["review"],1)))

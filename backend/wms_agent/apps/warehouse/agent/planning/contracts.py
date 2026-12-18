@@ -92,6 +92,7 @@ class Work(TypedDict, total=False):
     follow_up: FollowUp
     deadline: float
     runtime_stop: str
+    remaining_checks: list[str]
     runtime_rounds: int
     review_progress: bool
     checks: tuple

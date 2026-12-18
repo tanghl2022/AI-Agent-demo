@@ -30,6 +30,7 @@ class ReadAccess:
     investigation: Any = None
     planner: Any = None
     bindings: dict = field(default_factory=dict)
+    skill_snapshot: Any = None
 
 
 async def read_intent(state: dict, runtime: Runtime[ReadAccess]) -> dict:

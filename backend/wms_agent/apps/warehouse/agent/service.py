@@ -40,6 +40,7 @@ class AgentService:
         self.documents = None
         self.records = None
         self.devices = None
+        self.skills = None
         self.planner = None
         self.rag = None
         self.capabilities = None
@@ -220,7 +221,8 @@ class AgentService:
 
         from .read_intent import ReadAccess, READ_INTENTS
         access = ReadAccess(self.documents, self.rag, self.records, self.devices, self.investigation,
-                            self.planner, self.tool_bindings() if self.tool_bindings else {}) if who and request_context else None
+                            self.planner, self.tool_bindings() if self.tool_bindings else {},
+                            self.skills.reader((who["tenant"], who["warehouse"])) if self.skills else None) if who and request_context else None
         reply = await self.agent_graph.ainvoke(initial_state, config=config, context=access)
         if self.documents and who and request_context and isinstance(reply,dict) and reply.get("status")=="SUCCESS":
             from .order_inquiry import MATERIAL

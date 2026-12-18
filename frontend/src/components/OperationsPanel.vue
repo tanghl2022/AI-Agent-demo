@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import CapabilityTable, {type ToolInfo} from './CapabilityTable.vue'
+import SkillSettings from './SkillSettings.vue'
 import AiSettings from './AiSettings.vue'
 import { computed, onMounted, ref } from 'vue'
 import { apiHeaders } from '../services/agent'
@@ -109,6 +110,7 @@ onMounted(()=>refresh())
       </table>
     </template>
     <template v-if="page==='aistatus' && ai">
+      <SkillSettings />
       <AiSettings />
       <h3>默认模型 · {{ ai.model }} · {{ ai.state }}</h3>
       <p>向量模型当前配置见系统参数。连接测试将向现有模型发送一次固定短句。</p>

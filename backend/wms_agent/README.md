@@ -88,3 +88,7 @@ capabilities/search.py 生成业务域预览并检索模型建议词。capabilit
 ## V130 独立业务 Skills
 
 planning/investigation_guides.py 由授权证据形成待查范围，replanning.py 复用 LangGraph 决策循环。investigation_skills.py 对接 [业务 Skills 目录](apps/skills/README.md)，按授权候选组合方法。见 [D-130](../../deliveries/D-130/README.md)。
+
+## V131～V135 业务方法发现与发布
+
+planning/investigation_skills.py 匹配方法，evidence_gaps.py 和 hypotheses.py 负责本轮缺口和反证。apps/skills/publication.py 按仓生成请求快照，infrastructure/skill_versions.py 存储版本。见 [验收说明](../../deliveries/D-135/README.md)。

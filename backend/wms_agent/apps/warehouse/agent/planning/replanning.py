@@ -22,7 +22,7 @@ async def reconsider_evidence(state: Work, runtime: Runtime):
     return {"review_progress": False, **await review_once(state, runtime)}
 
 
-def review_context(observed, shortlist, *, facts=None, state=None):
+def review_context(observed, shortlist, *, facts=None, state=None, actions=()):
     """仅投影完整观察，保留原状态名称与能力键；本地调查标志不进入提示词。"""
     import json
     if facts is None:
@@ -35,6 +35,10 @@ def review_context(observed, shortlist, *, facts=None, state=None):
         extra = state.get("supplemental", ())
         frame["原目标"] = [LABELS[key] for key in state.get("expected", state["tasks"])
                           if key in LABELS and key not in extra]
+        from .evidence_gaps import gaps
+        from .hypotheses import compare
+        frame["假设核验"] = compare(state["results"])
+        frame["证据缺口"] = gaps(state["results"], actions)
         frame["剩余动作数"] = PLANNING.max_tasks - len(state["tasks"])
         frame["剩余轮数含本轮"] = PLANNING.max_replans - state.get("runtime_rounds", 0)
     return json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
@@ -70,15 +74,22 @@ async def review_once(state: Work, runtime: Runtime):
     if not guide.options:
         return {"runtime_stop":"无未核查的相关能力"}
     shortlist = search(state["text"],guide.options,record=False)
-    from .investigation_skills import prompt_for
-    prompt = prompt_for(shortlist)
+    from .investigation_skills import choices, decision_prompt
+    read_snapshot = getattr(runtime.context, "skill_snapshot", None)
+    try:
+        snapshot = await read_snapshot() if read_snapshot else None
+    except Exception:
+        return {"runtime_stop": "调查方法版本不可用"}
+    options = choices(shortlist, state["text"] + " " + str(guide.facts), snapshot)
+    prompt = decision_prompt(options)
+    methods = {key: shortlist[item.action] for key, item in options.items()}
     if not prompt:
         return {"runtime_stop": "调查方法不可用"}
-    proposal = await infer(runtime.context.planner, plan_contract([*shortlist, "stop"]), prompt,
-        review_context(observed, shortlist, facts=guide.facts, state=state))
+    proposal = await infer(runtime.context.planner, plan_contract([*methods, "stop"]), prompt,
+        review_context(observed, methods, facts=guide.facts, state=state, actions=shortlist))
     if not proposal or "stop" in proposal.tasks:
-        return {"runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
-    keys = list(dict.fromkeys(proposal.tasks))
+        return {"remaining_checks": list(shortlist), "runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
+    keys = list(dict.fromkeys(options[key].action for key in proposal.tasks))
     if len(keys)+len(state["tasks"]) > PLANNING.max_tasks or remaining(state) <= 0:
         return {"runtime_stop":"任务预算不足"}
     labels = {**state["labels"], **shortlist}
@@ -93,7 +104,8 @@ async def review_once(state: Work, runtime: Runtime):
     resume = progress and more and rounds + 1 < PLANNING.max_replans
     stop = ("相关能力已核查" if not more else "没有新的可追查证据" if not progress
             else "已达到复核轮数上限")
-    return dict(labels=labels, tasks=state["tasks"]+keys,
+    return dict(remaining_checks=list(updated.options) if updated else [],
+                labels=labels, tasks=state["tasks"]+keys,
                 expected=[*state.get("expected",state["tasks"]),*keys],
                 supplemental=[*state.get("supplemental",[]),*keys],
                 results=combined,

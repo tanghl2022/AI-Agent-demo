@@ -14,6 +14,7 @@ from typing import Protocol
 from wms_agent.apps.knowledge.index import Chunk, Index, cosine, pages, terms
 from wms_agent.apps.knowledge.splitting import split
 from . import semantic
+from .references import location
 from .diagnostics import step, evidence, mark_sources
 
 
@@ -36,7 +37,7 @@ def ingest(payload):
             source = list(pages(path))
     except Exception as exc:
         raise ValueError("无法解析文档，请检查格式、可提取文字、4 MB 和 500 片上限") from exc
-    return prepare(payload,source)
+    return dict(prepare(payload,source), filename=Path(payload["filename"]).name, original=payload["content"])
 
 
 def prepare(payload,source):
@@ -50,6 +51,7 @@ def rank(rows, query):
     docs = index.partitions["current"] = []
     saved = []
     contexts = {}
+    locations = {}
     for row in rows:
         saved.extend(row.get("vectors") or [None] * len(row["chunks"]))
         for item in row["chunks"]:
@@ -57,6 +59,7 @@ def rank(rows, query):
                         f'p{item["page"]} §{item["seq"]}')
             value = row["title"] + " " + item.get("section","") + " " + item["text"]
             docs.append(Chunk(citation, item["text"], terms(value), terms(value, True)))
+            locations[id(docs[-1])] = location(row,item)
             if item.get("parent"):
                 contexts[id(docs[-1])] = (row,item)
     if not docs:
@@ -69,7 +72,7 @@ def rank(rows, query):
     vector = terms(query, True)
     hits=[]
     for c in ranked:
-        hit=dict(source=c.citation,text=c.text,similarity=round(cosine(vector,c.vector),4))
+        hit=dict(location=locations.get(id(c)),source=c.citation,text=c.text,similarity=round(cosine(vector,c.vector),4))
         if id(c) in contexts:
             row,item=contexts[id(c)]
             siblings=[s for s in row["chunks"] if s.get("parent")==item["parent"] and s.get("enabled",True)]

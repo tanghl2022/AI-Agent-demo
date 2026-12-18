@@ -17,16 +17,24 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
     from wms_agent.apps.knowledge import semantic
     data = await request.json()
     action, payload = data.get("action"), data.get("payload", {})
-    if not request_context or not allowed("inventory:read" if action == "feedback" else "admin:knowledge"):
+    if not request_context or not allowed("inventory:read" if action in ("feedback","reference") else "admin:knowledge"):
         raise HTTPException(403)
     if action == "feedback":
         from wms_agent.security.publication import public
         payload = public(payload)
-    if action not in ("feedback", "issues", "resolve", "bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
+    if action not in ("reference", "feedback", "issues", "resolve", "bases", "versions", "chunks", "usage", "create", "toggle", "acl", "roles", "upload",
                       "publish", "withdraw", "edit", "search", "build-index","preview","strategies",
                       "save-strategy","source","compare","vector-status") or not isinstance(payload, dict):
         raise HTTPException(400)
     try:
+        if action == "reference":
+            from fastapi.responses import JSONResponse
+            fields = ("base","title","rev","seq","mode")
+            if (set(payload) != set(fields) or payload["mode"] not in ("preview","download")
+                    or any(type(payload[k]) is not int or payload[k] < 1 for k in ("rev","seq"))
+                    or any(not isinstance(payload[k],str) or not payload[k] for k in ("base","title"))):
+                raise ValueError("引用参数无效")
+            return JSONResponse(await service.rag.call(action,payload), headers={"Cache-Control":"no-store"})
         if action=="vector-status":
             return await semantic.status(service.rag.call,payload.get("base")) if semantic.active() else {"legacy":True}
         if action == "build-index":
@@ -43,7 +51,7 @@ async def knowledge(request: Request, body: AgentStreamRequest, service: AgentSe
                 source=await service.rag.call("source",payload)
                 if not source:
                     raise ValueError("旧版本未保留解析原文，请重新上传原文件并使用相同标题")
-                payload=await asyncio.to_thread(prepare,payload,source[0]["pages"])
+                payload=dict(await asyncio.to_thread(prepare,payload,source[0]["pages"]),sourceRev=payload["rev"])
             else:
                 payload=await asyncio.to_thread(ingest,payload)
             import hashlib

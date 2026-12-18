@@ -203,7 +203,7 @@
               </template>
               <KnowledgeReply v-else-if="message.knowledgeAnswer" :answer="message.knowledgeAnswer"
                 :text="message.content" :question="originalQuestion(index)" :disabled="loading || !!input.trim()" @ask="fillExample"/>
-              <ChatAnswer v-else-if="message.role==='assistant' && message.content && !message.streaming" :text="message.content" />
+              <ChatAnswer v-else-if="message.role==='assistant' && message.content && !message.streaming" :text="message.content" :documents="message.references" />
               <div
                   v-else-if="message.content"
                   class="message-content"
@@ -884,6 +884,7 @@ function handleAgentEvent(
           event.data as DoneEventData
       if(data.card?.version===1 && data.card.type==='execution' && Array.isArray(data.execution?.steps)){
         assistant.summary=data.execution
+        assistant.references=data.knowledgeAnswer?.documents
         assistant.knowledgeAnswer=data.intent==='knowledge' ? data.knowledgeAnswer : undefined
       }
       assistant.activity=data.activity

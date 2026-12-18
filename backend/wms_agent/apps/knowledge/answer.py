@@ -44,7 +44,9 @@ def finish(status, body, hits, refs=(), followup=""):
     mark_sources(refs)
     trace = active_trace.get()
     if trace is not None:
-        trace.answer = dict(status=status.value, body=public(body), followup=followup)
+        from .references import documents
+        trace.answer = dict(status=status.value, body=public(body), followup=followup,
+                            documents=documents(hits,refs))
     sources = "\n".join(f'[{i}] {h["source"]}\n{h.get("context") or h["text"]}'
                         for i,h in enumerate(hits,1) if i in refs or status == Status.DEGRADED)
     return body + ("\n\n参考资料\n" + sources if sources else "")

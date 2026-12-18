@@ -275,8 +275,9 @@ def select_hits(rows, warnings):
         (repeated if key in seen else unique).append(r)
         seen.add(key)
     from .specialist import LIMIT
+    from .references import location
     for r in (unique + repeated)[:LIMIT]:
-        hit=dict(source=f'{r["base"]} / {r["title"]} v{r["rev"]} p{r["page"]} §{r["seq"]}',
+        hit=dict(location=location(r,r),source=f'{r["base"]} / {r["title"]} v{r["rev"]} p{r["page"]} §{r["seq"]}',
                  text=r["text"],similarity=round(r["rrf"],6),bm25=r.get("bm25"),
                  cosine=None if r.get("distance") is None else round(1-r["distance"],4),
                  rerank=r.get("rerank"),warning="；".join(warnings))

@@ -66,3 +66,6 @@ apps/warehouse/api/agent_stream_router.py 为每次聊天绑定 apps/knowledge/d
 
 
 V103 在 `apps/warehouse/agent/capabilities/catalog.py` 注册企业知识检索。描述供模型选键，工厂按本轮请求绑定检索器。不得从模型读取身份或服务地址。
+
+
+V104 的 apps/knowledge/references.py 按知识库、标题和版本聚合已核验引用。原件仅在点击时经 reference 操作访问，Java 每次重新鉴权。

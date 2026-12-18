@@ -4,7 +4,7 @@ import pytest
 from wms_mcp.tools.advice import register_advice
 
 
-@pytest.mark.parametrize("action",["issues","resolve","feedback","unknown"])
+@pytest.mark.parametrize("action",["issues","resolve","feedback","reference","unknown"])
 async def test_knowledge_feedback(action):
     tools = {}
     server = N(tool=lambda **kwargs: lambda f: tools.setdefault(f.__name__, f))

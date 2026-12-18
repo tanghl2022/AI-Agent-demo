@@ -523,6 +523,7 @@ export interface SystemFailedEventData {
 export interface DoneEventData {
   card?: {version:number;type:string}
   knowledgeAnswer?: {
+    documents?: ReferenceDocument[]
     status:'ANSWERED'|'PARTIAL'|'NEED_CLARIFICATION'|'NO_EVIDENCE'|'DEGRADED'
     body:string
     citations?:number[]
@@ -564,4 +565,13 @@ export interface DoneEventData {
    * 后端当前没有也没关系。
    */
   durationMs?: number
+}
+
+
+export interface ReferenceDocument {
+  base:string
+  title:string
+  rev:number
+  filename:string
+  citations:Array<{index:number;seq:number;page:number;section:string;chunkId:string;text:string;context:string}>
 }

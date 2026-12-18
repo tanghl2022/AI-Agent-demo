@@ -85,7 +85,7 @@ def main():
     if args.suite in ("all", "agent"):
         report["regressions"] = regressions()
         report["retrieval"] = [retrieval(s) for s in ("bm25","vector","hybrid","rerank")]
-        files = [*(f"test_v{version}" for version in range(67,81)), "test_knowledge103","test_fusion102","test_knowledge97", "test_retrieval91","test_plan90","test_goals85", "test_diagnosis64","test_decision65","test_catalog66","test_planning","test_devices","test_workbench","test_intent58","test_daily","test_inquiry56","test_v30","test_iterations","test_knowledge_center","test_health","test_knowledge","test_proposal_contract","test_identity","test_judge","test_meter","test_registry","test_lab", "test_stock_focus", "test_v2_read", "test_release_evaluation", "test_mcp_inventory",
+        files = [*(f"test_v{version}" for version in range(67,81)), "test_references104","test_knowledge103","test_fusion102","test_knowledge97", "test_retrieval91","test_plan90","test_goals85", "test_diagnosis64","test_decision65","test_catalog66","test_planning","test_devices","test_workbench","test_intent58","test_daily","test_inquiry56","test_v30","test_iterations","test_knowledge_center","test_health","test_knowledge","test_proposal_contract","test_identity","test_judge","test_meter","test_registry","test_lab", "test_stock_focus", "test_v2_read", "test_release_evaluation", "test_mcp_inventory",
                  "test_mcp_failures", "test_inventory_analysis_context", "test_advice", "test_architecture"]
         proc = subprocess.run([sys.executable, "-m", "pytest", "-q",
                                *[f"backend/tests/{f}.py" for f in files]], cwd=ROOT)

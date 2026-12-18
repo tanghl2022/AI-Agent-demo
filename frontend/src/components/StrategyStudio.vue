@@ -119,7 +119,8 @@ onMounted(()=>{if(!compare.value)void read().catch(e=>{error.value=e.message})})
       <option v-for="(v,i) in versions" :key="i" :value="i">重新切片 · {{v.title}} v{{v.rev}}</option>
     </select></label>
     <div v-if="!selected" class="row">
-      <input type="file" accept=".docx,.pdf,.txt,.md" @change="choose">
+      <small>发布后，有权阅读该知识库的用户可下载原文件。请先检查批注、隐藏内容和附件。</small>
+        <input type="file" accept=".docx,.pdf,.txt,.md" @change="choose">
       <input v-model.trim="title" maxlength="100" placeholder="文档标题">
     </div>
     <p v-else>重切使用该版本的解析原文，不含后续手工修改。请检查新草稿的启用状态再发布。</p>

@@ -20,7 +20,7 @@ async function vote(value:'helpful'|'missing'){
 </script>
 <template>
   <strong>{{labels[answer.status]}}</strong>
-  <ChatAnswer :text="text.includes('参考资料') ? text : answer.body"/>
+  <ChatAnswer :documents="answer.documents" :text="text.includes('参考资料') ? text : answer.body"/>
   <button v-if="answer.followup" :disabled="disabled" @click="$emit('ask',answer.followup)">{{answer.followup}}</button>
   <div v-if="question" class="feedback" aria-live="polite">
     <span v-if="state==='sent'">反馈已提交</span>

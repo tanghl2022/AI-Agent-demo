@@ -5,14 +5,17 @@ const md = new MarkdownIt({ html:false, breaks:true }).disable(['link','image','
 </script>
 <script setup lang="ts">
 import {computed} from 'vue'
-const props=defineProps<{text:string}>()
+import type { ReferenceDocument } from '../types/agent'
+import DocumentReferences from './DocumentReferences.vue'
+const props=defineProps<{text:string;documents?:ReferenceDocument[]}>()
 const parts=computed(()=>props.text.split(/\r?\n\r?\n参考资料\r?\n(?=\[\d+\])/))
 const html=computed(()=>md.render(parts.value[0] ?? ''))
 </script>
 <template>
   <div class="answer">
     <div class="prose" v-html="html"></div>
-    <details v-if="parts.length>1">
+    <DocumentReferences v-if="documents?.length" :documents="documents"/>
+    <details v-else-if="parts.length>1">
       <summary>参考资料 · 查看出处与原文</summary>
       <div v-for="source in parts.slice(1)" :key="source" class="source">{{ source }}</div>
     </details>

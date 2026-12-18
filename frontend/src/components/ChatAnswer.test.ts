@@ -25,3 +25,14 @@ it.each([true,false])('消息操作按角色显示并保护草稿 %s',async user
   expect(html).not.toContain(user?'重新生成':'重新编辑')
   expect(html).toContain('disabled')
 })
+
+
+it('按版本展示引用，历史原件缺失时保留片段且不重复展示旧文本',async()=>{
+  const citation={index:1,seq:1,page:2,section:'复核',chunkId:'7',text:'<script>原文</script>',context:'上下文'}
+  const doc={base:'制度',title:'缺货',rev:2,filename:'缺货.pdf',citations:[citation,{...citation,index:3}]}
+  const html=await renderToString(createSSRApp(ChatAnswer,{text:'核对[1]\n\n参考资料\n[1] 旧引用',
+    documents:[doc,{...doc,rev:1,filename:'',citations:[{...citation,index:2}]}]}))
+  for(const label of ['2 份文档','缺货.pdf','第 2 页','[3]','无可用原件','&lt;script&gt;']) expect(html).toContain(label)
+  expect(html).not.toContain('旧引用')
+  expect(html.match(/下载原文件/g)).toHaveLength(1)
+})

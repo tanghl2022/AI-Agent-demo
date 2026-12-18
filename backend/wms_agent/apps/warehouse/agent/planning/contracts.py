@@ -45,6 +45,7 @@ class ExecutionPlan(BaseModel):
     """复合图唯一执行入口。只接受本轮目录内的任务，条件任务必须与首轮隔离。"""
     model_config = ConfigDict(extra="forbid", strict=True)
     tasks: list[str] = Field(max_length=PLANNING.max_tasks)
+    objectives: tuple | None = None
     labels: dict[str, str] = Field(default_factory=lambda: dict(LABELS))
     scopes: dict[str, str] = Field(default_factory=dict)
     unfinished: list[str] = Field(default_factory=list)

@@ -69,7 +69,9 @@ async def propose(state: Work, runtime: Runtime):
         if branch is None:
             return dict(tasks=[], analysis=False, fallback=False, notices=["请明确一个运营条件和需要补查的目标。"])
         scopes = dict(zip(proposal.tasks, targets))
-        return dict({"tasks": proposal.tasks, **branch}, scopes=scopes, labels=labels,
+        from ..state.goal import Goal
+        goals = tuple(Goal(key, cue) for key, cue in scopes.items())
+        return dict({"tasks": proposal.tasks, **branch}, scopes=scopes, labels=labels, objectives=goals,
                     unfinished=proposal.unfinished,
                     analysis=proposal.analysis or bool(IMPACT.search(text)), fallback=False, notices=[])
     pair = state.get("material_pair", False)

@@ -17,8 +17,8 @@ VECTORS = {key: concepts(f"{spec.label} {spec.description}", True)
            for key, spec in DIRECTORY.items()}
 
 
-def search(text, labels, required=(), *, record=True):
-    """只返回输入目录的子集。明确目标优先，同分保留注册顺序。"""
+def _rank(text, labels, required=()):
+    """返回本次候选排序及实际命中集合。"""
     query = terms(text)
     vector = concepts(text, True)
     # 双字命中计数保留精确匹配优势，同义词稀疏向量补足字面不相交的候选。
@@ -31,6 +31,20 @@ def search(text, labels, required=(), *, record=True):
     matched = {key for key in labels if key in DIRECTORY
                and any(phrase in text for phrase in DIRECTORY[key].search_phrases)}
     ordered = sorted(labels, key=lambda key: (key not in required, key not in matched, -scores[key]))
+    return ordered, matched | {key for key, score in scores.items() if score}
+
+
+def search(text, labels, required=(), *, record=True, goals=()):
+    """只返回输入目录的子集。明确目标优先，同分保留注册顺序。"""
+    ordered, _ = _rank(text, labels, required)
+    if goals:
+        # 为每个原文目标保留一个有匹配依据的候选，零分时不强推目录首项。
+        preferred = set()
+        for cue in goals:
+            ranked, hits = _rank(cue, labels)
+            if hits:
+                preferred.add(ranked[0])
+        ordered.sort(key=lambda key: (key not in required, key not in preferred))
     limit = max(PLANNING.search_limit, len(set(required).intersection(labels)))
     selected = {key:labels[key] for key in ordered[:limit]}
     from wms_agent.observability.context import current

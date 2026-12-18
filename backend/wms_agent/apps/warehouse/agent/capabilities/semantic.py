@@ -45,7 +45,10 @@ async def select_targets(text, targets, access, who, draft=None):
     from ..planning.contracts import plan_contract
     from ..planning.planner import infer
     from .search import search
-    catalog = search(text, available(text, access, who))
+    if not grounded_targets(text, targets, 1):
+        return None
+    labels = available(text, access, who)
+    catalog = search(text, labels) if draft else search(text, labels, goals=targets)
     if len(catalog) < len(targets):
         return None
     from pydantic import create_model
@@ -53,7 +56,11 @@ async def select_targets(text, targets, access, who, draft=None):
     schema = create_model("GoalPlan", __base__=plan_contract(catalog),
                           unfinished=(list[Literal["receipts", "shipments"]], []))
     # 已有分类草案只做本地核验。旧模型或独立规划入口未提供时才需要模型选键。
-    proposal = schema.model_validate(draft) if draft else await infer(access.planner, schema,
+    if draft:
+        initial = schema.model_validate(draft)
+        if len(initial.tasks) < len(targets) and len(set(initial.tasks)) == len(initial.tasks):
+            return await select_targets(text, targets, access, who)
+    proposal = initial if draft else await infer(access.planner, schema,
         f"只读能力目录 {describe(catalog)}。按给定目标顺序逐项选择一个最匹配的键，tasks 不可重复。"
         "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
         str(targets))

@@ -21,9 +21,9 @@ class CapabilityDefinition:
     bind: Callable
 
 
-KNOWLEDGE = "knowledge"
-KNOWLEDGE_LABEL = "企业知识检索"
-KNOWLEDGE_DESCRIPTION = "按用户原问题只读检索授权企业资料，回答岗位职责、制度规范、处理方法和审批条件。不能查询实时数据或执行操作。"
+from .descriptor import DIRECTORY, KNOWLEDGE
+KNOWLEDGE_LABEL = DIRECTORY[KNOWLEDGE].label
+KNOWLEDGE_DESCRIPTION = DIRECTORY[KNOWLEDGE].description
 
 
 def knowledge(text, access, who):
@@ -40,7 +40,7 @@ BUILTINS = {KNOWLEDGE: CapabilityDefinition(KNOWLEDGE_LABEL, KNOWLEDGE_DESCRIPTI
 
 def describe(labels):
     """能力描述只用于模型选键，显示名称与工具参数分离。"""
-    return {key: BUILTINS[key].description if key in BUILTINS else label for key,label in labels.items()}
+    return {key: DIRECTORY[key].description if key in DIRECTORY else label for key,label in labels.items()}
 
 
 def records(text, read, who):

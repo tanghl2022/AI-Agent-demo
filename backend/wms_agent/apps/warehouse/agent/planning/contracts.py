@@ -5,11 +5,10 @@ from ...models.diagnosis import DeviceGoal, FollowUp
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 
-from ..capabilities.catalog import KNOWLEDGE, KNOWLEDGE_LABEL
-Capability = Literal["knowledge","warehouse","stock","locations","receipts","shipments","holds","devices","alarms","device"]
-LABELS = {KNOWLEDGE:KNOWLEDGE_LABEL, "warehouse":"今日仓库概览", "stock":"物料库存", "locations":"物料库位",
-          "receipts":"今日入库订单", "shipments":"今日出库订单", "holds":"物料预占明细",
-          "devices":"演练设备概览", "alarms":"演练活动告警", "device":"演练单机状态"}
+from ..capabilities.descriptor import DIRECTORY, KNOWLEDGE
+
+Capability = Literal[tuple(DIRECTORY)]
+LABELS = {key: spec.label for key,spec in DIRECTORY.items()}
 VCS = frozenset(DeviceGoal)
 CHECKS = {
     "timeline":"核对真实设备故障起止时间与订单等待时段是否重叠。",

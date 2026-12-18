@@ -30,16 +30,10 @@ def available(text, access, who):
     codes = set(MATERIAL.findall(text))
     if not who or not who.get("warehouse") or len(codes) > 1 or IDENTIFIER.search(text):
         return {}
-    keys = []
-    if access.documents:
-        keys.extend(("warehouse", "receipts", "shipments"))
-        if codes:
-            keys.append("holds")
-    if codes and access.investigation:
-        keys.extend(("stock", "locations"))
-    if access.devices:
-        keys.extend(("devices", "alarms"))
-    catalog = {key: LABELS[key] for key in keys}
+    from .descriptor import DIRECTORY
+    catalog = {key: spec.label for key,spec in DIRECTORY.items()
+               if key not in BUILTINS and getattr(access,spec.provider,None)
+               and (not spec.requires or (spec.requires == "material" and codes))}
     for key, tool in bind_tools(text, access, who).items():
         if key in BUILTINS or key not in LABELS:
             catalog[key] = tool.label

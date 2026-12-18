@@ -122,8 +122,12 @@ async def analyze(text, reader, warehouse, previous=""):
         if data["total"]>len(rows):
             lines.append("仅展示前 20 条，完整结果请在单据查询页翻页。")
         reply, code = result("\n".join(lines),material=material)
-        if kind == "holds" and material:
-            reply["active_hold"] = any(row["state"] == "HELD" for row in rows)
+        if kind == "holds" and material and filters.get("state") == "HELD":
+            # 超期子集或不完整列表的空结果不能排除当前预占。
+            if any(row["state"] == "HELD" for row in rows):
+                reply["active_hold"] = True
+            elif not rows and data["total"] == 0:
+                reply["active_hold"] = False
         if kind in {"shipments", "receipts"}:
             # 仅投影已核验的状态，不向模型披露订单号、数量、证据原文。
             reply["material_bound"] = bool(material)

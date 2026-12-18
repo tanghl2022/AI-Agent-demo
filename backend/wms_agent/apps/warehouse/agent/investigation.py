@@ -43,7 +43,8 @@ class Investigation:
             raise ValueError("库存证据不完整")
         answer = (f"[WMS {code}] 总库存 {result.total_qty}，预占 {result.reserved_qty}，"
                   f"冻结 {result.frozen_qty}，可用 {result.available_qty}。")
-        return dict(status="SUCCESS", answer=answer, active_hold=result.reserved_qty > 0)
+        return dict(status="SUCCESS", answer=answer, active_hold=result.reserved_qty > 0,
+                    frozen=result.frozen_qty > 0)
 
     async def locations(self, code):
         result = await self.inventory.query_locations(code)

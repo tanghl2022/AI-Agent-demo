@@ -94,6 +94,7 @@ class Work(TypedDict, total=False):
     runtime_stop: str
     runtime_rounds: int
     review_progress: bool
+    checks: tuple
     stop_reason: str
     answer: str
     status: str

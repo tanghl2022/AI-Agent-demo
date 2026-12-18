@@ -17,15 +17,20 @@ async def verify(state: Work, runtime: Runtime):
         return {"review": [], "stop_reason": "规划降级或首轮证据不足"}
     choices = ["timeline","tasks","throughput"] if EQUIPMENT.search(state["text"]) or VCS.intersection(results) else []
     choices += state["signals"]
+    from ..state.observation import observations
+    from .hypotheses import assess
+    observed = observations(results)
+    checks = assess(observed) if any(item.active_hold is not None or "SHORT" in item.triggers
+                                     for item in observed.values()) else ()
     if not choices:
-        return {"review":[]}
+        return {"review":[], "checks": checks}
     # 只传压缩后的受控标志，不向复核模型重复发送用户问题、业务行或设备数据。
     allowed = list(dict.fromkeys(choices))
     facts = {key: result["status"] for key, result in results.items()}
     extra = {action.value: FOLLOW_UP_READS[action].label for action in state.get("diagnosis", {}).get("allowed", [])}
     risks = results.get("warehouse", {}).get("evidence", {}).get("flags", state["signals"])
     if len(allowed) == 1 and not extra:
-        return {"review": allowed, "follow_up": FollowUp.STOP}
+        return {"review": allowed, "follow_up": FollowUp.STOP, "checks": checks}
     observed = {k: r["backlog"] for k,r in results.items() if k in FOLLOW_UP_READS and "backlog" in r}
     review = await infer(runtime.context.planner, Review,
         "按授权证据选核查顺序。仅在补查可区分积压原因时选一项，否则 none。仅双向问题需依据首查结果再决策时设 reassess=true。演练不能证明现场因果。",
@@ -41,7 +46,7 @@ async def verify(state: Work, runtime: Runtime):
         reason = "模型判断无需补查"
     elif action not in extra:
         reason = "拒绝计划范围外的补查"
-    return {"review": list(dict.fromkeys(ordered or choices))[:3],
+    return {"checks": checks, "review": list(dict.fromkeys(ordered or choices))[:3],
             "reassess": bool(review and review.reassess and len(extra)>1),
             "follow_up": FollowUp.STOP if reason else action, "stop_reason": reason}
 

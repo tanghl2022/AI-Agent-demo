@@ -14,6 +14,7 @@ class Observation:
     states: tuple[str, ...] = ()
     material_bound: bool = False
     active_hold: bool | None = None
+    frozen: bool | None = None
 
     @property
     def triggers(self):
@@ -47,6 +48,7 @@ class Observation:
             return cls(key,status,facts)
         active = result.get("active_hold")
         local = dict(material_bound=result.get("material_bound") is True,
+                     frozen=result.get("frozen") if type(result.get("frozen")) is bool else None,
                      active_hold=active if type(active) is bool else None)
         if type(scope.get("matched")) is not bool:
             return cls(key, status, facts, **local)

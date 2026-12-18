@@ -76,3 +76,6 @@ V104 的 apps/knowledge/references.py 按知识库、标题和版本聚合已核
 V115 在 planning/replanning.py 判断补查是否产生新证据，graph.py 仅在仍有调查目标时继续。见 [受控复核](../../deliveries/D-115/README.md)。
 
 V116 在 capabilities/descriptor.py 的 search_phrases 维护本地口语短语。search.py 在本次允许的候选内排序，catalog.describe 保持精简。见 [检索验收](../../deliveries/D-116/README.md)。
+
+## V117～V124 证据与动态规划
+能力排序见 capabilities/search.py，逐目标选择见 capabilities/semantic.py。state/observation.py 投影本轮信号，planning/replanning.py 按目录决定可选补查，planning/hypotheses.py 交叉核验预占和冻结迹象。见 [评测与边界](../../deliveries/D-124/README.md)。

@@ -21,3 +21,5 @@ INVENTORY_TOOL_SOURCE=mcp 时固定库存和库位查询与分析共享 MCP 只�
 在 backend 目录执行 `..\.venv\Scripts\python.exe -m evaluations.run --suite answer`。从 answer.jsonl 读取预期字段，运行精确规则、上下文合并和库存查询节点；只替换上游库存，不调用模型。报告 answer-offline.json 逐条记录可见回答、字段精确率、召回率和 F1。grounded 核对物料与每项数量，passed 还要求顺序、字段和预期一致。宏平均 F1 不代表开放问题的语义质量。
 
 `--suite intent --live` 用合成输入独立检查模型回退和标注的 query_focus。`--suite agent` 额外覆盖多轮、错误隔离与 SSE。`--suite all` 包含三组。显示层无单位来源时不追加“件”。
+
+在 backend 目录执行 python -m evaluations.generalization124 检查固定检索改写题。加 --live 使用已配置的真实规划模型和隔离业务读取器，会产生模型费用。五组合成场景验证目标拆解、查证、停止和冲突。离线图回归见 tests/test_v124.py。

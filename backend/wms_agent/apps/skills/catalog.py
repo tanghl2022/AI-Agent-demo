@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import AbstractSet, Iterable
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class Skill(BaseModel):
@@ -15,6 +15,24 @@ class Skill(BaseModel):
     version: int = Field(gt=0)
     action: str = Field(min_length=1)
     body: str = Field(min_length=1)
+    also_for: tuple[str, ...] = ()
+
+    @field_validator("also_for", mode="before")
+    @classmethod
+    def parse_actions(cls, value):
+        """兼容原扁平 YAML，每项动作仍由应用目录负责校验。"""
+        return tuple(key.strip() for key in value.split(",")) if isinstance(value, str) else value
+
+    @property
+    def actions(self):
+        return (self.action, *self.also_for)
+
+    @model_validator(mode="after")
+    def distinct(self):
+        if not all(self.actions) or len(set(self.actions)) != len(self.actions):
+            raise ValueError("动作不能为空或重复")
+        return self
+
 
 
 @dataclass(frozen=True)
@@ -25,10 +43,10 @@ class Catalog:
     def methods(self, actions: Iterable[str]) -> tuple[str, ...]:
         bodies = []
         for action in dict.fromkeys(actions):
-            matched = [item.body for item in self.entries if item.action == action]
+            matched = [item.body for item in self.entries if action in item.actions]
             if not matched:
                 return ()
-            bodies.extend(matched)
+            bodies.extend(body for body in matched if body not in bodies)
         return tuple(bodies)
 
 
@@ -72,7 +90,7 @@ def discover(root: Path, allowed: AbstractSet[str]) -> Catalog:
             item = _parse(path.read_text(encoding="utf-8-sig"))
         except (ValueError, yaml.YAMLError) as exc:
             raise ValueError(f"无效业务方法 {folder.name}") from exc
-        if item.name != folder.name or item.action not in allowed:
+        if item.name != folder.name or not set(item.actions) <= allowed:
             raise ValueError(f"目录与名称不一致或动作未注册 {folder.name}")
         entries.append(item)
     return Catalog(tuple(entries))

@@ -115,8 +115,8 @@ async def compose(state: Work):
             notes.append("指定物料的单据证据不足，不能确认缺货原因。建议核对订单号、业务日期及明细权限。")
     if state["analysis"] and not state["fallback"]:
         from .evidence_gaps import gaps
-        from .hypotheses import competing_lines
-        comparison = competing_lines(results)
+        from .hypotheses import competing_lines, verify_predictions
+        comparison = competing_lines(results) + verify_predictions(state.get("predictions", ()), results, labels)
         if comparison:
             lines.append("**假设对照**　" + " ".join(comparison))
         missing = gaps(results, state.get("remaining_checks", ()))

@@ -30,6 +30,8 @@ class FollowUpRead:
         return f"今日未完成{self.direction}"
 
 
+TODAY_RECEIPTS = "today_receipts"
+
 FOLLOW_UP_READS = {
     FollowUp.OPEN_OUTBOUND: FollowUpRead("shipments", "出库", "has_outbound", "待料、拣选和输送"),
     FollowUp.OPEN_INBOUND: FollowUpRead("receipts", "入库", "has_inbound", "到货、验收和上架"),

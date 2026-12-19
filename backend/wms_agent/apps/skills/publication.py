@@ -18,7 +18,7 @@ class Publication:
         entries = []
         for item in self.source().entries:
             change = head and head["overrides"].get(item.name)
-            if change and (change["version"], change["action"]) == (item.version, item.action):
+            if change and change["version"] == item.version and tuple(change.get("actions", [change["action"]])) == item.actions:
                 item = item.model_copy(update={"body": change["body"]})
             entries.append(item)
         return Catalog(tuple(entries))
@@ -55,7 +55,7 @@ class Publication:
         if body == item.body:
             overrides.pop(name, None)
         else:
-            overrides[name] = dict(action=item.action, version=item.version, body=body)
+            overrides[name] = dict(action=item.action, actions=item.actions, version=item.version, body=body)
         row = dict(revision=expected + 1, author=author, name=name, body=body,
                    created=datetime.now(timezone.utc).isoformat(), overrides=overrides)
         if not await self.versions.append(scope, expected, row):

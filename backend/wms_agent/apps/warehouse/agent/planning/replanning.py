@@ -39,6 +39,9 @@ def review_context(observed, shortlist, *, facts=None, state=None, actions=()):
         from .evidence_gaps import gaps
         from .hypotheses import compare
         frame["假设核验"] = compare(state["results"])
+        if state.get("predictions"):
+            from .hypotheses import verify_predictions
+            frame["上轮预测"] = verify_predictions(state["predictions"], state["results"], state["labels"])
         frame["证据缺口"] = gaps(state["results"], actions)
         frame["剩余动作数"] = PLANNING.max_tasks - len(state["tasks"])
         frame["剩余轮数含本轮"] = review_capacity(state)
@@ -52,7 +55,7 @@ async def review_once(state: Work, runtime: Runtime):
     from ..capabilities.semantic import available
     from ..capabilities.search import search
     from ..state.observation import observations
-    from .contracts import plan_contract
+    from .hypotheses import forecast_contract, bind_predictions
     from .planner import infer
     from wms_agent.security.context import principal
 
@@ -80,8 +83,8 @@ async def review_once(state: Work, runtime: Runtime):
     methods = {key: shortlist[item.action] for key, item in options.items()}
     if not prompt:
         return {"runtime_stop": "调查方法不可用"}
-    proposal = await infer(runtime.context.planner, plan_contract([*methods, "stop"]), prompt,
-        review_context(observed, methods, facts=guide.facts, state=state, actions=shortlist))
+    proposal = await infer(runtime.context.planner, forecast_contract(methods, options), prompt,
+        review_context(observed, methods, facts=guide.facts, state=state, actions=shortlist), review=state)
     if not proposal or "stop" in proposal.tasks:
         return {"remaining_checks": list(shortlist), "runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
     keys = list(dict.fromkeys(options[key].action for key in proposal.tasks))
@@ -97,10 +100,14 @@ async def review_once(state: Work, runtime: Runtime):
     progress = bool(updated and updated.facts != guide.facts)
     more = bool(updated and updated.options)
     resume = progress and more and bool(review_capacity(
-        {**state, "tasks": state["tasks"] + keys, "runtime_rounds": rounds + 1}))
+        {**state, "tasks": state["tasks"] + keys, "runtime_rounds": rounds + 1, "review_progress": progress}))
     stop = ("相关能力已核查" if not more else "没有新的可追查证据" if not progress
             else "复核预算不足")
-    return dict(remaining_checks=list(updated.options) if updated else [],
+    group = bind_predictions(proposal, keys)
+    forecasts = list(state.get("predictions", ()))
+    if group:
+        forecasts.append(group)
+    return dict(predictions=forecasts, remaining_checks=list(updated.options) if updated else [],
                 labels=labels, tasks=state["tasks"]+keys,
                 expected=[*state.get("expected",state["tasks"]),*keys],
                 supplemental=[*state.get("supplemental",[]),*keys],

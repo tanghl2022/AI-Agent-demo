@@ -45,7 +45,7 @@ function open(event:Event) {
           <option v-for="s in data.entries" :key="s.name" :value="s.name">{{s.description}}</option>
         </select>
       </label>
-      <p>{{selected?.name}} · 内置版本 {{selected?.version}} · 只读动作 {{selected?.action}}</p>
+      <p>{{selected?.name}} · 内置版本 {{selected?.version}} · 只读动作 {{selected && [selected.action,...selected.also_for].join('、')}}</p>
       <textarea v-model="draft" aria-label="调查方法正文" rows="9" :maxlength="data.limit"/>
       <p>只填写调查方法、证据要求和停止条件。{{draft.length}} / {{data.limit}}</p>
       <button :disabled="!draft.trim() || draft.trim()===selected?.body" @click="refresh(true)">发布新版本</button>

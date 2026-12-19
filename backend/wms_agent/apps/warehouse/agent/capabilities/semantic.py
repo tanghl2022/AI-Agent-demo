@@ -45,7 +45,7 @@ def available(text, access, who):
     return catalog
 
 
-async def select_targets(text, targets, access, who, draft=None):
+async def select_targets(text, targets, access, who, draft=None, *, blocked=()):
     """按目标顺序选键。同一单据能力只有在原文能够区分范围时才允许复用。"""
     from ..planning.contracts import plan_contract
     from ..planning.planner import infer
@@ -56,7 +56,7 @@ async def select_targets(text, targets, access, who, draft=None):
     discovered = (draft or {}).get("discovered")
     if draft and not draft.get("tasks"):
         draft = None
-    labels = available(text, access, who)
+    labels = {key: label for key, label in available(text, access, who).items() if key not in blocked}
     if discovered is not None:
         # 绑定时再次求交，检索命中不能直接成为执行计划。
         labels = {key: labels[key] for key in discovered if key in labels}
@@ -79,7 +79,7 @@ async def select_targets(text, targets, access, who, draft=None):
 
         initial = schema.model_validate({**draft, "tasks": [resolve(k) for k in draft["tasks"]]})
         if len(initial.tasks) < len(targets) and len(set(initial.tasks)) == len(initial.tasks):
-            return await select_targets(text, targets, access, who)
+            return await select_targets(text, targets, access, who, blocked=blocked)
     proposal = initial if draft else await infer(access.planner, schema,
         f"只读能力目录 {describe(catalog)}。按给定目标顺序逐项选择最匹配的键，仅全仓与单物料单据可复用同一个键。"
         "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",

@@ -1,9 +1,9 @@
 """按本次证据构建只读调查指引，不能从提示词或外部工具说明取得执行权限。"""
 from dataclasses import dataclass
-from ...models.diagnosis import FOLLOW_UP_READS, FollowUp
+from ...models.diagnosis import FOLLOW_UP_READS, FollowUp, TODAY_RECEIPTS
 from ..capabilities.descriptor import DIRECTORY, MATERIAL_VIEWS
 from ..order_inquiry import MATERIAL
-from .routing import TODAY, WAREHOUSE
+from .routing import TODAY, WAREHOUSE, omitted, warehouse_anchor
 from .conditional import SIGNALS
 
 
@@ -43,26 +43,38 @@ def material_guide(observed, catalog, *, autonomous=False):
     return Guide(facts, options)
 
 
+def anomaly_only(state):
+    """模型识别的异常前提只能收窄复核范围，不能解除已识别的条件。"""
+    from .conditional import conditional
+    return conditional(state["text"]) or bool(state.get("draft", {}).get("anomaly_condition"))
+
+
 def operations_guide(state, catalog):
     """未限定物料的当日调查。全仓信号只授权核查相应方向，不推出具体物料。"""
     results = state["results"]
     first = results.get("warehouse", {})
     text = state["text"]
     if (not state.get("draft", {}).get("analysis") or not TODAY.search(text)
-            or not WAREHOUSE.search(text) or first.get("status") != "SUCCESS"):
+            or not (WAREHOUSE.search(text) or warehouse_anchor(state)) or first.get("status") != "SUCCESS"):
         return None
     evidence = first.get("evidence", {})
     if evidence.get("source") != "WMS":
         return None
     flags = set(evidence.get("flags", ()))
     facts, options = {}, {}
+    gated = anomaly_only(state)
     for action, spec in FOLLOW_UP_READS.items():
-        if spec.evidence not in flags or spec.kind not in catalog or spec.kind in results:
+        if spec.kind not in catalog or spec.kind in results:
             continue
-        if action == FollowUp.OPEN_OUTBOUND and "today_shortage" not in flags:
+        outbound = action == FollowUp.OPEN_OUTBOUND
+        activity = spec.evidence in flags or (not outbound and TODAY_RECEIPTS in flags)
+        risk = "today_shortage" in flags if outbound else spec.evidence in flags
+        if not activity or (gated and not risk):
             continue
-        facts[spec.direction] = (SIGNALS["today_shortage"] if action == FollowUp.OPEN_OUTBOUND
-                                 else "今日有收货且存在未结入库，未结可能含历史记录")
+        # 有收发活动只说明可以核对完成情况，不能据此宣称已经发生异常。
+        facts[spec.direction] = (f"今日有{spec.direction}记录，未确认异常" if not risk else
+                                 SIGNALS["today_shortage"] if outbound else
+                                 "今日有收货且存在未结入库，未结可能含历史记录")
         if action not in results:
             options[action.value] = spec.label
         elif results[action]["status"] == "SUCCESS" and type(results[action].get("backlog")) is bool:
@@ -76,19 +88,18 @@ def guide_for(state, observed, catalog):
     from .routing import restrict_review
     if len(codes) > 1 or state.get("trigger") or state.get("deferred"):
         return None
+    blocked = omitted(state)
+    catalog = {key: label for key, label in catalog.items() if key not in blocked}
     if not codes:
         guide = operations_guide(state, catalog)
     else:
-        from .conditional import conditional
         # “发现异常再追查”不能仅因成功读到空结果就扩展查询。
         signal = any(item.complete and (item.triggers or item.frozen) for item in observed.values())
         investigate = state.get("draft", {}).get("analysis")
-        autonomous = bool(investigate and (not conditional(state["text"]) or signal))
+        autonomous = bool(investigate and (not anomaly_only(state) or signal))
         guide = material_guide(observed, catalog, autonomous=autonomous)
         # 只有用户另行明确指定的全仓目标才能与物料调查并行。不得从物料自行扩到全仓。
-        warehouse = state.get("scopes", {}).get("warehouse", "")
-        if (investigate and warehouse and warehouse in state["text"] and not MATERIAL.search(warehouse)
-                and WAREHOUSE.search(warehouse) and TODAY.search(warehouse)):
+        if investigate and warehouse_anchor(state):
             operations = operations_guide(state, catalog)
             if operations:
                 guide = Guide({**guide.facts, **operations.facts}, {**guide.options, **operations.options})

@@ -1,6 +1,6 @@
 import { apiHeaders } from './agent'
 
-type Method = {name:string; description:string; version:number; action:string; body:string}
+type Method = {name:string; description:string; version:number; action:string; also_for:string[]; body:string}
 export type Library = {
   revision:number
   entries:Method[]

@@ -37,6 +37,12 @@ class StockQueryFocus(str, Enum):
     AVAILABLE_QTY = "AVAILABLE_QTY"
 
 
+class Exclusion(BaseModel):
+    """模型只可缩小本轮候选，不能用排除片段创建工具或生成参数。"""
+    cue: str = Field(min_length=2, max_length=MAX_CUE_LENGTH)
+    capability: str
+
+
 class IntentResult(BaseModel):
     """
     当前这一轮用户输入的结构化识别结果。
@@ -45,6 +51,9 @@ class IntentResult(BaseModel):
     intent: IntentType
     diagnosis_goal: DeviceGoal | None = None
 
+    anomaly_condition: str | None = Field(default=None, min_length=2, max_length=MAX_CUE_LENGTH,
+        description="仅在发现异常后才继续调查时，摘录原文中的条件，其他情况留空")
+    exclusions: list[Exclusion] = Field(default_factory=list, max_length=PLANNING.max_tasks)
     capabilities: list[str] = Field(default_factory=list, max_length=PLANNING.max_tasks)
     tool_queries: list[Annotated[str, Field(max_length=MAX_CUE_LENGTH)]] = Field(
         default_factory=list, max_length=PLANNING.max_tasks)

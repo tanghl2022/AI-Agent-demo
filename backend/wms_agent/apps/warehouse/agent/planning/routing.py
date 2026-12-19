@@ -203,3 +203,25 @@ def candidates(text, access, semantic_goal=None):
         choices = [k for k in choices if k not in VCS]
         required = [k for k in required if k not in VCS]
     return choices+required, required, notes
+
+
+def omitted(state):
+    """原文排除只做集合减法，始终叠加确定性否定规则。"""
+    from ...models.diagnosis import FOLLOW_UP_READS
+    from .contracts import LABELS
+    blocked = excluded_reads(state["text"])
+    for item in state.get("draft", {}).get("exclusions", ()):
+        key, cue = item["capability"], item["cue"]
+        if not cue.strip() or cue not in state["text"] or key not in LABELS:
+            raise ValueError("无法确认排除项")
+        blocked.add(key)
+    blocked.update(action.value for action, spec in FOLLOW_UP_READS.items() if spec.kind in blocked)
+    return blocked
+
+
+def warehouse_anchor(state):
+    """已绑定概览的原文片段可替代仓库关键词。保留日期、实体和范围核验。"""
+    from ..daily import supported_scope
+    cue = state.get("scopes", {}).get("warehouse", "")
+    return bool(cue and cue in state["text"] and TODAY.search(cue)
+                and not MATERIAL.search(cue) and (WAREHOUSE.search(cue) or supported_scope(cue)))

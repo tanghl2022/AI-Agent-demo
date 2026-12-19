@@ -7,7 +7,7 @@ from ...models.diagnosis import FOLLOW_UP_READS
 from ..capabilities.descriptor import MATERIAL_VIEWS
 
 ACTIONS = MATERIAL_VIEWS.union(FOLLOW_UP_READS)
-DECISION = ("优先区分竞争假设，核对可证伪的证据缺口。根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
+DECISION = ("有 predictions 字段时，可为所选动作组合正反预测，验证后允许推翻原假设。优先区分竞争假设，核对可证伪的证据缺口。根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
             "证据已足够或不确定仅选 stop。不得生成参数，analysis=false。")
 
 
@@ -31,7 +31,9 @@ def choices(actions, query, snapshot=None):
         return cosine(vector, terms(item.description + " " + item.body, True))
     groups = []
     for action in dict.fromkeys(actions):
-        matches = [s for s in entries if s.action == action]
+        # 仅投影本轮合法动作，模型无法从共享方法键推导额外权限。
+        matches = [s.model_copy(update={"action":action, "also_for":()})
+                   for s in entries if action in s.actions]
         if not matches:
             return {}
         groups.append(sorted(matches, key=score, reverse=True))
@@ -54,8 +56,11 @@ def decision_prompt(options):
     """方法正文仅供选择，不接受路径和调用参数。"""
     if not options:
         return ""
-    return "\n".join([DECISION, "按下列方法键选择，针对同一动作只选一个方法。",
-                      *(f"[{key}] {item.body}" for key, item in options.items())])
+    groups = {}
+    for key, item in options.items():
+        groups.setdefault((item.name, item.body), []).append(key)
+    return "\n".join([DECISION, "按方法键选择，同一方法可用于多个动作，按需分别选择。每个动作只选一个方法。",
+                      *(f"[{'、'.join(keys)}] {body}" for (_, body), keys in groups.items())])
 
 
 def prompt_for(actions) -> str:

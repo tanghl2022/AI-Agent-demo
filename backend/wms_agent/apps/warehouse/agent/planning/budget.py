@@ -18,16 +18,27 @@ def pending(state):
     return tasks
 
 
-def within_budget(reserve=0):
+def call_limit(state=None):
+    """只有上一轮补查确实推进、当前计量完整时才逐轮释放额外额度。"""
+    meter = current.get()
+    limit = PLANNING.max_model_calls
+    if (state and state.get("review_progress") and state.get("draft", {}).get("analysis")
+            and meter and not meter.get("missing") and meter.get("calls", 0) > 0
+            and meter.get("input", 0) > 0 and meter.get("output", 0) > 0):
+        limit += min(PLANNING.extra_review_calls, state.get("runtime_rounds", 0))
+    return limit
+
+
+def within_budget(reserve=0, *, review=None):
     meter = current.get() or {}
     # A soft stop before each call, never estimate missing provider usage as zero.
-    return not (meter.get("missing") or meter.get("calls",0) + reserve >= PLANNING.max_model_calls
+    return not (meter.get("missing") or meter.get("calls",0) + reserve >= call_limit(review)
             or meter.get("input",0) + meter.get("output",0) >= PLANNING.max_known_tokens)
 
 
 def review_capacity(state):
     """复核共用整轮任务、模型、时限和 Token 预算。无计量器时按已完成复核计数。"""
-    if remaining(state) < PLANNING.inference_seconds or not within_budget():
+    if remaining(state) < PLANNING.inference_seconds or not within_budget(review=state):
         return 0
     used = max(state.get("runtime_rounds", 0), (current.get() or {}).get("calls", 0))
-    return max(0, min(PLANNING.max_tasks - len(state["tasks"]), PLANNING.max_model_calls - used))
+    return max(0, min(PLANNING.max_tasks - len(state["tasks"]), call_limit(state) - used))

@@ -197,6 +197,9 @@ def create_intent_recognition_node(
                  "调查方式、回答格式和建议不单列目标。保留明确要求的仓库概览。"
                  "无条件的单一物料自主调查目标可组合必要的同物料视图，独立证据可并查，也可先查一项再判断。"
                  "用户明确排除的查询不要选。要求排除假设或不要预设原因仍可继续调查。"
+                 "明确不看的业务视图在 exclusions 填 capability 和逐字摘录的完整否定子句 cue，不要将假设当作排除项。"
+                 "当日全仓作业调查可按含义选 warehouse，targets 保留日期和运营目标的原文。"
+                 "只在有异常时才追查的限制填 anomaly_condition，例如‘有疑点就追查’。不为普通调查添加限制。"
                  "同类单据的全仓查询与指定物料查询分为两个目标，可重复选同一单据键。"
                  "调查发货缺货时可选出库单核实，目标应保留物料编码和状态限定。"
                  "未发走、未收完才将对应能力键填入 unfinished，缺货或已完成不填。没有 targets 时两项均为空。"),
@@ -275,7 +278,8 @@ def create_intent_recognition_node(
             "turn_query_focus": focus,
             "turn_diagnosis_goal": goal,
             "turn_draft": dict(tasks=result.capabilities, unfinished=result.unfinished,
-                               analysis=result.investigate, **discovery)
+                               analysis=result.investigate, anomaly_condition=result.anomaly_condition,
+                               exclusions=[item.model_dump() for item in result.exclusions], **discovery)
                           if result.targets and (result.capabilities or result.investigate or discovery) else {},
             "turn_targets": grounded_targets(user_message, result.targets, result.confidence,
                                              investigate=result.investigate)

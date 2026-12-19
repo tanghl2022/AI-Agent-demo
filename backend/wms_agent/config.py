@@ -19,6 +19,7 @@ class PlanningLimits:
     task_seconds: int = 14
     inference_seconds: int = 7
     max_model_calls: int = 3
+    extra_review_calls: int = 2  # 仅允许有新增证据且用量完整的自主复核使用
     max_known_tokens: int = 12000
     max_output_tokens: int = 320
 

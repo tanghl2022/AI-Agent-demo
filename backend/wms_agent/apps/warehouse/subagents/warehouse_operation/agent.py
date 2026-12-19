@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from ...agent.daily import overview
-from ...models.diagnosis import FOLLOW_UP_READS, FollowUp
+from ...models.diagnosis import FOLLOW_UP_READS, FollowUp, TODAY_RECEIPTS
 from ...agent.documents import analyze
 
 
@@ -27,6 +27,8 @@ class WarehouseOperationSubAgent:
             flags.append("no_outbound")
         else:
             flags.append(FOLLOW_UP_READS[FollowUp.OPEN_OUTBOUND].evidence)
+        if facts.get("今日入库"):
+            flags.append(TODAY_RECEIPTS)
         if facts.get("今日入库") and facts.get("未完成入库"):
             flags.append(FOLLOW_UP_READS[FollowUp.OPEN_INBOUND].evidence)
         if shortage:

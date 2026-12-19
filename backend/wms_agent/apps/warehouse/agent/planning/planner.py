@@ -26,9 +26,9 @@ def create_planner(model):
     return invoke
 
 
-async def infer(reader, schema, prompt, question):
+async def infer(reader, schema, prompt, question, *, review=None):
     name = "planning" if issubclass(schema, Plan) else "reasoning"
-    if not reader or not within_budget():
+    if not reader or not within_budget(review=review):
         return None
     try:
         with stage(name):
@@ -45,8 +45,11 @@ async def plan(state: Work, runtime: Runtime):
     try:
         deadline = monotonic()+PLANNING.runtime_seconds
         plan_data = ExecutionPlan.model_validate(await propose(state, runtime)).validated()
-        from .routing import excluded_reads
-        if excluded_reads(state["text"]).intersection(plan_data["tasks"] + plan_data["deferred"]):
+        from .routing import omitted
+        from .order_scope import MATERIAL_ORDERS
+        blocked = omitted(state)
+        blocked.update(alias for key, alias in MATERIAL_ORDERS.items() if key in blocked)
+        if blocked.intersection(plan_data["tasks"] + plan_data["deferred"]):
             raise ValueError("计划包含明确排除的目标")
         return dict(plan_data,deadline=deadline)
     except ValueError:
@@ -64,7 +67,16 @@ async def propose(state: Work, runtime: Runtime):
     if targets:
         targets = business_targets(text, targets, state.get("draft", {}))
         from ..capabilities.semantic import select_targets
-        selected = None if notes else await select_targets(text, targets, access, principal.get(), state.get("draft"))
+        from .routing import omitted
+        blocked = omitted(state)
+        required = [key for key in required if key not in blocked]
+        draft = dict(state.get("draft") or {})
+        draft.pop("exclusions", None)
+        condition = draft.pop("anomaly_condition", None)
+        if condition and condition not in text:
+            raise ValueError("调查条件没有原文依据")
+        selected = None if notes else await select_targets(text, targets, access, principal.get(), draft,
+                                                            blocked=blocked)
         if not selected or not set(required).issubset(selected[0].tasks):
             return dict(tasks=[], analysis=False, fallback=False,
                         notices=notes or ["未能逐项确认查询目标，请分别说明需要的单据、物料或设备。"])

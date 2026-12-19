@@ -96,3 +96,7 @@ planning/investigation_skills.py 匹配方法，evidence_gaps.py 和 hypotheses.
 ## V136 按范围组合读取
 
 capabilities/descriptor.py 定义物料视图，semantic.py 在单一物料目标内验证组合。planning/routing.py 处理用户排除项，investigation_guides.py 重新核对证据范围，budget.py 按剩余资源决定能否继续。见 [V136](../../deliveries/D-136/README.md)。
+
+## V137～V141 自主复核
+
+planning/investigation_guides.py 区分当日活动和异常，routing.py 核验原文范围，hypotheses.py 构建并验证复合预测，budget.py 逐轮核对模型预算。apps/skills/catalog.py 支持多动作方法。见 [交付和验收](../../deliveries/D-141/README.md)。

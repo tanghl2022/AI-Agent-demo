@@ -45,8 +45,8 @@ async def plan(state: Work, runtime: Runtime):
     try:
         deadline = monotonic()+PLANNING.runtime_seconds
         plan_data = ExecutionPlan.model_validate(await propose(state, runtime)).validated()
-        from .routing import excluded_material
-        if excluded_material(state["text"]).intersection(plan_data["tasks"] + plan_data["deferred"]):
+        from .routing import excluded_reads
+        if excluded_reads(state["text"]).intersection(plan_data["tasks"] + plan_data["deferred"]):
             raise ValueError("计划包含明确排除的目标")
         return dict(plan_data,deadline=deadline)
     except ValueError:
@@ -73,7 +73,9 @@ async def propose(state: Work, runtime: Runtime):
         branch = split(text, targets, proposal.tasks, investigate)
         if branch is None:
             return dict(tasks=[], analysis=False, fallback=False, notices=["请明确一个运营条件和需要补查的目标。"])
-        scopes = dict(zip(proposal.tasks, targets))
+        # select_targets 已验证一对多目标使用同一物料范围。
+        cues = targets * len(proposal.tasks) if len(targets) == 1 else targets
+        scopes = dict(zip(proposal.tasks, cues))
         tasks = list(proposal.tasks)
         if not branch and investigate:
             from .order_scope import complete_order_evidence

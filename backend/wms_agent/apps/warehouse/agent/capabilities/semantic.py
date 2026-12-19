@@ -29,7 +29,8 @@ def available(text, access, who):
     """通过范围检查后再按依赖和原文实体绑定，枚举以本地标签为准。"""
     from ..planning.contracts import LABELS
     codes = set(MATERIAL.findall(text))
-    if not who or not who.get("warehouse") or len(codes) > 1 or IDENTIFIER.search(text):
+    if (not who or not who.get("warehouse") or len(codes) > 1 or IDENTIFIER.search(text)
+            or ("permissions" in who and "inventory:read" not in who["permissions"])):
         return {}
     from .descriptor import DIRECTORY
     catalog = {key: spec.label for key,spec in DIRECTORY.items()
@@ -38,6 +39,9 @@ def available(text, access, who):
     for key, tool in bind_tools(text, access, who).items():
         if key in BUILTINS or key not in LABELS:
             catalog[key] = tool.label
+    from ..planning.routing import excluded_reads
+    for key in excluded_reads(text):
+        catalog.pop(key, None)
     return catalog
 
 
@@ -48,6 +52,7 @@ async def select_targets(text, targets, access, who, draft=None):
     from .search import search
     if not grounded_targets(text, targets, 1, investigate=bool(draft and draft.get("analysis"))):
         return None
+    autonomous = bool(draft and draft.get("analysis"))
     discovered = (draft or {}).get("discovered")
     if draft and not draft.get("tasks"):
         draft = None
@@ -79,6 +84,16 @@ async def select_targets(text, targets, access, who, draft=None):
         f"只读能力目录 {describe(catalog)}。按给定目标顺序逐项选择最匹配的键，仅全仓与单物料单据可复用同一个键。"
         "未收完、没发走等未完成订单同时将对应键填入 unfinished，其他填空列表。没有适合的能力则不选，不猜测额外目标。需要分析时 analysis=true。",
         str(targets))
+    if proposal and autonomous and len(targets) == 1 and len(proposal.tasks) > 1:
+        # 同一原文目标可以并查同一物料的不同视图。禁止借此合并条件、时间或单据范围。
+        from .descriptor import MATERIAL_VIEWS
+        from ..planning.conditional import conditional
+        from ..planning.routing import restrict_review
+        if (not MATERIAL.search(targets[0]) or conditional(text)
+                or len(set(proposal.tasks)) != len(proposal.tasks)
+                or not set(proposal.tasks) <= MATERIAL_VIEWS.intersection(restrict_review(text, catalog))):
+            return None
+        targets = targets * len(proposal.tasks)
     if not proposal or len(proposal.tasks) != len(targets):
         return None
     if not set(proposal.unfinished) <= set(proposal.tasks):

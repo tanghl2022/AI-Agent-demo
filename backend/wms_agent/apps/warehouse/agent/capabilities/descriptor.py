@@ -45,6 +45,8 @@ DIRECTORY = {
     KNOWLEDGE: Descriptor("企业知识检索", "企业制度、岗位职责、公司要求、操作方法与审批依据，仅查资料", "rag",
         search_phrases=("公司规定", "找谁签字", "按规矩", "操作规程")),
 }
+# 仅使用本地登记、可按单一物料重新绑定的能力。动态工具不能自行声明进入此集合。
+MATERIAL_VIEWS = frozenset(key for key, spec in DIRECTORY.items() if spec.requires == "material")
 PROVIDES = {key: spec.provides for key,spec in DIRECTORY.items() if spec.provides}
 
 

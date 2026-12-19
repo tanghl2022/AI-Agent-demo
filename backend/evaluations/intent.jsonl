@@ -57,3 +57,4 @@
 {"text":"今天 MAT001 的出库订单缺货，为什么？","intent":"COMPOUND_READ","critical":true}
 {"text":"查 MAT001 库存","intent":"QUERY_STOCK","material":"MAT001","critical":true}
 {"text":"今天哪些货没收完，哪些还没发走？还想弄清 MAT900 的缺货原因，如果有不对劲的地方就顺着线索查下去，结论请附依据。","intent":"COMPOUND_READ","targets":3,"material":"MAT900","investigate":true,"critical":true}
+{"text":"今天仓库整体运营情况如何？发现异常就自主追查，不要预先认定原因，逐一排除不成立的假设。","intent":"COMPOUND_READ","investigate":true,"critical":true}

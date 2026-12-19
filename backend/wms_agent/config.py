@@ -12,7 +12,6 @@ class PlanningLimits:
     """复合规划与诊断共享同一请求预算，包含条件补查。"""
     skill_body_chars: int = 1200  # 单个在线调查方法的正文上限
     max_tasks: int = 6
-    max_replans: int = 2
     runtime_seconds: int = 45
     search_limit: int = 6
     preview_limit: int = 3  # 首轮仅对最相关的能力披露详细描述

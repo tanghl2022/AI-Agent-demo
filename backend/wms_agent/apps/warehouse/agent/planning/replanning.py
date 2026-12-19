@@ -2,6 +2,7 @@
 from langgraph.runtime import Runtime
 from wms_agent.config import PLANNING
 from .collection import collect
+from .budget import review_capacity, remaining
 from .contracts import Work
 from .coverage import coverage
 
@@ -40,7 +41,7 @@ def review_context(observed, shortlist, *, facts=None, state=None, actions=()):
         frame["假设核验"] = compare(state["results"])
         frame["证据缺口"] = gaps(state["results"], actions)
         frame["剩余动作数"] = PLANNING.max_tasks - len(state["tasks"])
-        frame["剩余轮数含本轮"] = PLANNING.max_replans - state.get("runtime_rounds", 0)
+        frame["剩余轮数含本轮"] = review_capacity(state)
     return json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -51,21 +52,15 @@ async def review_once(state: Work, runtime: Runtime):
     from ..capabilities.semantic import available
     from ..capabilities.search import search
     from ..state.observation import observations
-    import re
     from .contracts import plan_contract
     from .planner import infer
     from wms_agent.security.context import principal
 
     if not state["analysis"] or state["fallback"] or not state["results"]:
         return {}
-    from .budget import remaining, within_budget
     rounds = state.get("runtime_rounds", 0)
-    if (rounds >= PLANNING.max_replans or len(state["tasks"]) >= PLANNING.max_tasks
-            or remaining(state) < PLANNING.inference_seconds or not within_budget()):
+    if not review_capacity(state):
         return {"runtime_stop":"复核预算不足"}
-    from .routing import EXCLUSION
-    if EXCLUSION.search(state["text"]) or re.search("不要|不用|不需要|无需|只查|只要|仅查|排除", state["text"]):
-        return {"runtime_stop":"按用户限定范围停止"}
     observed = observations(state["results"])
     catalog = available(state["text"], runtime.context, principal.get())
     guide = guide_for(state, observed, catalog)
@@ -101,9 +96,10 @@ async def review_once(state: Work, runtime: Runtime):
     updated = guide_for({**state, "results": combined}, observations(combined), catalog)
     progress = bool(updated and updated.facts != guide.facts)
     more = bool(updated and updated.options)
-    resume = progress and more and rounds + 1 < PLANNING.max_replans
+    resume = progress and more and bool(review_capacity(
+        {**state, "tasks": state["tasks"] + keys, "runtime_rounds": rounds + 1}))
     stop = ("相关能力已核查" if not more else "没有新的可追查证据" if not progress
-            else "已达到复核轮数上限")
+            else "复核预算不足")
     return dict(remaining_checks=list(updated.options) if updated else [],
                 labels=labels, tasks=state["tasks"]+keys,
                 expected=[*state.get("expected",state["tasks"]),*keys],

@@ -1,7 +1,7 @@
 """按本次证据构建只读调查指引，不能从提示词或外部工具说明取得执行权限。"""
 from dataclasses import dataclass
 from ...models.diagnosis import FOLLOW_UP_READS, FollowUp
-from ..capabilities.descriptor import DIRECTORY
+from ..capabilities.descriptor import DIRECTORY, MATERIAL_VIEWS
 from ..order_inquiry import MATERIAL
 from .routing import TODAY, WAREHOUSE
 from .conditional import SIGNALS
@@ -14,7 +14,7 @@ class Guide:
     options: dict
 
 
-def material_guide(observed, catalog):
+def material_guide(observed, catalog, *, autonomous=False):
     facts = {key: item.states or item.status for key, item in observed.items() if item.triggers}
     # 负证据可推进已有调查，但绝不独立开放一个动作。
     for key in ("stock", "holds"):
@@ -27,6 +27,14 @@ def material_guide(observed, catalog):
     states = set().union(*(item.triggers for item in observed.values()))
     options = {key: label for key, label in catalog.items() if key not in observed and key in DIRECTORY
                and states.intersection(DIRECTORY[key].investigates)}
+    if autonomous:
+        # 主动调查允许从完整的同物料证据继续选读，调查信号不再限定读取顺序。
+        for key, item in observed.items():
+            if item.complete and (key in MATERIAL_VIEWS or (item.material_bound and item.states)):
+                facts.setdefault(key, item.states or item.status)
+        if facts:
+            options.update({key: label for key, label in catalog.items()
+                            if key in MATERIAL_VIEWS and key not in observed})
     # 无当前预占已排除这条调查路径，不能靠旧缺货信号反向重开。
     for source, related in (("stock", "holds"), ("holds", "stock")):
         item = observed.get(source)
@@ -63,8 +71,25 @@ def operations_guide(state, catalog):
 
 
 def guide_for(state, observed, catalog):
-    """已有单物料绑定时不得退回全仓调查。"""
+    """不同范围须各自绑定。显式条件由独立分支执行，复核不得重开未满足的条件。"""
     codes = set(MATERIAL.findall(state["text"]))
+    from .routing import restrict_review
+    if len(codes) > 1 or state.get("trigger") or state.get("deferred"):
+        return None
     if not codes:
-        return operations_guide(state, catalog)
-    return material_guide(observed, catalog) if len(codes) == 1 else None
+        guide = operations_guide(state, catalog)
+    else:
+        from .conditional import conditional
+        # “发现异常再追查”不能仅因成功读到空结果就扩展查询。
+        signal = any(item.complete and (item.triggers or item.frozen) for item in observed.values())
+        investigate = state.get("draft", {}).get("analysis")
+        autonomous = bool(investigate and (not conditional(state["text"]) or signal))
+        guide = material_guide(observed, catalog, autonomous=autonomous)
+        # 只有用户另行明确指定的全仓目标才能与物料调查并行。不得从物料自行扩到全仓。
+        warehouse = state.get("scopes", {}).get("warehouse", "")
+        if (investigate and warehouse and warehouse in state["text"] and not MATERIAL.search(warehouse)
+                and WAREHOUSE.search(warehouse) and TODAY.search(warehouse)):
+            operations = operations_guide(state, catalog)
+            if operations:
+                guide = Guide({**guide.facts, **operations.facts}, {**guide.options, **operations.options})
+    return Guide(guide.facts, restrict_review(state["text"], guide.options)) if guide else None

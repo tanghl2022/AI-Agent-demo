@@ -43,12 +43,12 @@ def bind_orders(text, targets, proposal, catalog):
 def complete_order_evidence(text, tasks, scopes, labels):
     """库存快照无法证明点名物料是否缺货。复用已选的全仓出库能力核验该独立目标。"""
     from .fusion import SHORTAGE
-    from .routing import TODAY, EXCLUSION
+    from .routing import TODAY, restrict_review
     from wms_agent.config import PLANNING
     key = "shipments"
     instance = MATERIAL_ORDERS[key]
     if (key not in scopes or instance in tasks or not TODAY.search(text)
-            or MATERIAL.search(clause(text, scopes[key])) or EXCLUSION.search(text)):
+            or MATERIAL.search(clause(text, scopes[key])) or not restrict_review(text, {key: labels[key]})):
         return
     for task, cue in tuple(scopes.items()):
         part = clause(text, cue)

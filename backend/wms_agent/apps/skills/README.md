@@ -7,7 +7,7 @@
 | name | 与目录名相同，以小写英文字母开头，仅用小写字母、数字和短横线 |
 | description | 简短说明适用场景，供维护者识别并参与语义排序 |
 | version | 正整数，变更时由维护者递增 |
-| action | 已注册的复核动作，当前为 stock、holds、open_inbound、open_outbound |
+| action | 已注册的复核动作，当前为 stock、locations、holds、open_inbound、open_outbound |
 
 正文用简短的 Markdown 描述适用证据、调查方法、停止条件和不能推断的结论。正文将随匹配的动作进入模型系统提示，禁止放入密钥、业务明细或脚本。按用户目标和本轮证据进行同义词归一化与余弦相似度排序，每个动作优先保留一个方法，剩余名额用于同动作的其他方法，请避免重复和相互冲突的指引。
 

@@ -92,3 +92,7 @@ planning/investigation_guides.py 由授权证据形成待查范围，replanning.
 ## V131～V135 业务方法发现与发布
 
 planning/investigation_skills.py 匹配方法，evidence_gaps.py 和 hypotheses.py 负责本轮缺口和反证。apps/skills/publication.py 按仓生成请求快照，infrastructure/skill_versions.py 存储版本。见 [验收说明](../../deliveries/D-135/README.md)。
+
+## V136 按范围组合读取
+
+capabilities/descriptor.py 定义物料视图，semantic.py 在单一物料目标内验证组合。planning/routing.py 处理用户排除项，investigation_guides.py 重新核对证据范围，budget.py 按剩余资源决定能否继续。见 [V136](../../deliveries/D-136/README.md)。

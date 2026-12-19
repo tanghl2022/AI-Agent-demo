@@ -4,9 +4,9 @@ import logging
 
 from wms_agent.apps import skills
 from ...models.diagnosis import FOLLOW_UP_READS
-from ..capabilities.descriptor import DIRECTORY
+from ..capabilities.descriptor import MATERIAL_VIEWS
 
-ACTIONS = frozenset(key for key, spec in DIRECTORY.items() if spec.investigates).union(FOLLOW_UP_READS)
+ACTIONS = MATERIAL_VIEWS.union(FOLLOW_UP_READS)
 DECISION = ("优先区分竞争假设，核对可证伪的证据缺口。根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
             "证据已足够或不确定仅选 stop。不得生成参数，analysis=false。")
 

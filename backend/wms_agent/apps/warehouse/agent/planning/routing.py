@@ -108,11 +108,38 @@ def order_filter(text, key):
 EXCLUSION = re.compile(r"(?:不要|不用|不需要|无需|别|不)(?:再)?(?:查|看|核对|查询)([^，,。；;？?]+)")
 
 
-def excluded_material(text):
-    """否定的物料视图既不能成为必查项，也不能由模型重新选入。"""
+def _excluded_clause(clause):
+    """单个否定子句的物料视图、收发方向和对应补查动作。"""
     from ..capabilities.selector import FACETS
-    return {key for clause in EXCLUSION.findall(text) for key, words in FACETS.items()
-            if any(word in clause for word in words)}
+    from ...models.diagnosis import FOLLOW_UP_READS
+    blocked = {key for key, words in FACETS.items() if any(word in clause for word in words)}
+    for action, spec in FOLLOW_UP_READS.items():
+        alias = "收货" if spec.kind == "receipts" else "发货"
+        if spec.direction in clause or alias in clause:
+            blocked.update((action.value, spec.kind))
+    return blocked
+
+
+def excluded_reads(text):
+    return set().union(*(_excluded_clause(clause) for clause in EXCLUSION.findall(text)))
+
+
+def restrict_review(text, options):
+    """只有明确对象才局部排除。范围不明确时不扩大读取。"""
+    if re.search("只查|只要|仅查|仅看|只看|仅限", text):
+        return {}
+    for clause in EXCLUSION.findall(text):
+        if not _excluded_clause(clause):
+            return {}
+    other = EXCLUSION.sub("", text)
+    # 调查方法指令并不否定工具调用。无法确认的否定要求仍停止自动扩展。
+    other = re.sub(r"(?:不要|不用|不需要|无需|别)(?:预先|事先|直接|先|提前)?(?:认定|假设|下结论|预设|猜测|猜想|猜|断定|凭空推断)", "", other)
+    other = re.sub(r"排除[^，,。；;？?]*(?:可能性|假设|的可能|的原因)", "", other)
+    if re.search("不要|不用|不需要|无需|别再|排除(?:查询|库存|预占|库位|入库|出库)", other):
+        return {}
+    blocked = excluded_reads(text)
+    return {key: label for key, label in options.items()
+            if key not in blocked}
 
 
 def candidates(text, access, semantic_goal=None):
@@ -151,8 +178,9 @@ def candidates(text, access, semantic_goal=None):
             required.append("stock")
         else:
             keys, _ = material_goals(text)
-            excluded = excluded_material(text)
-            required.extend(key for key in keys if key not in excluded)
+            required.extend(keys)
+    blocked = excluded_reads(text)
+    required = [key for key in required if key not in blocked]
     if has_devices:
         if len(ids)>1:
             notes.append("请一次指定一台设备或查询设备概览。")

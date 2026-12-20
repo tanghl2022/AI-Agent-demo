@@ -66,6 +66,9 @@ def requires_interpretation(text):
 
 
 def compound(text):
+    from .handover import targets
+    if targets(text):
+        return True
     if EXPLICIT.match(text.strip()):
         return False
     if TODAY.search(text) and ORDER.search(text) and JOIN.search(text.rstrip("？?。！!")):

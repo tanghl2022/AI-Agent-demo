@@ -43,6 +43,8 @@ def review_context(observed, shortlist, *, facts=None, state=None, actions=()):
             from .hypotheses import verify_predictions
             frame["上轮预测"] = verify_predictions(state["predictions"], state["results"], state["labels"])
         frame["证据缺口"] = gaps(state["results"], actions)
+        frame["目标进度"] = {row["capability"]: row["progress"] for row in coverage(state)
+                            if row["capability"] in LABELS}
         frame["剩余动作数"] = PLANNING.max_tasks - len(state["tasks"])
         frame["剩余轮数含本轮"] = review_capacity(state)
     return json.dumps(frame, ensure_ascii=False, separators=(",", ":"))
@@ -85,11 +87,13 @@ async def review_once(state: Work, runtime: Runtime):
         return {"runtime_stop": "调查方法不可用"}
     proposal = await infer(runtime.context.planner, forecast_contract(methods, options), prompt,
         review_context(observed, methods, facts=guide.facts, state=state, actions=shortlist), review=state)
-    if not proposal or "stop" in proposal.tasks:
-        return {"remaining_checks": list(shortlist), "runtime_stop":"模型选择停止" if proposal else "预算不足或复核计划无效"}
-    keys = list(dict.fromkeys(options[key].action for key in proposal.tasks))
-    if len(keys)+len(state["tasks"]) > PLANNING.max_tasks or remaining(state) <= 0:
-        return {"runtime_stop":"任务预算不足"}
+    from .decision import Action, decide
+    decision = decide(proposal.tasks if proposal else (), {key: s.action for key, s in options.items()}, state)
+    if decision.action != Action.READ:
+        return {"decision_action": decision.action, "remaining_checks": list(shortlist), "runtime_stop": decision.reason}
+    keys = list(decision.keys)
+    if remaining(state) <= 0:
+        return {"runtime_stop": "复核已超时"}
     labels = {**state["labels"], **shortlist}
     scopes = dict(state.get("scopes", {}))
     # 仅为本轮由证据开放且通过动态枚举校验的运营动作绑定读取器。

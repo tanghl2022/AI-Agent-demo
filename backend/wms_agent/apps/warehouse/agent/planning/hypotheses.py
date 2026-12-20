@@ -101,7 +101,8 @@ def forecast_contract(methods, options):
     from pydantic import create_model, Field
     from typing import Literal
     from .contracts import plan_contract
-    schema = plan_contract([*methods, "stop"])
+    from .decision import Action
+    schema = plan_contract([*methods, Action.VERIFY.value, Action.FINISH.value])
     possible = predicates(dict.fromkeys(item.action for item in options.values()))
     if not possible:
         return schema

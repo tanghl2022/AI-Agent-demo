@@ -58,6 +58,10 @@ async def plan(state: Work, runtime: Runtime):
 
 async def propose(state: Work, runtime: Runtime):
     text, access = state["text"], runtime.context
+    from .handover import targets as handover_targets, prepare
+    checks = handover_targets(text)
+    if checks:
+        return prepare(checks, access, principal.get())
     semantic_goal = state.get("semantic_goal")
     choices, required, notes = candidates(text, access, semantic_goal)
     targets = state.get("targets")

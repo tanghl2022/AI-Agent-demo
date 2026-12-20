@@ -8,7 +8,7 @@ from ..capabilities.descriptor import MATERIAL_VIEWS
 
 ACTIONS = MATERIAL_VIEWS.union(FOLLOW_UP_READS)
 DECISION = ("有 predictions 字段时，可为所选动作组合正反预测，验证后允许推翻原假设。优先区分竞争假设，核对可证伪的证据缺口。根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
-            "证据已足够或不确定仅选 stop。不得生成参数，analysis=false。")
+            "已有记录需对照核验可单选 verify，证据已足够或不确定仅选 stop。不得生成参数，analysis=false。")
 
 
 @cache

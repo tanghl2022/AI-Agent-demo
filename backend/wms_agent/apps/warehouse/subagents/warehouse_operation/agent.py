@@ -74,7 +74,8 @@ class WarehouseOperationSubAgent:
             if reply.get("success") is True:
                 total = data.get("total")
                 if (data.get("day") != filters.get("from") or data.get("warehouse") != self.warehouse
-                        or type(total) is not int or total < 0):
+                        or type(total) is not int or total < 0 or not isinstance(data.get("rows"), list)
+                        or len(data["rows"]) > total or bool(data["rows"]) != bool(total)):
                     raise ValueError("补查证据不属于本次查询范围")
                 totals.append(total)
             return reply

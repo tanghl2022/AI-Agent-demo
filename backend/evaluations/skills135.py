@@ -5,7 +5,7 @@ import json
 
 from wms_agent.apps.skills import Catalog, Skill
 from wms_agent.apps.warehouse.agent.planning.investigation_skills import choices, decision_prompt
-from wms_agent.apps.warehouse.agent.planning.contracts import plan_contract
+from wms_agent.apps.warehouse.agent.planning.hypotheses import forecast_contract
 from wms_agent.apps.warehouse.agent.planning.planner import create_planner, infer
 
 
@@ -31,7 +31,7 @@ async def evaluate(planner=None):
         first = next(iter(options), None)
         chosen = None
         if planner and options:
-            response = await infer(planner, plan_contract([*options, "stop"]), decision_prompt(options),
+            response = await infer(planner, forecast_contract(options, options), decision_prompt(options),
                                    json.dumps({"原目标":question, "可选":list(options)}, ensure_ascii=False))
             chosen = response.tasks if response else []
         rows.append(dict(expected=expected, first=first, chosen=chosen,

@@ -91,6 +91,7 @@ class Work(TypedDict, total=False):
     reassess: bool
     follow_up: FollowUp
     deadline: float
+    decision_action: str
     runtime_stop: str
     predictions: list[tuple[str, ...]]
     remaining_checks: list[str]

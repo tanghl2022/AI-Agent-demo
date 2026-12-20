@@ -100,3 +100,7 @@ capabilities/descriptor.py 定义物料视图，semantic.py 在单一物料目�
 ## V137～V141 自主复核
 
 planning/investigation_guides.py 区分当日活动和异常，routing.py 核验原文范围，hypotheses.py 构建并验证复合预测，budget.py 逐轮核对模型预算。apps/skills/catalog.py 支持多动作方法。见 [交付和验收](../../deliveries/D-141/README.md)。
+
+## V142～143 决策校验与目标进度
+
+planning/decision.py 校验已绑定选项与控制动作，coverage.py 投影进度。handover.py 用已有运营读取器生成当日交接前核对清单。见 [使用与边界](../../deliveries/D-143/README.md)。

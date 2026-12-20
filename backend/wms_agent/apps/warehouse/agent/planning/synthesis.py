@@ -22,7 +22,8 @@ async def verify(state: Work, runtime: Runtime):
     observed = observations(results)
     checks = assess(observed) if any(item.active_hold is not None or "SHORT" in item.triggers
                                      for item in observed.values()) else ()
-    if not choices:
+    from .decision import Action
+    if not choices or state.get("decision_action") in (Action.FINISH, Action.REJECT):
         return {"review":[], "checks": checks}
     # 只传压缩后的受控标志，不向复核模型重复发送用户问题、业务行或设备数据。
     allowed = list(dict.fromkeys(choices))
@@ -56,11 +57,13 @@ async def compose(state: Work):
     notes = list(state["notices"])
     labels = state.get("labels", LABELS)
     meter = current.get()
+    from .handover import targets as handover_targets, summary
+    handover = handover_targets(state.get("text", ""))
     diagnosis = state.get("diagnosis")
     if meter is not None:
         def label(key):
             owner = specialist_for(key)
-            title = "补查" + FOLLOW_UP_READS[key].label if key in FOLLOW_UP_READS else labels[key]
+            title = "补查" + FOLLOW_UP_READS[key].label if key in FOLLOW_UP_READS and not handover else labels[key]
             return f"{owner} · {title}" if owner else title
         from .coverage import coverage
         meter["_goals"] = coverage(state)
@@ -76,12 +79,14 @@ async def compose(state: Work):
     if not results:
         return dict(status="CLARIFICATION_REQUIRED",answer="\n".join(notes))
     lines = ["**查询计划**　"+"、".join(labels[t] for t in state["tasks"])]
+    if handover:
+        lines.insert(0, summary(state))
     if state["fallback"]:
         lines.append("规划未返回有效结果，已按原文中可确认的目标查询。")
     for key, result in results.items():
         if key == KNOWLEDGE:
             continue
-        prefix = "**运营补查**　" if key in FOLLOW_UP_READS else ""
+        prefix = "**运营补查**　" if key in FOLLOW_UP_READS and not handover else ""
         lines.append(prefix + result["answer"])
     if diagnosis:
         if state.get("semantic_goal") and not IDENTIFIER.search(state["text"]):

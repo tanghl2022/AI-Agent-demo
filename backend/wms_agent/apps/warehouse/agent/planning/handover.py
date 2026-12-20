@@ -4,7 +4,7 @@ import re
 from ...models.diagnosis import FOLLOW_UP_READS
 from .decision import Action, decide
 
-_REQUEST = re.compile(r"(?:请|帮我|请帮我)?(?:查一下|查看|核对一下|核对|查询)?(?:今日|今天)(?:的)?(?:本仓)?(?P<direction>入库|出库|收发|出入库)?交接(?:核对清单|核对|清单|预核)(?:[。？！!?])?")
+_REQUEST = re.compile(r"(?:请|帮我|请帮我)?(?:查一下|查看|核对一下|核对|查询)?(?:今日|今天)(?:的)?(?:本仓)?(?P<direction>入库|出库|收发|出入库)?交接(?:核对清单|核对|清单|预核|前(?:请)?(?:核对|查一下)(?:单据和)?关联作业|关联作业)(?:[。？！!?])?")
 
 
 def targets(text):
@@ -48,4 +48,4 @@ def summary(state):
         lines.append(f"- {FOLLOW_UP_READS[key].direction}　{outcome}")
     count = sum(goal["covered"] for goal in items)
     return "\n".join([f"**今日交接核对**　单据查询成功 {count}/{len(items)}", *lines,
-        "仅覆盖本仓今日单据。缺少交接凭证和关联任务记录，不能确认实物已交接、已签收或已逾期。"])
+        "仅覆盖本仓今日未结单据。关联仓内作业按单据物料行核对，最近创建的一笔不能代表全部作业。缺少交接凭证，不能据此确认实物已交接、已签收或交接已逾期。"])

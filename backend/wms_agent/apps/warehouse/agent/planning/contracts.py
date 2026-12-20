@@ -97,6 +97,8 @@ class Work(TypedDict, total=False):
     remaining_checks: list[str]
     runtime_rounds: int
     review_progress: bool
+    recovery_pending: bool
+    recovery_used: bool
     checks: tuple
     stop_reason: str
     answer: str

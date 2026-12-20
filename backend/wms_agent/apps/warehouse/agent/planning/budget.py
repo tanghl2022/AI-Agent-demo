@@ -22,10 +22,11 @@ def call_limit(state=None):
     """只有上一轮补查确实推进、当前计量完整时才逐轮释放额外额度。"""
     meter = current.get()
     limit = PLANNING.max_model_calls
-    if (state and state.get("review_progress") and state.get("draft", {}).get("analysis")
+    if (state and not state.get("recovery_pending") and state.get("review_progress") and state.get("draft", {}).get("analysis")
             and meter and not meter.get("missing") and meter.get("calls", 0) > 0
             and meter.get("input", 0) > 0 and meter.get("output", 0) > 0):
-        limit += min(PLANNING.extra_review_calls, state.get("runtime_rounds", 0))
+        successful = state.get("runtime_rounds", 0) - int(bool(state.get("recovery_used")))
+        limit += min(PLANNING.extra_review_calls, max(0, successful))
     return limit
 
 

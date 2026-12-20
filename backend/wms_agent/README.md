@@ -104,3 +104,5 @@ planning/investigation_guides.py 区分当日活动和异常，routing.py 核验
 ## V142～143 决策校验与目标进度
 
 planning/decision.py 校验已绑定选项与控制动作，coverage.py 投影进度。handover.py 用已有运营读取器生成当日交接前核对清单。见 [使用与边界](../../deliveries/D-143/README.md)。
+
+仓库复核在 apps/warehouse/agent/planning 下由 investigation_skills 联合发现工具与方法，hypotheses 核验竞争预测，replanning 和 budget 约束临时故障后的独立补查。

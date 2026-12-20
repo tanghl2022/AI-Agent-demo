@@ -10,7 +10,7 @@ def gaps(results, options=()):
     missing = []
     for key, item in observed.items():
         if key in FOLLOW_UP_READS:
-            if not item.complete or type(results[key].get("backlog")) is not bool:
+            if not item.confirms("backlog", results[key].get("backlog")):
                 missing.append(FOLLOW_UP_READS[key].label + "缺少有效核验结果")
         elif key in LABELS and not item.complete:
             missing.append(LABELS[key] + "未取得完整匹配证据")

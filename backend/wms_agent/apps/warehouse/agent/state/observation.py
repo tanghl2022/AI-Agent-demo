@@ -32,6 +32,14 @@ class Observation:
         """读取成功仍可能只有部分记录或没有匹配事实。"""
         return bool(self.evidence) and not self.truncated and self.matched is not False
 
+    def confirms(self, field, value):
+        """未结清单空匹配只能证明该查询内没有未结记录。"""
+        if type(value) is not bool:
+            return False
+        if field == "backlog" and self.matched is False:
+            return self.status == "SUCCESS" and not self.truncated and value is False
+        return self.complete
+
     def summary(self):
         """供复核模型使用的有限投影，不包含原始工具文本、用户标识或订单行。"""
         data = {"status": self.status}

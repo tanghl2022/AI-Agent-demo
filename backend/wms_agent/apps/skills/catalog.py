@@ -23,6 +23,19 @@ class Skill(BaseModel):
         """兼容原扁平 YAML，每项动作仍由应用目录负责校验。"""
         return tuple(key.strip() for key in value.split(",")) if isinstance(value, str) else value
 
+    def instructions(self, query):
+        """必读正文始终保留。参考段按标题关键词匹配，禁止解析路径或执行指令。"""
+        import re
+        sections = re.split(r"(?m)^### 按需[：:]([^\n]+)\n", self.body)
+        main = sections[0].strip()
+        if not main:
+            return ""
+        selected = [main]
+        for title, detail in zip(sections[1::2], sections[2::2]):
+            if any(term in query for term in title.split()):
+                selected.append(detail.strip())
+        return "\n".join(selected)
+
     @property
     def actions(self):
         return (self.action, *self.also_for)

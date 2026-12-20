@@ -7,7 +7,7 @@ from ...models.diagnosis import FOLLOW_UP_READS
 from ..capabilities.descriptor import MATERIAL_VIEWS
 
 ACTIONS = MATERIAL_VIEWS.union(FOLLOW_UP_READS)
-DECISION = ("有 predictions 字段时，可为所选动作组合正反预测，验证后允许推翻原假设。优先区分竞争假设，核对可证伪的证据缺口。根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
+DECISION = ("有 predictions 字段时，可为所选动作组合正反预测，需要反证时用 alternative 给出相反预测。优先区分竞争假设，核对可证伪的证据缺口。根据原目标与正反证据，在剩余预算内优先选能检验原因的动作，互相独立的可并查。"
             "已有记录需对照核验可单选 verify，证据已足够或不确定仅选 stop。不得生成参数，analysis=false。")
 
 
@@ -28,7 +28,7 @@ def choices(actions, query, snapshot=None):
         return {}
     vector = terms(query, True)
     def score(item):
-        return cosine(vector, terms(item.description + " " + item.body, True))
+        return cosine(vector, terms(item.description + " " + item.body.splitlines()[0], True))
     groups = []
     for action in dict.fromkeys(actions):
         # 仅投影本轮合法动作，模型无法从共享方法键推导额外权限。
@@ -52,16 +52,30 @@ def choices(actions, query, snapshot=None):
     return ranked
 
 
-def decision_prompt(options):
+def decision_prompt(options, query=""):
     """方法正文仅供选择，不接受路径和调用参数。"""
     if not options:
         return ""
     groups = {}
     for key, item in options.items():
-        groups.setdefault((item.name, item.body), []).append(key)
+        body = item.instructions(query)
+        if not body:
+            return ""
+        groups.setdefault((item.name, body), []).append(key)
     return "\n".join([DECISION, "按方法键选择，同一方法可用于多个动作，按需分别选择。每个动作只选一个方法。",
                       *(f"[{'、'.join(keys)}] {body}" for (_, body), keys in groups.items())])
 
 
 def prompt_for(actions) -> str:
     return decision_prompt(choices(actions, ""))
+
+
+def discover_methods(actions, query, snapshot):
+    """先以方法描述增强工具召回，再为入选动作分配方法名额。"""
+    from ..capabilities.search import search
+    hints = {key: [item.description for item in snapshot.entries if key in item.actions]
+             for key in actions}
+    shortlist = search(query, actions, record=False, hints=hints)
+    options = choices(shortlist, query, snapshot)
+    priority = {key: rank for rank, key in enumerate(shortlist)}
+    return shortlist, dict(sorted(options.items(), key=lambda pair: priority[pair[1].action]))

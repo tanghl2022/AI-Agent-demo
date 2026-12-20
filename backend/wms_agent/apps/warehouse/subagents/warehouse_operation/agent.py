@@ -64,12 +64,22 @@ class WarehouseOperationSubAgent:
         # 调用方只能提交白名单任务，不接受模型生成的查询参数。
         spec = FOLLOW_UP_READS[task]
         question = f"今日未完成的{spec.direction}订单"
+        from http import HTTPStatus
         totals = []
+        temporary = False
 
         async def read_today(kind, filters):
             if kind != spec.kind or filters.get("state") != "UNFINISHED":
                 raise ValueError("补查范围与已选目标不一致")
-            reply = await self.read(kind, filters)
+            nonlocal temporary
+            try:
+                reply = await self.read(kind, filters)
+            except (TimeoutError, ConnectionError):
+                temporary = True
+                raise
+            if reply.get("success") is False and reply.get("status") in (
+                    HTTPStatus.SERVICE_UNAVAILABLE, HTTPStatus.GATEWAY_TIMEOUT):
+                temporary = True
             data = reply.get("data") or {}
             if reply.get("success") is True:
                 total = data.get("total")
@@ -81,6 +91,8 @@ class WarehouseOperationSubAgent:
             return reply
 
         result, _ = await analyze(question, read_today, self.warehouse)
+        if temporary and result["status"] == "FAILED":
+            result["temporary"] = True
         if result["status"] == "SUCCESS" and totals:
             result["backlog"] = bool(totals[0])
             result["answer"] += (f"\n存在{spec.label}行，应先核对{spec.check}各段等待时间，不能据此判定已延误。"

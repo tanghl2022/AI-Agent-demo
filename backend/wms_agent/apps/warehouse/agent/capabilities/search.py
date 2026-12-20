@@ -49,7 +49,7 @@ def discover(queries, labels):
     return list(unique)[:PLANNING.search_limit]
 
 
-def _rank(text, labels, required=()):
+def _rank(text, labels, required=(), hints=None):
     """返回本次候选排序及实际命中集合。"""
     query = terms(text)
     vector = concepts(text, True)
@@ -59,6 +59,10 @@ def _rank(text, labels, required=()):
         lexical = INDEX[key] if key in INDEX else terms(label)
         semantic = VECTORS[key] if key in VECTORS else concepts(label, True)
         scores[key] = len(query & lexical) + cosine(vector, semantic)
+        # 只使用授权动作关联的方法元数据，不用正文或外部工具说明扩充权限。
+        if hints and key in hints:
+            scores[key] += max((len(query & terms(h)) + cosine(vector, concepts(h, True))
+                                for h in hints[key]), default=0)
     # 完整口语短语优先于零散双字，重复说法不叠加权重。
     matched = {key for key in labels if key in DIRECTORY
                and any(phrase in text for phrase in DIRECTORY[key].search_phrases)}
@@ -66,9 +70,9 @@ def _rank(text, labels, required=()):
     return ordered, matched | {key for key, score in scores.items() if score}
 
 
-def search(text, labels, required=(), *, record=True, goals=()):
+def search(text, labels, required=(), *, record=True, goals=(), hints=None):
     """只返回输入目录的子集。明确目标优先，同分保留注册顺序。"""
-    ordered, _ = _rank(text, labels, required)
+    ordered, _ = _rank(text, labels, required, hints)
     if goals:
         # 为每个原文目标保留一个有匹配依据的候选，零分时不强推目录首项。
         preferred = set()

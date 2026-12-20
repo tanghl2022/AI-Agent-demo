@@ -63,7 +63,7 @@ def compare(results):
             continue
         row = results[action]
         value = row.get("backlog")
-        valid = observed[action].complete and type(value) is bool
+        valid = observed[action].confirms("backlog", value)
         comparisons[spec.label] = (Finding.UNKNOWN if not valid else
                                    Finding.PRESENT if value else Finding.ABSENT)
     return comparisons
@@ -106,15 +106,30 @@ def forecast_contract(methods, options):
     possible = predicates(dict.fromkeys(item.action for item in options.values()))
     if not possible:
         return schema
+    claims = list[Literal[tuple(possible)]]
+    def field(description):
+        return Field(default_factory=list, max_length=len(possible) // 2, description=description)
     return create_model("ForecastPlan", __base__=schema,
-                        predictions=(list[Literal[tuple(possible)]], Field(default_factory=list,
-                            max_length=len(possible) // 2, description="可选，同一假设下应同时成立的可检验预测，仅选本次要读的动作")))
+                        predictions=(claims, field("同一假设下应同时成立的预测，仅选本次要读的动作")),
+                        alternative=(claims, field("可选竞争假设，至少一个相同字段的预测值相反")))
 
 
-def bind_predictions(proposal, actions):
+def prediction_groups(proposal, actions):
+    """只有对同一核验字段给出相反预期，才构成可区分的竞争假设。"""
+    primary = bind_predictions(proposal, actions)
+    if not primary:
+        return []
+    other = bind_predictions(proposal, actions, "alternative")
+    allowed = predicates(actions)
+    expected = {allowed[key][:2]: allowed[key][2] for key in primary}
+    competing = any(allowed[k][:2] in expected and expected[allowed[k][:2]] != allowed[k][2] for k in other)
+    return [primary, other] if competing else [primary]
+
+
+def bind_predictions(proposal, actions, group_name="predictions"):
     """拒绝未选动作和自相矛盾的预测，保留合法读取。"""
     allowed = predicates(actions)
-    group = tuple(dict.fromkeys(getattr(proposal, "predictions", ())))
+    group = tuple(dict.fromkeys(getattr(proposal, group_name, ())))
     if not group or not set(group) <= allowed.keys():
         return ()
     if len({allowed[key][:2] for key in group}) != len(group):
@@ -137,7 +152,8 @@ def verify_predictions(groups, results, labels):
             item = observed[action]
             value = results[action].get(field) if field == "backlog" else getattr(item, field)
             names.append(f"{labels[action]}（{label}={'是' if expected else '否'}）")
-            values.append(value == expected if item.complete and type(value) is bool else None)
+            # 未结清单为空时，已校验的总数为零可以反驳“有未结”，不代表交接成功。
+            values.append(value == expected if item.confirms(field, value) else None)
         verdict = "存在反证" if False in values else "证据不足" if None in values else "本次记录符合预测"
         lines.append("与".join(names) + " → " + verdict + "，不据此认定因果。")
     return lines

@@ -31,12 +31,12 @@ async def evaluate(planner=None):
         first = next(iter(options), None)
         chosen = None
         if planner and options:
-            response = await infer(planner, forecast_contract(options, options), decision_prompt(options),
+            response = await infer(planner, forecast_contract(options, options), decision_prompt(options, question),
                                    json.dumps({"原目标":question, "可选":list(options)}, ensure_ascii=False))
             chosen = response.tasks if response else []
         rows.append(dict(expected=expected, first=first, chosen=chosen,
                          scoped=all(item.action in allowed for item in options.values()),
-                         prompt_chars=len(decision_prompt(options))))
+                         prompt_chars=len(decision_prompt(options, question))))
     return rows
 
 

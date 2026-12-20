@@ -124,6 +124,34 @@ def diagnosis(plan, risk, age):
     return lines
 
 
+class SnapshotIssue(ValueError):
+    """只有两路读取返回相同的受控原因，才能据此解释失败。"""
+
+
+def snapshot_failure(results):
+    generic = "库存或在途快照缺失、过期或不一致，无法判断风险。"
+    first, second = results
+    if not (isinstance(first, SnapshotIssue) and isinstance(second, SnapshotIssue) and first.args == second.args):
+        return generic
+    code, last = first.args
+    reasons = {
+        "HEALTH_MISSING": "本仓未查到今日或历史健康批次，请核对数据发布。",
+        "HEALTH_HISTORY": "近 30 天物料日数据不完整，请核对每日明细。",
+        "HEALTH_LOTS": "批次数量与库存总账不一致，请核对批次明细。",
+        "HEALTH_MANIFEST": "健康批次发布清单与明细不一致，请核对物料及在途订单。",
+    }
+    if code == "HEALTH_STALE" and isinstance(last, str):
+        try:
+            day = date.fromisoformat(last)
+        except ValueError:
+            return generic
+        if day < date.today():
+            return f"本仓今日健康批次尚未发布，最近历史批次日期为 {day}。请核对今日数据发布，无法用历史批次判断今日风险。"
+    if isinstance(code, str) and code in reasons:
+        return reasons[code] + "当前无法判断风险。"
+    return generic
+
+
 async def health_command(message, read, context, scope):
     explain = bool(re.search("经营诊断|缺货原因|呆滞原因|缺货归因|为什么.*(?:缺货|呆滞)|到货推迟|方案对比", message))
     decision = explain or bool(re.search("跨仓调拨建议|跨仓调剂|跨仓调拨分析|智能补货|跨仓调拨|ABC分类|安全库存|库存成本", message, re.I))
@@ -167,13 +195,21 @@ async def health_command(message, read, context, scope):
         return {**failed, "status": "CLARIFICATION_REQUIRED", "answer": "请一次指定一个物料编码。"}
     async def evidence(tool, model):
         data = await read(tool, warehouse)
+        if data.get("success") is False:
+            raise SnapshotIssue(data.get("error"), data.get("lastDay"))
         stamp, items = unpack(data, actual, model)
         return stamp, items, data["data"].get("unavailable")
 
     try:
-        (version, ages, _), (other, risks, _) = await asyncio.gather(
+        results = await asyncio.gather(
             specialist("库龄与周转", evidence("wms_aging", Aging)),
-            specialist("需求与确认在途", evidence("wms_shortage", Risk)))
+            specialist("需求与确认在途", evidence("wms_shortage", Risk)), return_exceptions=True)
+        for result in results:
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+        if any(isinstance(result, Exception) for result in results):
+            return {**failed, "answer": snapshot_failure(results)}
+        (version, ages, _), (other, risks, _) = results
         by_code = {r.code: r for r in risks}
         if version != other or {a.code for a in ages} != by_code.keys():
             raise ValueError()

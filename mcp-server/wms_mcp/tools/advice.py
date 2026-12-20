@@ -10,6 +10,18 @@ import httpx
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
 
 
+def health_failure(response):
+    """仅投影 Java 约定的失败码和历史日期，不透传上游错误正文。"""
+    from datetime import date
+    body = response.json()
+    code = body.get("error") if isinstance(body, dict) else None
+    if code in ("HEALTH_MISSING", "HEALTH_HISTORY", "HEALTH_LOTS", "HEALTH_MANIFEST"):
+        return {"success": False, "error": code}
+    if code == "HEALTH_STALE" and isinstance(body.get("lastDay"), str):
+        return {"success": False, "error": code, "lastDay": date.fromisoformat(body["lastDay"]).isoformat()}
+    return {"success": False, "error": "UPSTREAM_ERROR"}
+
+
 def register_advice(server: FastMCP, access_token: str):
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
 
@@ -36,6 +48,8 @@ def register_advice(server: FastMCP, access_token: str):
         try:
             client = ctx.request_context.lifespan_context.http_client
             response = await client.get(f"api/wms/advice/{kind}/{code}", headers=headers(ctx))
+            if response.status_code == 503 and kind in ("aging", "shortage"):
+                return health_failure(response)
             if response.status_code == 404:
                 return {"success": False, "error": "NOT_FOUND"}
             response.raise_for_status()

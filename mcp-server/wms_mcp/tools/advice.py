@@ -22,6 +22,22 @@ def health_failure(response):
     return {"success": False, "error": "UPSTREAM_ERROR"}
 
 
+def valid_job_filters(filters):
+    """只接受单一精确标识，禁止缺参时扩大成全仓扫描。"""
+    from uuid import UUID
+    if len(filters) != 1:
+        return False
+    key, value = next(iter(filters.items()))
+    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+        return False
+    if key == "jobId":
+        try:
+            return str(UUID(value)) == value.lower()
+        except ValueError:
+            return False
+    return key in ("doc", "q")
+
+
 def register_advice(server: FastMCP, access_token: str):
     read = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
 
@@ -112,13 +128,16 @@ def register_advice(server: FastMCP, access_token: str):
 
     @server.tool(annotations=read)
     async def wms_documents(kind: str, filters: dict[str, Any], ctx: Context) -> dict[str, Any]:
-        """只读查询当前仓的订单、预占、批次、调拨和盘点证据。"""
+        """只读查询当前仓的订单、预占、批次、调拨、盘点和作业证据。"""
         auth = ctx.request_context.request.headers.get("authorization", "")
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
             return {"success": False, "status": 403}
-        if kind not in {"receipts","shipments","holds","batches","transferlog","counts"}:
+        if kind == "jobs":
+            if not valid_job_filters(filters):
+                return {"success": False, "status": 400}
+        elif kind not in {"receipts","shipments","holds","batches","transferlog","counts"}:
             return {"success": False, "status": 400}
-        if not filters.keys() <= {"q","doc","material","lot","state","from","to","page","asc"} or any(
+        elif not filters.keys() <= {"q","doc","material","lot","state","from","to","page","asc"} or any(
             not isinstance(v, (str, int, bool)) or len(str(v)) > 128 for v in filters.values()
         ):
             return {"success": False, "status": 400}

@@ -48,4 +48,4 @@ def summary(state):
         lines.append(f"- {FOLLOW_UP_READS[key].direction}　{outcome}")
     count = sum(goal["covered"] for goal in items)
     return "\n".join([f"**今日交接核对**　单据查询成功 {count}/{len(items)}", *lines,
-        "仅覆盖本仓今日未结单据。关联仓内作业按单据物料行核对，最近创建的一笔不能代表全部作业。缺少交接凭证，不能据此确认实物已交接、已签收或交接已逾期。"])
+        "仅覆盖本仓今日未结单据。关联仓内作业按单据物料行核对，最近创建的一笔不能代表全部作业。本次核对缺少交接凭证，可按单号另查交接记录。不能据此确认实物已交接、已签收或交接已逾期。"])

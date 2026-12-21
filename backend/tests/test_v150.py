@@ -62,4 +62,6 @@ async def test_job_tool_contract():
         read = document_reader(McpSettings(url=url, token="test"))
         assert (await read("jobs", {}))["status"] == 400
         assert (await read("jobs", {"jobId": JOB}))["success"]
-    assert calls == [("/api/wms/documents/jobs", {"jobId": JOB})]
+        assert (await read("handovers", {"doc": "A", "q": "B"}))["status"] == 400
+        assert (await read("handovers", {"doc": "A"}))["success"]
+    assert calls == [("/api/wms/documents/jobs", {"jobId": JOB}), ("/api/wms/documents/handovers", {"doc": "A"})]

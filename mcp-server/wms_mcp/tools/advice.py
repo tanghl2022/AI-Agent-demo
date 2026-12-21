@@ -128,11 +128,15 @@ def register_advice(server: FastMCP, access_token: str):
 
     @server.tool(annotations=read)
     async def wms_documents(kind: str, filters: dict[str, Any], ctx: Context) -> dict[str, Any]:
-        """只读查询当前仓的订单、预占、批次、调拨、盘点和作业证据。"""
+        """只读查询当前仓的订单、预占、批次、调拨、盘点、交接和作业证据。"""
         auth = ctx.request_context.request.headers.get("authorization", "")
         if not compare_digest(auth.encode(), f"Bearer {access_token}".encode()):
             return {"success": False, "status": 403}
-        if kind == "jobs":
+        if kind == "handovers":
+            doc = filters.get("doc")
+            if len(filters) != 1 or not isinstance(doc, str) or not doc.strip() or len(doc) > 64:
+                return {"success": False, "status": 400}
+        elif kind == "jobs":
             if not valid_job_filters(filters):
                 return {"success": False, "status": 400}
         elif kind not in {"receipts","shipments","holds","batches","transferlog","counts"}:
